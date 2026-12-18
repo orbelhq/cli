@@ -35,7 +35,7 @@ With Rust installed, you can also build it: `cargo install --git https://github.
 ## Usage
 
 ```bash
-orbel new my-api        # create a project, with PHP 8.2+ and Composer
+orbel new my-api        # create a PHP project, with PHP 8.2+ and Composer
 cd my-api
 orbel up                # start it
 orbel check             # style, static analysis and tests
@@ -43,16 +43,17 @@ orbel check             # style, static analysis and tests
 
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project from `orbel/php` in the folder `<name>`. `--git` starts a Git repository with a first commit. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`); `--git` starts a Git repository with a first commit. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
+| `orbel self-update` | Replaces `orbel` with its latest release. |
 | Any other command | Inside a project, runs the project's `./orbel` with the same arguments: `check`, `routes`, `up`... |
 
-A project is the closest folder, from the current one up, that holds an `orbel` file. The project's
-commands come from the Orbel version installed in the project, so each project runs the commands of its own
-version.
+A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel`
+script in PHP. The project's commands come from the Orbel version installed in the project, so each project
+runs the commands of its own version. Go and Rust join the same way when their skeletons are published.
 
-`orbel list`, `orbel --version` and the project's commands accept `--json` for one JSON object on the
+`orbel list`, `orbel --version`, `orbel self-update` and the project's commands accept `--json` for one JSON object on the
 standard output. The exit code is `0` on success, `1` on failure and `2` for a wrong command line.
 
 ## Development
@@ -67,8 +68,10 @@ cargo xtask check        # the only verification command
 | Path | Content |
 | --- | --- |
 | `src/main.rs` | Reads the command line and runs the command. |
+| `src/language.rs` | The supported languages: how to create a project, find it and run its CLI. |
 | `src/new.rs` | `orbel new`. |
-| `src/project.rs` | Finds the project and runs its `./orbel`. |
+| `src/update.rs` | `orbel self-update`. |
+| `src/project.rs` | Finds the project and runs its CLI. |
 | `src/output.rs` | Text and JSON output. |
 | `tests/cli.rs` | Runs the binary in temporary folders. |
 | `install.sh` | The installation script. |

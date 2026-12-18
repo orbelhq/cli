@@ -74,6 +74,14 @@ fn new_refuses_an_existing_folder() {
     assert_eq!(orbel(&cwd, &["new", "my-api"]).status.code(), Some(1));
 }
 
+#[test]
+fn new_rejects_an_unknown_language() {
+    let output = orbel(&folder("new-lang"), &["new", "my-api", "--lang=cobol", "--json"]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stdout(&output).contains("Unknown language cobol: use one of php"));
+}
+
 #[cfg(unix)]
 mod unix {
     use super::{folder, stdout};
@@ -139,5 +147,52 @@ mod unix {
                 .trim(),
             "create-project orbel/php my-api"
         );
+    }
+
+    /// A copy of the binary in its own folder, so that `self-update` can replace it.
+    fn binary_copy(test: &str) -> PathBuf {
+        let copy = folder(test).join("orbel");
+        fs::copy(env!("CARGO_BIN_EXE_orbel"), &copy).unwrap();
+
+        copy
+    }
+
+    /// A fake curl: prints a release tagged `tag`, or writes a script printing "updated" with `-o`.
+    fn fake_curl(test: &str, tag: &str) -> PathBuf {
+        let script = format!(
+            "if [ \"$2\" = -o ]; then printf '#!/bin/sh\\necho updated\\n' > \"$3\"; \\
+             else echo '{{\"tag_name\": \"{tag}\"}}'; fi"
+        );
+
+        fake(test, "curl", &script)
+    }
+
+    fn self_update(binary: &Path, bin: &Path) -> Output {
+        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+
+        Command::new(binary)
+            .arg("self-update")
+            .env("PATH", path)
+            .output()
+            .unwrap()
+    }
+
+    #[test]
+    fn self_update_replaces_the_binary_with_the_latest_release() {
+        let binary = binary_copy("update");
+        let output = self_update(&binary, &fake_curl("update", "v9.9.9"));
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(stdout(&output).contains("to 9.9.9"));
+        assert_eq!(stdout(&Command::new(&binary).output().unwrap()).trim(), "updated");
+    }
+
+    #[test]
+    fn self_update_keeps_the_binary_when_it_is_the_latest() {
+        let binary = binary_copy("up-to-date");
+        let tag = format!("v{}", env!("CARGO_PKG_VERSION"));
+        let output = self_update(&binary, &fake_curl("up-to-date", &tag));
+
+        assert_eq!(stdout(&output).trim(), "orbel is up to date");
     }
 }
