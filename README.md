@@ -51,7 +51,8 @@ orbel check             # style, static analysis and tests
 
 A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel`
 script in PHP. The project's commands come from the Orbel version installed in the project, so each project
-runs the commands of its own version. Go and Rust join the same way when their skeletons are published.
+runs the commands of its own version. Go, Rust and the next languages join the same way: see
+[LANGUAGES.md](LANGUAGES.md).
 
 `orbel list`, `orbel --version`, `orbel self-update` and the project's commands accept `--json` for one JSON object on the
 standard output. The exit code is `0` on success, `1` on failure and `2` for a wrong command line.
