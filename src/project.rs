@@ -1,28 +1,31 @@
-//! An Orbel project is a folder that holds the `orbel` script of its framework version.
+//! An Orbel project is a folder that holds the CLI of its framework version: `orbel` in PHP.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
+use crate::language::{self, Language};
 use crate::output::Output;
 use crate::FAILURE;
 
-/// The closest folder, from `start` up, that holds an `orbel` file.
-pub fn find(start: &Path) -> Option<PathBuf> {
+/// The closest project folder, from `start` up, and its language.
+pub fn find(start: &Path) -> Option<(PathBuf, &'static Language)> {
     start
         .ancestors()
-        .find(|folder| folder.join("orbel").is_file())
-        .map(Path::to_path_buf)
+        .find_map(|folder| language::of(folder).map(|language| (folder.to_path_buf(), language)))
 }
 
-/// Runs `php <root>/orbel <args>` from the current folder and returns its exit code.
-pub fn forward(root: &Path, args: &[String], output: &Output) -> u8 {
-    match Command::new("php").arg(root.join("orbel")).args(args).status() {
+/// Runs the project's CLI with `args` from the current folder and returns its exit code.
+pub fn forward(root: &Path, language: &Language, args: &[String], output: &Output) -> u8 {
+    let Some(mut command) = language::command(language.run, "{root}", &root.display().to_string()) else {
+        return FAILURE;
+    };
+
+    match command.args(args).status() {
         Ok(status) => status
             .code()
             .and_then(|code| u8::try_from(code).ok())
             .unwrap_or(FAILURE),
         Err(_) => output.error(
-            "PHP is not installed: install PHP 8.2 or later to run this project",
+            &format!("{} is not installed: it runs this project's commands", language.run[0]),
             FAILURE,
         ),
     }

@@ -1,37 +1,25 @@
-//! `orbel new <name>`: creates a project from the `orbel/php` skeleton with Composer.
+//! `orbel new <name> [--lang=php]`: creates a project from the skeleton of its language.
 
 use std::path::Path;
 use std::process::Command;
 
+use crate::language::{self, Language};
 use crate::output::Output;
 use crate::{FAILURE, SUCCESS, USAGE};
 
-const SKELETON: &str = "orbel/php";
-
-/// Composer is a batch file on Windows.
-const COMPOSER: &str = if cfg!(windows) { "composer.bat" } else { "composer" };
-
 pub fn run(args: &[String], output: &Output) -> u8 {
-    let Some(name) = args.iter().find(|arg| !arg.starts_with("--")) else {
-        return output.error("Give a folder name: orbel new my-api", USAGE);
+    let (name, language) = match read(args) {
+        Ok(request) => request,
+        Err((message, code)) => return output.error(&message, code),
     };
 
-    if !is_valid_name(name) {
-        return output.error(
-            "Use letters, digits, '.', '_' or '-' for the folder name: orbel new my-api",
-            USAGE,
+    if !create(language.create, name) {
+        let message = format!(
+            "{} could not create the project: read its message above",
+            language.create[0]
         );
-    }
 
-    if Path::new(name).exists() {
-        return output.error(&format!("The folder {name} already exists"), FAILURE);
-    }
-
-    if !succeeds(COMPOSER, &["create-project", SKELETON, name], ".") {
-        return output.error(
-            "Composer could not create the project: install Composer, or read its message above",
-            FAILURE,
-        );
+        return output.error(&message, FAILURE);
     }
 
     if args.iter().any(|arg| arg == "--git") && !start_git(name) {
@@ -46,6 +34,46 @@ pub fn run(args: &[String], output: &Output) -> u8 {
     }
 
     SUCCESS
+}
+
+/// The folder name and the language, or the error message and exit code.
+fn read(args: &[String]) -> Result<(&str, &'static Language), (String, u8)> {
+    let name = args
+        .iter()
+        .find(|arg| !arg.starts_with("--"))
+        .ok_or(("Give a folder name: orbel new my-api".to_owned(), USAGE))?;
+
+    if !is_valid_name(name) {
+        let message = "Use letters, digits, '.', '_' or '-' for the folder name: orbel new my-api";
+
+        return Err((message.to_owned(), USAGE));
+    }
+
+    if Path::new(name).exists() {
+        return Err((format!("The folder {name} already exists"), FAILURE));
+    }
+
+    let lang = option(args, "lang").unwrap_or("php");
+    let language = language::named(lang).ok_or_else(|| {
+        (
+            format!("Unknown language {lang}: use one of {}", language::names()),
+            USAGE,
+        )
+    })?;
+
+    Ok((name, language))
+}
+
+/// The value of `--name=value`.
+fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter()
+        .find_map(|arg| arg.strip_prefix("--")?.strip_prefix(name)?.strip_prefix('='))
+}
+
+fn create(parts: &[&str], name: &str) -> bool {
+    language::command(parts, "{name}", name)
+        .and_then(|mut command| command.status().ok())
+        .is_some_and(|status| status.success())
 }
 
 fn is_valid_name(name: &str) -> bool {

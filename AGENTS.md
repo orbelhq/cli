@@ -13,15 +13,19 @@ A single static Rust binary, with no dependency.
 | Path | Content |
 | --- | --- |
 | `src/main.rs` | Reads the command line, dispatches, `list` and `--version` |
-| `src/new.rs` | `orbel new <name>`: `composer create-project orbel/php`, then Git with `--git` |
-| `src/project.rs` | Finds the project (closest folder with an `orbel` file) and runs `php <root>/orbel <args>` |
+| `src/language.rs` | `LANGUAGES`: per language, the `--lang` name, the project marker file, the create and run commands |
+| `src/new.rs` | `orbel new <name> [--lang=php]`: runs the language's create command, then Git with `--git` |
+| `src/update.rs` | `orbel self-update`: downloads the latest release asset with `curl` and swaps the binary |
+| `src/project.rs` | Finds the project (closest folder with a language marker) and runs its CLI with the user's arguments |
 | `src/output.rs` | Text output, or one JSON object with `--json` |
-| `tests/cli.rs` | Runs the binary in temporary folders, with fake `php` and `composer` on Unix |
+| `tests/cli.rs` | Runs the binary in temporary folders, with fake `php`, `composer` and `curl` on Unix |
 
 ## Rules
 
 - The global CLI only creates projects and forwards commands. Every project command lives in the
   framework, so it follows the project's version.
+- A new language (Go, Rust...) is one entry in `LANGUAGES`, added when its skeleton is published; nothing
+  else in the CLI depends on a language.
 - Same commands, options and output as the project CLI: `--json` everywhere, exit codes `0` success,
   `1` failure, `2` wrong command line.
 - clippy pedantic with `-D warnings`; no `unwrap`, `expect` or `panic` outside tests; no `unsafe`.

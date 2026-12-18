@@ -1,8 +1,10 @@
 //! `orbel`: creates Orbel projects and, inside a project, runs the project's own `./orbel`.
 
+mod language;
 mod new;
 mod output;
 mod project;
+mod update;
 
 use std::env;
 use std::process::ExitCode;
@@ -22,9 +24,10 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const COMMANDS: &[(&str, &str)] = &[
     (
         "new <name>",
-        "Create a new Orbel API project (--git starts a Git repository)",
+        "Create a new Orbel API project (--lang=php, --git starts a Git repository)",
     ),
     ("list", "List the commands"),
+    ("self-update", "Replace orbel with its latest release"),
 ];
 
 fn main() -> ExitCode {
@@ -39,8 +42,9 @@ fn run(args: &[String]) -> u8 {
     match args.first().map(String::as_str) {
         Some("new") => new::run(&args[1..], &output),
         Some("--version" | "-V") => version(&output),
+        Some("self-update") => update::run(&output),
         first => match env::current_dir().ok().and_then(|cwd| project::find(&cwd)) {
-            Some(root) => project::forward(&root, args, &output),
+            Some((root, language)) => project::forward(&root, language, args, &output),
             None => list(first, &output),
         },
     }
