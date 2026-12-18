@@ -1,4 +1,5 @@
-//! The languages Orbel projects are written in. Supporting a new language is one entry in `LANGUAGES`.
+//! The languages Orbel projects are written in. Supporting a new language is one entry in `LANGUAGES`,
+//! following the contract in `LANGUAGES.md`.
 
 use std::path::Path;
 use std::process::Command;

@@ -24,8 +24,8 @@ A single static Rust binary, with no dependency.
 
 - The global CLI only creates projects and forwards commands. Every project command lives in the
   framework, so it follows the project's version.
-- A new language (Go, Rust...) is one entry in `LANGUAGES`, added when its skeleton is published; nothing
-  else in the CLI depends on a language.
+- A new language (Go, Rust...) is one entry in `LANGUAGES`, added in the release of its skeleton and following
+  the contract in `LANGUAGES.md`; nothing else in the CLI depends on a language.
 - Same commands, options and output as the project CLI: `--json` everywhere, exit codes `0` success,
   `1` failure, `2` wrong command line.
 - clippy pedantic with `-D warnings`; no `unwrap`, `expect` or `panic` outside tests; no `unsafe`.
