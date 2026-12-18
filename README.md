@@ -20,7 +20,13 @@ macOS and Windows.
 
 ## Installation
 
-On Linux and macOS:
+With Homebrew, on macOS and Linux:
+
+```bash
+brew install orbelhq/tap/orbel
+```
+
+With the installation script, on Linux and macOS:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/orbelhq/cli/0.x/install.sh | sh
@@ -76,8 +82,10 @@ cargo xtask check        # the only verification command
 | `src/output.rs` | Text and JSON output. |
 | `tests/cli.rs` | Runs the binary in temporary folders. |
 | `install.sh` | The installation script. |
+| `scripts/homebrew-formula.sh` | Writes the Homebrew formula of a release. |
 
-Publishing a release builds the binaries and attaches them to it.
+Publishing a release builds the binaries, attaches them to it and updates the formula in
+[orbelhq/homebrew-tap](https://github.com/orbelhq/homebrew-tap).
 
 ## Contributing
 

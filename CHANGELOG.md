@@ -6,6 +6,10 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Homebrew: `brew install orbelhq/tap/orbel`; each release updates the formula in `orbelhq/homebrew-tap`.
+
 ## [0.1.0] - 2026-12-18
 
 ### Added
