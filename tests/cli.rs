@@ -1,0 +1,143 @@
+//! Runs the `orbel` binary in temporary folders, with fake `php` and `composer` programs on Unix.
+
+#![allow(clippy::unwrap_used)]
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// A new empty folder for one test.
+fn folder(test: &str) -> PathBuf {
+    let path = std::env::temp_dir().join(format!("orbel-cli-{test}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&path);
+    fs::create_dir_all(&path).unwrap();
+
+    path
+}
+
+fn orbel(cwd: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_orbel"))
+        .args(args)
+        .current_dir(cwd)
+        .output()
+        .unwrap()
+}
+
+fn stdout(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn lists_the_commands_outside_a_project() {
+    let output = orbel(&folder("list"), &[]);
+
+    assert_eq!(output.status.code(), Some(0));
+    assert!(stdout(&output).contains("new <name>"));
+}
+
+#[test]
+fn lists_the_commands_as_json() {
+    let output = orbel(&folder("list-json"), &["list", "--json"]);
+
+    assert_eq!(output.status.code(), Some(0));
+    assert!(stdout(&output).starts_with("{\"version\":\"0.1.0\",\"commands\":[{\"name\":\"new <name>\""));
+}
+
+#[test]
+fn prints_its_version() {
+    let output = orbel(&folder("version"), &["--version"]);
+
+    assert_eq!(stdout(&output).trim(), "Orbel CLI 0.1.0");
+}
+
+#[test]
+fn rejects_a_project_command_outside_a_project() {
+    let output = orbel(&folder("unknown"), &["check", "--json"]);
+
+    assert_eq!(output.status.code(), Some(2));
+    assert!(stdout(&output).contains("Unknown command \\\"check\\\""));
+}
+
+#[test]
+fn new_needs_a_valid_folder_name() {
+    let cwd = folder("new-name");
+
+    assert_eq!(orbel(&cwd, &["new"]).status.code(), Some(2));
+    assert_eq!(orbel(&cwd, &["new", "../api"]).status.code(), Some(2));
+}
+
+#[test]
+fn new_refuses_an_existing_folder() {
+    let cwd = folder("new-exists");
+    fs::create_dir(cwd.join("my-api")).unwrap();
+
+    assert_eq!(orbel(&cwd, &["new", "my-api"]).status.code(), Some(1));
+}
+
+#[cfg(unix)]
+mod unix {
+    use super::{folder, stdout};
+    use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Output};
+
+    fn orbel_with_path(cwd: &Path, args: &[&str], bin: &Path) -> Output {
+        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+
+        Command::new(env!("CARGO_BIN_EXE_orbel"))
+            .args(args)
+            .current_dir(cwd)
+            .env("PATH", path)
+            .output()
+            .unwrap()
+    }
+
+    /// A folder holding one executable shell script named `name`.
+    fn fake(test: &str, name: &str, script: &str) -> PathBuf {
+        let bin = folder(&format!("{test}-bin"));
+        let file = bin.join(name);
+        fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+
+        bin
+    }
+
+    fn project(test: &str) -> PathBuf {
+        let root = folder(test);
+        fs::write(root.join("orbel"), "<?php\n").unwrap();
+        fs::create_dir(root.join("src")).unwrap();
+
+        root
+    }
+
+    #[test]
+    fn forwards_commands_to_the_project_from_a_subfolder() {
+        let root = fs::canonicalize(project("forward")).unwrap();
+        let bin = fake("forward", "php", "echo \"$@\"; exit 3");
+        let output = orbel_with_path(&root.join("src"), &["check", "--json"], &bin);
+
+        assert_eq!(output.status.code(), Some(3));
+        assert_eq!(
+            stdout(&output).trim(),
+            format!("{} check --json", root.join("orbel").display())
+        );
+    }
+
+    #[test]
+    fn new_creates_the_project_with_composer() {
+        let cwd = folder("new");
+        let bin = fake("new", "composer", "echo \"$@\" > ../composer-args; mkdir \"$3\"");
+        let output = orbel_with_path(&cwd, &["new", "my-api"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(stdout(&output).contains("cd my-api && orbel up"));
+        assert!(Path::new(&cwd.join("my-api")).is_dir());
+        assert_eq!(
+            fs::read_to_string(cwd.parent().unwrap().join("composer-args"))
+                .unwrap()
+                .trim(),
+            "create-project orbel/php my-api"
+        );
+    }
+}
