@@ -13,17 +13,41 @@ pub struct Language {
     pub create: &'static [&'static str],
     /// The command that runs the project's CLI from the folder `{root}`, before the user's arguments.
     pub run: &'static [&'static str],
+    /// Whether `create` clones the skeleton with Git: its history is then removed.
+    pub cloned: bool,
+    /// The command that starts a new project, shown once it is created.
+    pub start: &'static str,
 }
 
 /// Composer is a batch file on Windows.
 const COMPOSER: &str = if cfg!(windows) { "composer.bat" } else { "composer" };
 
-pub const LANGUAGES: &[Language] = &[Language {
-    name: "php",
-    marker: "orbel",
-    create: &[COMPOSER, "create-project", "orbel/php", "{name}"],
-    run: &["php", "{root}/orbel"],
-}];
+pub const LANGUAGES: &[Language] = &[
+    Language {
+        name: "php",
+        marker: "orbel",
+        create: &[COMPOSER, "create-project", "orbel/php", "{name}"],
+        run: &["php", "{root}/orbel"],
+        cloned: false,
+        start: "orbel up",
+    },
+    Language {
+        name: "go",
+        marker: "cmd/orbel/main.go",
+        create: &[
+            "git",
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            "https://github.com/orbelhq/go",
+            "{name}",
+        ],
+        run: &["go", "-C", "{root}", "run", "./cmd/orbel"],
+        cloned: true,
+        start: "orbel serve",
+    },
+];
 
 pub fn named(name: &str) -> Option<&'static Language> {
     LANGUAGES.iter().find(|language| language.name == name)

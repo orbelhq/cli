@@ -79,7 +79,7 @@ fn new_rejects_an_unknown_language() {
     let output = orbel(&folder("new-lang"), &["new", "my-api", "--lang=cobol", "--json"]);
 
     assert_eq!(output.status.code(), Some(2));
-    assert!(stdout(&output).contains("Unknown language cobol: use one of php"));
+    assert!(stdout(&output).contains("Unknown language cobol: use one of php, go"));
 }
 
 #[cfg(unix)]
@@ -146,6 +146,42 @@ mod unix {
                 .unwrap()
                 .trim(),
             "create-project orbel/php my-api"
+        );
+    }
+
+    #[test]
+    fn new_clones_a_go_project_without_its_history() {
+        let cwd = folder("new-go");
+        let script =
+            "echo \"$@\" > ../git-args; mkdir -p \"$6/.git\" \"$6/cmd/orbel\"; echo PORT=8000 > \"$6/.env.example\"";
+        let bin = fake("new-go", "git", script);
+        let output = orbel_with_path(&cwd, &["new", "my-api", "--lang=go"], &bin);
+        let project = cwd.join("my-api");
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(stdout(&output).contains("cd my-api && orbel serve"));
+        assert!(!project.join(".git").exists());
+        assert_eq!(fs::read_to_string(project.join(".env")).unwrap().trim(), "PORT=8000");
+        assert_eq!(
+            fs::read_to_string(cwd.parent().unwrap().join("git-args"))
+                .unwrap()
+                .trim(),
+            "clone --quiet --depth 1 https://github.com/orbelhq/go my-api"
+        );
+    }
+
+    #[test]
+    fn forwards_commands_to_a_go_project() {
+        let root = fs::canonicalize(folder("forward-go")).unwrap();
+        fs::create_dir_all(root.join("cmd/orbel")).unwrap();
+        fs::write(root.join("cmd/orbel/main.go"), "package main\n").unwrap();
+        let bin = fake("forward-go", "go", "echo \"$@\"");
+        let output = orbel_with_path(&root.join("cmd"), &["routes", "--json"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(
+            stdout(&output).trim(),
+            format!("-C {} run ./cmd/orbel routes --json", root.display())
         );
     }
 

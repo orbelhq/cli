@@ -1,5 +1,6 @@
-//! `orbel new <name> [--lang=php]`: creates a project from the skeleton of its language.
+//! `orbel new <name> [--lang=php|go]`: creates a project from the skeleton of its language.
 
+use std::fs;
 use std::path::Path;
 use std::process::Command;
 
@@ -22,6 +23,10 @@ pub fn run(args: &[String], output: &Output) -> u8 {
         return output.error(&message, FAILURE);
     }
 
+    if let Err(error) = prepare(Path::new(name), language) {
+        return output.error(&format!("The project is created, but {error}"), FAILURE);
+    }
+
     if args.iter().any(|arg| arg == "--git") && !start_git(name) {
         return output.error(
             "The project is ready, but Git could not create its first commit",
@@ -30,7 +35,7 @@ pub fn run(args: &[String], output: &Output) -> u8 {
     }
 
     if !output.json {
-        println!("\nYour API is ready: cd {name} && orbel up");
+        println!("\nYour API is ready: cd {name} && {}", language.start);
     }
 
     SUCCESS
@@ -74,6 +79,21 @@ fn create(parts: &[&str], name: &str) -> bool {
     language::command(parts, "{name}", name)
         .and_then(|mut command| command.status().ok())
         .is_some_and(|status| status.success())
+}
+
+/// Removes the history of a cloned skeleton, and writes `.env` from `.env.example` when the project has none.
+fn prepare(folder: &Path, language: &Language) -> Result<(), String> {
+    if language.cloned {
+        fs::remove_dir_all(folder.join(".git")).map_err(|error| format!("its .git folder stays: {error}"))?;
+    }
+
+    let (example, env) = (folder.join(".env.example"), folder.join(".env"));
+
+    if example.is_file() && !env.exists() {
+        fs::copy(example, env).map_err(|error| format!(".env could not be written: {error}"))?;
+    }
+
+    Ok(())
 }
 
 fn is_valid_name(name: &str) -> bool {
