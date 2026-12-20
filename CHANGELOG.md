@@ -9,6 +9,9 @@ All notable changes to the Orbel CLI are documented here. The format follows
 ### Added
 
 - Homebrew: `brew install orbelhq/tap/orbel`; each release updates the formula in `orbelhq/homebrew-tap`.
+- Go: `orbel new my-api --lang=go` clones `orbelhq/go` without its history, and inside a Go project every other
+  command runs `go run ./cmd/orbel` (`orbel serve`, `orbel check`, `orbel routes`).
+- `orbel new` writes `.env` from `.env.example` when the project has none.
 
 ## [0.1.0] - 2026-12-18
 

@@ -35,9 +35,10 @@ Each command accepts `--json` for one JSON object on the standard output, and ex
 | `--lang` | Marker | Create | Run the project CLI | State |
 | --- | --- | --- | --- | --- |
 | `php` | `orbel` | `composer create-project orbel/php <name>` | `php <root>/orbel` | Available |
-| `go` | `cmd/orbel/main.go` | `git clone --depth 1 https://github.com/orbelhq/go <name>`, then `.git` removed | `go -C <root> run ./cmd/orbel` | With `orbelhq/go` |
+| `go` | `cmd/orbel/main.go` | `git clone --depth 1 https://github.com/orbelhq/go <name>`, then `.git` removed | `go -C <root> run ./cmd/orbel` | Available |
 | `rust` | `src/bin/orbel.rs` | `git clone --depth 1 https://github.com/orbelhq/rust <name>`, then `.git` removed | `cargo run --quiet --manifest-path <root>/Cargo.toml --bin orbel --` | With `orbelhq/rust` |
 
 An entry goes into `LANGUAGES` in the same release as its skeleton, never before: `orbel new --lang=<name>`
 must always create a project that works. Creating a project needs only the language's own tools and Git.
-The project CLI receives the user's arguments unchanged.
+The project CLI receives the user's arguments unchanged. After creating a project, `orbel new` writes `.env`
+from `.env.example` when the skeleton ships one and the project has no `.env` yet.

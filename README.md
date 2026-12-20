@@ -47,17 +47,26 @@ orbel up                # start it
 orbel check             # style, static analysis and tests
 ```
 
+In Go, with Go 1.26+ and Git:
+
+```bash
+orbel new my-api --lang=go
+cd my-api
+orbel serve             # start it on http://localhost:8000
+orbel check             # gofmt, go vet, golangci-lint and tests
+```
+
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`); `--git` starts a Git repository with a first commit. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, or `go`, from `orbelhq/go`); `--git` starts a Git repository with a first commit. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
 | `orbel self-update` | Replaces `orbel` with its latest release. |
 | Any other command | Inside a project, runs the project's `./orbel` with the same arguments: `check`, `routes`, `up`... |
 
 A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel`
-script in PHP. The project's commands come from the Orbel version installed in the project, so each project
-runs the commands of its own version. Go, Rust and the next languages join the same way: see
+script in PHP, `cmd/orbel/main.go` in Go. The project's commands come from the Orbel version installed in the project, so each project
+runs the commands of its own version. Rust and the next languages join the same way: see
 [LANGUAGES.md](LANGUAGES.md).
 
 `orbel list`, `orbel --version`, `orbel self-update` and the project's commands accept `--json` for one JSON object on the
