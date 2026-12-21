@@ -14,9 +14,9 @@
 
 ## About
 
-`orbel` is the command you install once on your computer. It creates [Orbel](https://github.com/orbelhq/php-framework)
-projects and, inside a project, runs the project's own commands. It is a single static binary for Linux,
-macOS and Windows.
+`orbel` is the command you install once on your computer. It creates [Orbel](https://orbelhq.com)
+projects, in PHP or Go, and, inside a project, runs the project's own commands. It is a single static binary for
+Linux, macOS and Windows.
 
 ## Installation
 
@@ -41,7 +41,7 @@ With Rust installed, you can also build it: `cargo install --git https://github.
 ## Usage
 
 ```bash
-orbel new my-api        # create a PHP project, with PHP 8.2+ and Composer
+orbel new my-api        # create a PHP project, with PHP 8.4+ and Composer
 cd my-api
 orbel up                # start it
 orbel check             # style, static analysis and tests
