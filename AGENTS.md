@@ -13,12 +13,12 @@ A single static Rust binary, with no dependency.
 | Path | Content |
 | --- | --- |
 | `src/main.rs` | Reads the command line, dispatches, `list` and `--version` |
-| `src/language.rs` | `LANGUAGES`: per language, the `--lang` name, the project marker file, the create and run commands |
-| `src/new.rs` | `orbel new <name> [--lang=php|go]`: runs the language's create command, removes a cloned skeleton's history, writes `.env`, then Git with `--git` |
+| `src/language.rs` | `LANGUAGES`: per language, the `--lang` name, the project marker file, the create, setup and run commands |
+| `src/new.rs` | `orbel new <name> [--lang=php|go|node]`: runs the language's create command, removes a cloned skeleton's history, writes `.env`, runs its setup, then Git with `--git` |
 | `src/update.rs` | `orbel self-update`: downloads the latest release asset with `curl` and swaps the binary |
 | `src/project.rs` | Finds the project (closest folder with a language marker) and runs its CLI with the user's arguments |
 | `src/output.rs` | Text output, or one JSON object with `--json` |
-| `tests/cli.rs` | Runs the binary in temporary folders, with fake `php`, `composer`, `go`, `git` and `curl` on Unix |
+| `tests/cli.rs` | Runs the binary in temporary folders, with fake `php`, `composer`, `go`, `bun`, `git` and `curl` on Unix |
 
 ## Rules
 

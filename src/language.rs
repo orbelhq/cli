@@ -15,6 +15,8 @@ pub struct Language {
     pub run: &'static [&'static str],
     /// Whether `create` clones the skeleton with Git: its history is then removed.
     pub cloned: bool,
+    /// The commands that make a new project ready, run in its folder once its history is removed.
+    pub setup: &'static [&'static [&'static str]],
     /// The command that starts a new project, shown once it is created.
     pub start: &'static str,
 }
@@ -29,6 +31,7 @@ pub const LANGUAGES: &[Language] = &[
         create: &[COMPOSER, "create-project", "orbel/php", "{name}"],
         run: &["php", "{root}/orbel"],
         cloned: false,
+        setup: &[],
         start: "orbel up",
     },
     Language {
@@ -45,6 +48,25 @@ pub const LANGUAGES: &[Language] = &[
         ],
         run: &["go", "-C", "{root}", "run", "./cmd/orbel"],
         cloned: true,
+        setup: &[],
+        start: "orbel serve",
+    },
+    Language {
+        name: "node",
+        marker: "src/orbel.ts",
+        create: &[
+            "git",
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            "https://github.com/orbelhq/node",
+            "{name}",
+        ],
+        run: &["bun", "run", "--silent", "--cwd={root}", "orbel"],
+        cloned: true,
+        // The installation sets the Git hooks of the project, and its checks read the files that Git knows.
+        setup: &[&["git", "init", "--quiet"], &["bun", "install"]],
         start: "orbel serve",
     },
 ];
