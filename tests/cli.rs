@@ -86,7 +86,6 @@ fn new_rejects_an_unknown_language() {
 mod unix {
     use super::{folder, stdout};
     use std::fs;
-    use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
@@ -101,12 +100,23 @@ mod unix {
             .unwrap()
     }
 
+    /// Writes a program from another process. Linux refuses to run a file that is open for writing, and a file that
+    /// this process writes stays open in the programs that the other tests are starting.
+    fn write_program(script: &str, content: &str, file: &Path) {
+        let written = Command::new("sh")
+            .args(["-c", script, "sh", content])
+            .arg(file)
+            .status();
+
+        assert!(written.unwrap().success());
+    }
+
     /// A folder holding one executable shell script named `name`.
     fn fake(test: &str, name: &str, script: &str) -> PathBuf {
         let bin = folder(&format!("{test}-bin"));
         let file = bin.join(name);
-        fs::write(&file, format!("#!/bin/sh\n{script}\n")).unwrap();
-        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        let content = format!("#!/bin/sh\n{script}\n");
+        write_program("printf %s \"$1\" > \"$2\" && chmod 755 \"$2\"", &content, &file);
 
         bin
     }
@@ -234,7 +244,7 @@ mod unix {
     /// A copy of the binary in its own folder, so that `self-update` can replace it.
     fn binary_copy(test: &str) -> PathBuf {
         let copy = folder(test).join("orbel");
-        fs::copy(env!("CARGO_BIN_EXE_orbel"), &copy).unwrap();
+        write_program("cp \"$1\" \"$2\"", env!("CARGO_BIN_EXE_orbel"), &copy);
 
         copy
     }
