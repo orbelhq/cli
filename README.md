@@ -68,7 +68,7 @@ orbel check             # Prettier, TypeScript, ESLint and tests
 
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, or `node`, from `orbelhq/node`); `--git` starts a Git repository with a first commit. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, or `node`, from `orbelhq/node`); `--git` starts a Git repository with a first commit. What Composer, Git or Bun prints goes to the standard error. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
 | `orbel self-update` | Replaces `orbel` with its latest release. |
@@ -79,8 +79,8 @@ PHP, `cmd/orbel/main.go` in Go, `src/orbel.ts` in Node.js. The project's command
 in the project, so each project runs the commands of its own version. Rust and the next languages join the same way:
 see [LANGUAGES.md](LANGUAGES.md).
 
-`orbel list`, `orbel --version`, `orbel self-update` and the project's commands accept `--json` for one JSON object on the
-standard output. The exit code is `0` on success, `1` on failure and `2` for a wrong command line.
+`orbel new`, `orbel list`, `orbel --version`, `orbel self-update` and the project's commands accept `--json` for one JSON
+object on the standard output. The exit code is `0` on success, `1` on failure and `2` for a wrong command line.
 
 ## Development
 
