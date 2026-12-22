@@ -1,4 +1,4 @@
-//! `orbel new <name> [--lang=php|go]`: creates a project from the skeleton of its language.
+//! `orbel new <name> [--lang=php|go|node]`: creates a project from the skeleton of its language.
 
 use std::fs;
 use std::path::Path;
@@ -27,7 +27,7 @@ pub fn run(args: &[String], output: &Output) -> u8 {
         return output.error(&format!("The project is created, but {error}"), FAILURE);
     }
 
-    if args.iter().any(|arg| arg == "--git") && !start_git(name) {
+    if args.iter().any(|arg| arg == "--git") && !start_git(Path::new(name)) {
         return output.error(
             "The project is ready, but Git could not create its first commit",
             FAILURE,
@@ -81,7 +81,8 @@ fn create(parts: &[&str], name: &str) -> bool {
         .is_some_and(|status| status.success())
 }
 
-/// Removes the history of a cloned skeleton, and writes `.env` from `.env.example` when the project has none.
+/// Removes the history of a cloned skeleton, writes `.env` from `.env.example` when the project has none, then runs
+/// the setup of the language.
 fn prepare(folder: &Path, language: &Language) -> Result<(), String> {
     if language.cloned {
         fs::remove_dir_all(folder.join(".git")).map_err(|error| format!("its .git folder stays: {error}"))?;
@@ -93,7 +94,22 @@ fn prepare(folder: &Path, language: &Language) -> Result<(), String> {
         fs::copy(example, env).map_err(|error| format!(".env could not be written: {error}"))?;
     }
 
-    Ok(())
+    set_up(folder, language)
+}
+
+fn set_up(folder: &Path, language: &Language) -> Result<(), String> {
+    let failed = language.setup.iter().find(|command| {
+        command
+            .split_first()
+            .is_some_and(|(program, args)| !succeeds(program, args, folder))
+    });
+
+    failed.map_or(Ok(()), |command| {
+        Err(format!(
+            "{} failed: read its message above, then run it in the project",
+            command.join(" ")
+        ))
+    })
 }
 
 fn is_valid_name(name: &str) -> bool {
@@ -104,7 +120,7 @@ fn is_valid_name(name: &str) -> bool {
             .all(|character| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-'))
 }
 
-fn start_git(folder: &str) -> bool {
+fn start_git(folder: &Path) -> bool {
     succeeds("git", &["init", "--quiet"], folder)
         && succeeds("git", &["add", "--all"], folder)
         && succeeds(
@@ -114,7 +130,7 @@ fn start_git(folder: &str) -> bool {
         )
 }
 
-fn succeeds(program: &str, args: &[&str], folder: &str) -> bool {
+fn succeeds(program: &str, args: &[&str], folder: &Path) -> bool {
     Command::new(program)
         .args(args)
         .current_dir(folder)

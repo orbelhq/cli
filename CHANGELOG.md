@@ -6,6 +6,11 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Node.js: `orbel new my-api --lang=node` clones `orbelhq/node` without its history, starts a Git repository and runs
+  `bun install`. Inside a Node.js project, every other command runs the `orbel` of its packages.
+
 ## [0.2.0] - 2026-12-20
 
 ### Added

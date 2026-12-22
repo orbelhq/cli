@@ -79,7 +79,7 @@ fn new_rejects_an_unknown_language() {
     let output = orbel(&folder("new-lang"), &["new", "my-api", "--lang=cobol", "--json"]);
 
     assert_eq!(output.status.code(), Some(2));
-    assert!(stdout(&output).contains("Unknown language cobol: use one of php, go"));
+    assert!(stdout(&output).contains("Unknown language cobol: use one of php, go, node"));
 }
 
 #[cfg(unix)]
@@ -182,6 +182,52 @@ mod unix {
         assert_eq!(
             stdout(&output).trim(),
             format!("-C {} run ./cmd/orbel routes --json", root.display())
+        );
+    }
+
+    /// A project of `orbelhq/node` created with fake `git` and `bun`; `bun` ends with this code.
+    fn new_node_project(test: &str, bun_code: u8) -> (PathBuf, Output) {
+        let cwd = folder(test);
+        let clone = "[ \"$1\" = clone ] && mkdir -p \"$6/.git/old\"; [ \"$1\" = init ] && mkdir .git; exit 0";
+        let git = fake(&format!("{test}-git"), "git", clone);
+        let bun = fake(test, "bun", &format!("ls -A; echo \"bun $@\"; exit {bun_code}"));
+        let path = PathBuf::from(format!("{}:{}", git.display(), bun.display()));
+        let output = orbel_with_path(&cwd, &["new", "my-api", "--lang=node"], &path);
+
+        (cwd.join("my-api"), output)
+    }
+
+    #[test]
+    fn new_installs_a_node_project_in_a_new_git_repository() {
+        let (project, output) = new_node_project("new-node", 0);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(stdout(&output).starts_with(".git\nbun install\n"));
+        assert!(stdout(&output).contains("cd my-api && orbel serve"));
+        assert!(project.join(".git").is_dir());
+        assert!(!project.join(".git/old").exists());
+    }
+
+    #[test]
+    fn new_says_which_step_of_the_setup_failed() {
+        let (_, output) = new_node_project("new-node-fails", 1);
+
+        assert_eq!(output.status.code(), Some(1));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("The project is created, but bun install failed"));
+    }
+
+    #[test]
+    fn forwards_commands_to_a_node_project() {
+        let root = fs::canonicalize(folder("forward-node")).unwrap();
+        fs::create_dir(root.join("src")).unwrap();
+        fs::write(root.join("src/orbel.ts"), "").unwrap();
+        let bin = fake("forward-node", "bun", "echo \"$@\"");
+        let output = orbel_with_path(&root.join("src"), &["routes", "--json"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(
+            stdout(&output).trim(),
+            format!("run --silent --cwd={} orbel routes --json", root.display())
         );
     }
 

@@ -15,7 +15,7 @@
 ## About
 
 `orbel` is the command you install once on your computer. It creates [Orbel](https://orbelhq.com)
-projects, in PHP or Go, and, inside a project, runs the project's own commands. It is a single static binary for
+projects, in PHP, Go or Node.js, and, inside a project, runs the project's own commands. It is a single static binary for
 Linux, macOS and Windows.
 
 ## Installation
@@ -56,16 +56,25 @@ orbel serve             # start it on http://localhost:8000
 orbel check             # gofmt, go vet, golangci-lint and tests
 ```
 
+In TypeScript, with Node.js 26+, Bun 1.5+ and Git:
+
+```bash
+orbel new my-api --lang=node
+cd my-api
+orbel serve             # start it on http://localhost:8000
+orbel check             # Prettier, TypeScript, ESLint and tests
+```
+
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, or `go`, from `orbelhq/go`); `--git` starts a Git repository with a first commit. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, or `node`, from `orbelhq/node`); `--git` starts a Git repository with a first commit. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
 | `orbel self-update` | Replaces `orbel` with its latest release. |
 | Any other command | Inside a project, runs the project's `./orbel` with the same arguments: `check`, `routes`, `up`... |
 
 A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel`
-script in PHP, `cmd/orbel/main.go` in Go. The project's commands come from the Orbel version installed in the project, so each project
+script in PHP, `cmd/orbel/main.go` in Go, `src/orbel.ts` in Node.js. The project's commands come from the Orbel version installed in the project, so each project
 runs the commands of its own version. Rust and the next languages join the same way: see
 [LANGUAGES.md](LANGUAGES.md).
 
