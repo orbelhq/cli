@@ -9,10 +9,11 @@
 
 <p align="center">
   <a href="https://github.com/orbelhq/cli/actions/workflows/ci.yml"><img src="https://github.com/orbelhq/cli/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/orbelhq/cli/releases"><img src="https://img.shields.io/github/v/release/orbelhq/cli" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License"></a>
 </p>
 
-## About
+## About the Orbel CLI
 
 `orbel` is the command you install once on your computer. It creates [Orbel](https://orbelhq.com)
 projects, in PHP, Go or Node.js, and, inside a project, runs the project's own commands. It is a single static binary for
@@ -56,7 +57,7 @@ orbel serve             # start it on http://localhost:8000
 orbel check             # gofmt, go vet, golangci-lint and tests
 ```
 
-In TypeScript, with Node.js 26+, Bun 1.5+ and Git:
+In TypeScript, with Node.js 26+, Bun 1.5+ and Git, from the release that follows 0.2.0:
 
 ```bash
 orbel new my-api --lang=node
@@ -73,45 +74,31 @@ orbel check             # Prettier, TypeScript, ESLint and tests
 | `orbel self-update` | Replaces `orbel` with its latest release. |
 | Any other command | Inside a project, runs the project's `./orbel` with the same arguments: `check`, `routes`, `up`... |
 
-A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel`
-script in PHP, `cmd/orbel/main.go` in Go, `src/orbel.ts` in Node.js. The project's commands come from the Orbel version installed in the project, so each project
-runs the commands of its own version. Rust and the next languages join the same way: see
-[LANGUAGES.md](LANGUAGES.md).
+A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel` script in
+PHP, `cmd/orbel/main.go` in Go, `src/orbel.ts` in Node.js. The project's commands come from the Orbel version installed
+in the project, so each project runs the commands of its own version. Rust and the next languages join the same way:
+see [LANGUAGES.md](LANGUAGES.md).
 
 `orbel list`, `orbel --version`, `orbel self-update` and the project's commands accept `--json` for one JSON object on the
 standard output. The exit code is `0` on success, `1` on failure and `2` for a wrong command line.
 
 ## Development
 
-You need Rust (stable).
-
-```bash
-cargo run -- list        # run the CLI
-cargo xtask check        # the only verification command
-```
-
-| Path | Content |
-| --- | --- |
-| `src/main.rs` | Reads the command line and runs the command. |
-| `src/language.rs` | The supported languages: how to create a project, find it and run its CLI. |
-| `src/new.rs` | `orbel new`. |
-| `src/update.rs` | `orbel self-update`. |
-| `src/project.rs` | Finds the project and runs its CLI. |
-| `src/output.rs` | Text and JSON output. |
-| `tests/cli.rs` | Runs the binary in temporary folders. |
-| `install.sh` | The installation script. |
-| `scripts/homebrew-formula.sh` | Writes the Homebrew formula of a release. |
+You need Rust (stable). `cargo run -- list` runs the CLI, and `cargo xtask check` is the only verification command. The
+map of the code is in [AGENTS.md](AGENTS.md#layout).
 
 Publishing a release builds the binaries, attaches them to it and updates the formula in
 [orbelhq/homebrew-tap](https://github.com/orbelhq/homebrew-tap).
 
 ## Contributing
 
-Thank you for considering contributing! Read [CONTRIBUTING.md](CONTRIBUTING.md).
+Thank you for considering contributing to Orbel! Read the [contribution guide](CONTRIBUTING.md). Questions, bugs and
+ideas go to the [issues of php-framework](https://github.com/orbelhq/php-framework/issues), whatever the tool.
 
 ## Code of Conduct
 
-Please read and respect the [Code of Conduct](https://github.com/orbelhq/.github/blob/main/CODE_OF_CONDUCT.md).
+To keep the Orbel community welcoming to all, please read and respect the
+[Code of Conduct](https://github.com/orbelhq/.github/blob/main/CODE_OF_CONDUCT.md).
 
 ## Security Vulnerabilities
 
@@ -120,4 +107,4 @@ Please do not open a public issue for a security problem: follow the
 
 ## License
 
-Open source software licensed under the [MIT license](LICENSE).
+Orbel is open source software licensed under the [MIT license](LICENSE).
