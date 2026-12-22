@@ -1,11 +1,12 @@
 //! `orbel new <name> [--lang=php|go|node]`: creates a project from the skeleton of its language.
 
 use std::fs;
+use std::io;
 use std::path::Path;
 use std::process::Command;
 
 use crate::language::{self, Language};
-use crate::output::Output;
+use crate::output::{quote, Output};
 use crate::{FAILURE, SUCCESS, USAGE};
 
 pub fn run(args: &[String], output: &Output) -> u8 {
@@ -34,7 +35,18 @@ pub fn run(args: &[String], output: &Output) -> u8 {
         );
     }
 
-    if !output.json {
+    created(name, language, output)
+}
+
+fn created(name: &str, language: &Language, output: &Output) -> u8 {
+    if output.json {
+        println!(
+            "{{\"created\":{},\"language\":{},\"start\":{}}}",
+            quote(name),
+            quote(language.name),
+            quote(language.start)
+        );
+    } else {
         println!("\nYour API is ready: cd {name} && {}", language.start);
     }
 
@@ -45,7 +57,7 @@ pub fn run(args: &[String], output: &Output) -> u8 {
 fn read(args: &[String]) -> Result<(&str, &'static Language), (String, u8)> {
     let name = args
         .iter()
-        .find(|arg| !arg.starts_with("--"))
+        .find(|arg| !arg.starts_with('-'))
         .ok_or(("Give a folder name: orbel new my-api".to_owned(), USAGE))?;
 
     if !is_valid_name(name) {
@@ -76,9 +88,7 @@ fn option<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
 }
 
 fn create(parts: &[&str], name: &str) -> bool {
-    language::command(parts, "{name}", name)
-        .and_then(|mut command| command.status().ok())
-        .is_some_and(|status| status.success())
+    language::command(parts, "{name}", name).is_some_and(|mut command| ends_well(&mut command))
 }
 
 /// Removes the history of a cloned skeleton, writes `.env` from `.env.example` when the project has none, then runs
@@ -131,11 +141,12 @@ fn start_git(folder: &Path) -> bool {
 }
 
 fn succeeds(program: &str, args: &[&str], folder: &Path) -> bool {
-    Command::new(program)
-        .args(args)
-        .current_dir(folder)
-        .status()
-        .is_ok_and(|status| status.success())
+    ends_well(Command::new(program).args(args).current_dir(folder))
+}
+
+/// Runs a step of the creation. What it prints is not the result of `orbel new`: it goes to the standard error.
+fn ends_well(step: &mut Command) -> bool {
+    step.stdout(io::stderr()).status().is_ok_and(|status| status.success())
 }
 
 #[cfg(test)]

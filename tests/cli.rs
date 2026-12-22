@@ -64,6 +64,7 @@ fn new_needs_a_valid_folder_name() {
 
     assert_eq!(orbel(&cwd, &["new"]).status.code(), Some(2));
     assert_eq!(orbel(&cwd, &["new", "../api"]).status.code(), Some(2));
+    assert_eq!(orbel(&cwd, &["new", "-h"]).status.code(), Some(2));
 }
 
 #[test]
@@ -88,17 +89,17 @@ mod unix {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::path::{Path, PathBuf};
-    use std::process::{Command, Output};
+    use std::process::{Command, Output, Stdio};
+
+    fn command(cwd: &Path, args: &[&str], bin: &Path) -> Command {
+        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
+        let mut command = Command::new(env!("CARGO_BIN_EXE_orbel"));
+        command.args(args).current_dir(cwd).env("PATH", path);
+        command
+    }
 
     fn orbel_with_path(cwd: &Path, args: &[&str], bin: &Path) -> Output {
-        let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap_or_default());
-
-        Command::new(env!("CARGO_BIN_EXE_orbel"))
-            .args(args)
-            .current_dir(cwd)
-            .env("PATH", path)
-            .output()
-            .unwrap()
+        command(cwd, args, bin).output().unwrap()
     }
 
     /// A folder holding one executable shell script named `name`.
@@ -130,6 +131,25 @@ mod unix {
             stdout(&output).trim(),
             format!("{} check --json", root.join("orbel").display())
         );
+    }
+
+    #[test]
+    fn the_project_takes_the_place_of_orbel() {
+        let bin = fake("exec", "php", "echo $$");
+        let child = command(&project("exec"), &["up"], &bin).stdout(Stdio::piped()).spawn();
+        let id = child.as_ref().unwrap().id().to_string();
+
+        assert_eq!(stdout(&child.unwrap().wait_with_output().unwrap()).trim(), id);
+    }
+
+    #[test]
+    fn new_prints_one_json_object() {
+        let bin = fake("new-json", "composer", "echo Installing; mkdir \"$3\"");
+        let output = orbel_with_path(&folder("new-json"), &["new", "my-api", "--json"], &bin);
+
+        let created = "{\"created\":\"my-api\",\"language\":\"php\",\"start\":\"orbel up\"}\n";
+        assert_eq!(stdout(&output), created);
+        assert!(output.stderr.starts_with(b"Installing"));
     }
 
     #[test]
@@ -202,7 +222,7 @@ mod unix {
         let (project, output) = new_node_project("new-node", 0);
 
         assert_eq!(output.status.code(), Some(0));
-        assert!(stdout(&output).starts_with(".git\nbun install\n"));
+        assert!(output.stderr.starts_with(b".git\nbun install\n"));
         assert!(stdout(&output).contains("cd my-api && orbel serve"));
         assert!(project.join(".git").is_dir());
         assert!(!project.join(".git/old").exists());
