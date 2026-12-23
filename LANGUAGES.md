@@ -1,6 +1,6 @@
 # Languages
 
-Orbel exists in several languages: PHP, Go and Node.js today, then Rust and others. The global `orbel` command
+Orbel exists in several languages: PHP, Go, Node.js and Rust today, then others. The global `orbel` command
 works the same way for all of them: it creates a project, then hands every other command to the CLI that the
 project ships. Running a project (`orbel up`, `orbel serve`), checking it (`orbel check`) or listing its
 routes (`orbel routes`) is therefore the job of each language's own CLI, at the framework version installed
@@ -37,7 +37,7 @@ Each command accepts `--json` for one JSON object on the standard output, and ex
 | `php` | `orbel` | `composer create-project orbel/php <name>` | `php <root>/orbel` | Available |
 | `go` | `cmd/orbel/main.go` | `git clone --depth 1 https://github.com/orbelhq/go <name>`, then `.git` and `examples` removed | `go -C <root> run ./cmd/orbel` | Available |
 | `node` | `src/orbel.ts` | `git clone --depth 1 https://github.com/orbelhq/node <name>`, then `.git` and `examples` removed, `git init` and `bun install` | `bun run --silent --cwd=<root> orbel` | Available |
-| `rust` | `src/bin/orbel.rs` | `git clone --depth 1 https://github.com/orbelhq/rust <name>`, then `.git` and `examples` removed | `cargo run --quiet --manifest-path <root>/Cargo.toml --bin orbel --` | With `orbelhq/rust` |
+| `rust` | `src/bin/orbel.rs` | `git clone --depth 1 https://github.com/orbelhq/rust <name>`, then `.git` and `examples` removed | `cargo run --quiet --manifest-path <root>/Cargo.toml --bin orbel --` | Available |
 
 An entry goes into `LANGUAGES` in the same release as its skeleton, never before: `orbel new --lang=<name>`
 must always create a project that works. Creating a project needs only the language's own tools and Git.

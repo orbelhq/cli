@@ -80,7 +80,7 @@ fn new_rejects_an_unknown_language() {
     let output = orbel(&folder("new-lang"), &["new", "my-api", "--lang=cobol", "--json"]);
 
     assert_eq!(output.status.code(), Some(2));
-    assert!(stdout(&output).contains("Unknown language cobol: use one of php, go, node"));
+    assert!(stdout(&output).contains("Unknown language cobol: use one of php, go, node, rust"));
 }
 
 #[cfg(unix)]
@@ -259,6 +259,45 @@ mod unix {
         assert_eq!(
             stdout(&output).trim(),
             format!("run --silent --cwd={} orbel routes --json", root.display())
+        );
+    }
+
+    #[test]
+    fn new_clones_a_rust_project() {
+        let cwd = folder("new-rust");
+        let bin = fake(
+            "new-rust",
+            "git",
+            "echo \"$@\" > ../rust-args; mkdir -p \"$6/examples/flat\"",
+        );
+        let output = orbel_with_path(&cwd, &["new", "my-api", "--lang=rust"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(stdout(&output).contains("cd my-api && orbel serve"));
+        assert!(!cwd.join("my-api/examples").exists());
+        assert_eq!(
+            fs::read_to_string(cwd.parent().unwrap().join("rust-args"))
+                .unwrap()
+                .trim(),
+            "clone --quiet --depth 1 https://github.com/orbelhq/rust my-api"
+        );
+    }
+
+    #[test]
+    fn forwards_commands_to_a_rust_project() {
+        let root = fs::canonicalize(folder("forward-rust")).unwrap();
+        fs::create_dir_all(root.join("src/bin")).unwrap();
+        fs::write(root.join("src/bin/orbel.rs"), "").unwrap();
+        let bin = fake("forward-rust", "cargo", "echo \"$@\"");
+        let output = orbel_with_path(&root.join("src"), &["routes", "--json"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(
+            stdout(&output).trim(),
+            format!(
+                "run --quiet --manifest-path {}/Cargo.toml --bin orbel -- routes --json",
+                root.display()
+            )
         );
     }
 

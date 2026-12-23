@@ -24,7 +24,7 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const COMMANDS: &[(&str, &str)] = &[
     (
         "new <name>",
-        "Create a new Orbel API project (--lang=php, go or node, --git starts a Git repository)",
+        "Create a new Orbel API project (--lang=php, go, node or rust, --git starts a Git repository)",
     ),
     ("list", "List the commands"),
     ("self-update", "Replace orbel with its latest release"),

@@ -1,4 +1,4 @@
-//! `orbel new <name> [--lang=php|go|node]`: creates a project from the skeleton of its language.
+//! `orbel new <name> [--lang=php|go|node|rust]`: creates a project from the skeleton of its language.
 
 use std::fs;
 use std::io;

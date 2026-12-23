@@ -69,6 +69,32 @@ pub const LANGUAGES: &[Language] = &[
         setup: &[&["git", "init", "--quiet"], &["bun", "install"]],
         start: "orbel serve",
     },
+    Language {
+        name: "rust",
+        marker: "src/bin/orbel.rs",
+        create: &[
+            "git",
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            "https://github.com/orbelhq/rust",
+            "{name}",
+        ],
+        run: &[
+            "cargo",
+            "run",
+            "--quiet",
+            "--manifest-path",
+            "{root}/Cargo.toml",
+            "--bin",
+            "orbel",
+            "--",
+        ],
+        cloned: true,
+        setup: &[],
+        start: "orbel serve",
+    },
 ];
 
 pub fn named(name: &str) -> Option<&'static Language> {
