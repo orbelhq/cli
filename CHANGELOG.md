@@ -13,6 +13,11 @@ All notable changes to the Orbel CLI are documented here. The format follows
 - `orbel new --json` prints one object, `{"created":"my-api","language":"php","start":"orbel up"}`. What the steps of
   the creation print goes to the standard error, with or without `--json`.
 
+### Changed
+
+- A project cloned from its skeleton, in Go or Node.js, does not get the folder `examples/`: the skeletons of Orbel
+  become empty, and keep their example domains there. In PHP, Composer already leaves it out.
+
 ### Fixed
 
 - Ctrl-C in `orbel up` or `orbel serve` gave the terminal back before the project had stopped: on Linux and macOS, the

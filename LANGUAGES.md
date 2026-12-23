@@ -13,7 +13,7 @@ A language joins the global CLI when it provides these four things.
 | Piece | Rule |
 | --- | --- |
 | Core | Repository `orbelhq/<language>-framework`, published with the language's package manager. |
-| Skeleton | Repository `orbelhq/<language>`: the starting point of a project, which depends on the core. |
+| Skeleton | Repository `orbelhq/<language>`: the starting point of a project, which depends on the core. It has the tree of the [reference schema](https://github.com/orbelhq/.github/blob/main/docs/architecture/REFERENCE-SCHEMA.md): no domain, a `Dockerfile` at its root, and its examples in `examples/`, which a new project does not get. |
 | Project CLI | Shipped by the skeleton at a fixed path, its marker. It implements the commands below. |
 | Entry | One `Language` in `LANGUAGES` (`src/language.rs`), with a test in `tests/cli.rs`. |
 
@@ -35,9 +35,9 @@ Each command accepts `--json` for one JSON object on the standard output, and ex
 | `--lang` | Marker | Create | Run the project CLI | State |
 | --- | --- | --- | --- | --- |
 | `php` | `orbel` | `composer create-project orbel/php <name>` | `php <root>/orbel` | Available |
-| `go` | `cmd/orbel/main.go` | `git clone --depth 1 https://github.com/orbelhq/go <name>`, then `.git` removed | `go -C <root> run ./cmd/orbel` | Available |
-| `node` | `src/orbel.ts` | `git clone --depth 1 https://github.com/orbelhq/node <name>`, then `.git` removed, `git init` and `bun install` | `bun run --silent --cwd=<root> orbel` | Available |
-| `rust` | `src/bin/orbel.rs` | `git clone --depth 1 https://github.com/orbelhq/rust <name>`, then `.git` removed | `cargo run --quiet --manifest-path <root>/Cargo.toml --bin orbel --` | With `orbelhq/rust` |
+| `go` | `cmd/orbel/main.go` | `git clone --depth 1 https://github.com/orbelhq/go <name>`, then `.git` and `examples` removed | `go -C <root> run ./cmd/orbel` | Available |
+| `node` | `src/orbel.ts` | `git clone --depth 1 https://github.com/orbelhq/node <name>`, then `.git` and `examples` removed, `git init` and `bun install` | `bun run --silent --cwd=<root> orbel` | Available |
+| `rust` | `src/bin/orbel.rs` | `git clone --depth 1 https://github.com/orbelhq/rust <name>`, then `.git` and `examples` removed | `cargo run --quiet --manifest-path <root>/Cargo.toml --bin orbel --` | With `orbelhq/rust` |
 
 An entry goes into `LANGUAGES` in the same release as its skeleton, never before: `orbel new --lang=<name>`
 must always create a project that works. Creating a project needs only the language's own tools and Git.

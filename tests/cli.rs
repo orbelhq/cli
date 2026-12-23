@@ -180,10 +180,10 @@ mod unix {
     }
 
     #[test]
-    fn new_clones_a_go_project_without_its_history() {
+    fn new_clones_a_go_project_without_its_history_or_its_examples() {
         let cwd = folder("new-go");
-        let script =
-            "echo \"$@\" > ../git-args; mkdir -p \"$6/.git\" \"$6/cmd/orbel\"; echo PORT=8000 > \"$6/.env.example\"";
+        let script = "echo \"$@\" > ../git-args; mkdir -p \"$6\"; cd \"$6\"; \
+            mkdir -p .git examples/flat cmd/orbel; echo PORT=8000 > .env.example";
         let bin = fake("new-go", "git", script);
         let output = orbel_with_path(&cwd, &["new", "my-api", "--lang=go"], &bin);
         let project = cwd.join("my-api");
@@ -191,6 +191,7 @@ mod unix {
         assert_eq!(output.status.code(), Some(0));
         assert!(stdout(&output).contains("cd my-api && orbel serve"));
         assert!(!project.join(".git").exists());
+        assert!(!project.join("examples").exists());
         assert_eq!(fs::read_to_string(project.join(".env")).unwrap().trim(), "PORT=8000");
         assert_eq!(
             fs::read_to_string(cwd.parent().unwrap().join("git-args"))

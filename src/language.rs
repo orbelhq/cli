@@ -13,9 +13,9 @@ pub struct Language {
     pub create: &'static [&'static str],
     /// The command that runs the project's CLI from the folder `{root}`, before the user's arguments.
     pub run: &'static [&'static str],
-    /// Whether `create` clones the skeleton with Git: its history is then removed.
+    /// Whether `create` clones the skeleton with Git: its history and its examples are then removed.
     pub cloned: bool,
-    /// The commands that make a new project ready, run in its folder once its history is removed.
+    /// The commands that make a new project ready, run in its folder once it holds only what a project needs.
     pub setup: &'static [&'static [&'static str]],
     /// The command that starts a new project, shown once it is created.
     pub start: &'static str,
