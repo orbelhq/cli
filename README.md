@@ -57,7 +57,7 @@ orbel serve             # start it on http://localhost:8000
 orbel check             # gofmt, go vet, golangci-lint and tests
 ```
 
-In TypeScript, with Node.js 26+ and Git, from the release that follows 0.2.0:
+In TypeScript, with Node.js 26+ and Git:
 
 ```bash
 orbel new my-api --lang=node
@@ -66,7 +66,7 @@ orbel serve             # start it on http://localhost:8000
 orbel check             # Prettier, TypeScript, ESLint and tests
 ```
 
-In Rust, with the toolchain of [rustup](https://rustup.rs) and Git, from the release that follows 0.2.0:
+In Rust, with the toolchain of [rustup](https://rustup.rs) and Git:
 
 ```bash
 orbel new my-api --lang=rust
