@@ -57,7 +57,7 @@ orbel serve             # start it on http://localhost:8000
 orbel check             # gofmt, go vet, golangci-lint and tests
 ```
 
-In TypeScript, with Node.js 26+, Bun 1.5+ and Git, from the release that follows 0.2.0:
+In TypeScript, with Node.js 26+ and Git, from the release that follows 0.2.0:
 
 ```bash
 orbel new my-api --lang=node
@@ -77,7 +77,7 @@ orbel check             # format, strict rules, Clippy and tests
 
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, `node`, from `orbelhq/node`, or `rust`, from `orbelhq/rust`); `--git` starts a Git repository with a first commit. What Composer, Git or Bun prints goes to the standard error. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, `node`, from `orbelhq/node`, or `rust`, from `orbelhq/rust`); `--git` starts a Git repository with a first commit. What Composer, Git or npm prints goes to the standard error. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
 | `orbel self-update` | Replaces `orbel` with its latest release. |
