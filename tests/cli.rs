@@ -133,13 +133,17 @@ mod unix {
     #[test]
     fn forwards_commands_to_the_project_from_a_subfolder() {
         let root = fs::canonicalize(project("forward")).unwrap();
-        let bin = fake("forward", "php", "echo \"$@\"; exit 3");
+        let bin = fake("forward", "php", "pwd; echo \"$@\"; exit 3");
         let output = orbel_with_path(&root.join("src"), &["check", "--json"], &bin);
 
         assert_eq!(output.status.code(), Some(3));
         assert_eq!(
             stdout(&output).trim(),
-            format!("{} check --json", root.join("orbel").display())
+            format!(
+                "{}\n{} check --json",
+                root.join("src").display(),
+                root.join("orbel").display()
+            )
         );
     }
 
@@ -216,13 +220,13 @@ mod unix {
         );
     }
 
-    /// A project of `orbelhq/node` created with fake `git` and `bun`; `bun` ends with this code.
-    fn new_node_project(test: &str, bun_code: u8) -> (PathBuf, Output) {
+    /// A project of `orbelhq/node` created with fake `git` and `npm`; `npm` ends with this code.
+    fn new_node_project(test: &str, npm_code: u8) -> (PathBuf, Output) {
         let cwd = folder(test);
         let clone = "[ \"$1\" = clone ] && mkdir -p \"$6/.git/old\"; [ \"$1\" = init ] && mkdir .git; exit 0";
         let git = fake(&format!("{test}-git"), "git", clone);
-        let bun = fake(test, "bun", &format!("ls -A; echo \"bun $@\"; exit {bun_code}"));
-        let path = PathBuf::from(format!("{}:{}", git.display(), bun.display()));
+        let npm = fake(test, "npm", &format!("ls -A; echo \"npm $@\"; exit {npm_code}"));
+        let path = PathBuf::from(format!("{}:{}", git.display(), npm.display()));
         let output = orbel_with_path(&cwd, &["new", "my-api", "--lang=node"], &path);
 
         (cwd.join("my-api"), output)
@@ -233,7 +237,7 @@ mod unix {
         let (project, output) = new_node_project("new-node", 0);
 
         assert_eq!(output.status.code(), Some(0));
-        assert!(output.stderr.starts_with(b".git\nbun install\n"));
+        assert!(output.stderr.starts_with(b".git\nnpm install\n"));
         assert!(stdout(&output).contains("cd my-api && orbel serve"));
         assert!(project.join(".git").is_dir());
         assert!(!project.join(".git/old").exists());
@@ -244,7 +248,7 @@ mod unix {
         let (_, output) = new_node_project("new-node-fails", 1);
 
         assert_eq!(output.status.code(), Some(1));
-        assert!(String::from_utf8_lossy(&output.stderr).contains("The project is created, but bun install failed"));
+        assert!(String::from_utf8_lossy(&output.stderr).contains("The project is created, but npm install failed"));
     }
 
     #[test]
@@ -252,13 +256,16 @@ mod unix {
         let root = fs::canonicalize(folder("forward-node")).unwrap();
         fs::create_dir(root.join("src")).unwrap();
         fs::write(root.join("src/orbel.ts"), "").unwrap();
-        let bin = fake("forward-node", "bun", "echo \"$@\"");
+        let bin = fake("forward-node", "node", "pwd; echo \"$@\"");
         let output = orbel_with_path(&root.join("src"), &["routes", "--json"], &bin);
 
         assert_eq!(output.status.code(), Some(0));
         assert_eq!(
             stdout(&output).trim(),
-            format!("run --silent --cwd={} orbel routes --json", root.display())
+            format!(
+                "{}\n--env-file-if-exists=.env src/orbel.ts routes --json",
+                root.display()
+            )
         );
     }
 

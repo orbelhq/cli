@@ -15,12 +15,16 @@ pub fn find(start: &Path) -> Option<(PathBuf, &'static Language)> {
         .find_map(|folder| language::of(folder).map(|language| (folder.to_path_buf(), language)))
 }
 
-/// Runs the project's CLI with `args` from the current folder and returns its exit code. On Unix, it takes the place
+/// Runs the project's CLI with `args` and returns its exit code. On Unix, it takes the place
 /// of this process and only comes back when it could not start.
 pub fn forward(root: &Path, language: &Language, args: &[String], output: &Output) -> u8 {
     let Some(mut command) = language::command(language.run, "{root}", &root.display().to_string()) else {
         return FAILURE;
     };
+
+    if language.run_at_root {
+        command.current_dir(root);
+    }
 
     match run(command.args(args)) {
         Ok(status) => status

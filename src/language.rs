@@ -11,8 +11,10 @@ pub struct Language {
     pub marker: &'static str,
     /// The command that creates a project in the folder `{name}`.
     pub create: &'static [&'static str],
-    /// The command that runs the project's CLI from the folder `{root}`, before the user's arguments.
+    /// The command that runs the project's CLI of the folder `{root}`, before the user's arguments.
     pub run: &'static [&'static str],
+    /// Whether `run` starts in `{root}`, for a program with no option that names the folder of the project.
+    pub run_at_root: bool,
     /// Whether `create` clones the skeleton with Git: its history and its examples are then removed.
     pub cloned: bool,
     /// The commands that make a new project ready, run in its folder once it holds only what a project needs.
@@ -21,8 +23,9 @@ pub struct Language {
     pub start: &'static str,
 }
 
-/// Composer is a batch file on Windows.
+/// Composer and npm are batch files on Windows.
 const COMPOSER: &str = if cfg!(windows) { "composer.bat" } else { "composer" };
+const NPM: &str = if cfg!(windows) { "npm.cmd" } else { "npm" };
 
 pub const LANGUAGES: &[Language] = &[
     Language {
@@ -30,6 +33,7 @@ pub const LANGUAGES: &[Language] = &[
         marker: "orbel",
         create: &[COMPOSER, "create-project", "orbel/php", "{name}"],
         run: &["php", "{root}/orbel"],
+        run_at_root: false,
         cloned: false,
         setup: &[],
         start: "orbel up",
@@ -47,6 +51,7 @@ pub const LANGUAGES: &[Language] = &[
             "{name}",
         ],
         run: &["go", "-C", "{root}", "run", "./cmd/orbel"],
+        run_at_root: false,
         cloned: true,
         setup: &[],
         start: "orbel serve",
@@ -63,10 +68,11 @@ pub const LANGUAGES: &[Language] = &[
             "https://github.com/orbelhq/node",
             "{name}",
         ],
-        run: &["bun", "run", "--silent", "--cwd={root}", "orbel"],
+        run: &["node", "--env-file-if-exists=.env", "src/orbel.ts"],
+        run_at_root: true,
         cloned: true,
         // The installation sets the Git hooks of the project, and its checks read the files that Git knows.
-        setup: &[&["git", "init", "--quiet"], &["bun", "install"]],
+        setup: &[&["git", "init", "--quiet"], &[NPM, "install"]],
         start: "orbel serve",
     },
     Language {
@@ -91,6 +97,7 @@ pub const LANGUAGES: &[Language] = &[
             "orbel",
             "--",
         ],
+        run_at_root: false,
         cloned: true,
         setup: &[],
         start: "orbel serve",
