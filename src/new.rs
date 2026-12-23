@@ -91,11 +91,12 @@ fn create(parts: &[&str], name: &str) -> bool {
     language::command(parts, "{name}", name).is_some_and(|mut command| ends_well(&mut command))
 }
 
-/// Removes the history of a cloned skeleton, writes `.env` from `.env.example` when the project has none, then runs
-/// the setup of the language.
+/// Leaves out what a clone brings and a project does not have, writes `.env` from `.env.example` when the project has
+/// none, then runs the setup of the language.
 fn prepare(folder: &Path, language: &Language) -> Result<(), String> {
     if language.cloned {
-        fs::remove_dir_all(folder.join(".git")).map_err(|error| format!("its .git folder stays: {error}"))?;
+        remove(folder, ".git")?;
+        remove(folder, "examples")?;
     }
 
     let (example, env) = (folder.join(".env.example"), folder.join(".env"));
@@ -105,6 +106,14 @@ fn prepare(folder: &Path, language: &Language) -> Result<(), String> {
     }
 
     set_up(folder, language)
+}
+
+/// Removes a folder of the skeleton, if it has it.
+fn remove(folder: &Path, name: &str) -> Result<(), String> {
+    match fs::remove_dir_all(folder.join(name)) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(format!("its {name} folder stays: {error}")),
+        _ => Ok(()),
+    }
 }
 
 fn set_up(folder: &Path, language: &Language) -> Result<(), String> {
