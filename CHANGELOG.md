@@ -10,12 +10,14 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 - Node.js: `orbel new my-api --lang=node` clones `orbelhq/node` without its history, starts a Git repository and runs
   `bun install`. Inside a Node.js project, every other command runs the `orbel` of its packages.
+- Rust: `orbel new my-api --lang=rust` clones `orbelhq/rust` without its history. Inside a Rust project, every other
+  command runs the `orbel` of its packages with Cargo.
 - `orbel new --json` prints one object, `{"created":"my-api","language":"php","start":"orbel up"}`. What the steps of
   the creation print goes to the standard error, with or without `--json`.
 
 ### Changed
 
-- A project cloned from its skeleton, in Go or Node.js, does not get the folder `examples/`: the skeletons of Orbel
+- A project cloned from its skeleton, in Go, Node.js or Rust, does not get the folder `examples/`: the skeletons of Orbel
   become empty, and keep their example domains there. In PHP, Composer already leaves it out.
 
 ### Fixed
