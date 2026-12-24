@@ -4,28 +4,37 @@
 use std::path::Path;
 use std::process::Command;
 
+use crate::database::{self, Database};
+
 pub struct Language {
     /// The value of `--lang`.
     pub name: &'static str,
     /// The file, relative to the project folder, that marks a project in this language.
     pub marker: &'static str,
-    /// The command that creates a project in the folder `{name}`.
-    pub create: &'static [&'static str],
+    /// The Git repository of the skeleton, which holds its examples.
+    pub skeleton: &'static str,
+    /// The command that creates a project in the folder `{name}`; without one, the project is a clone of the skeleton.
+    pub create: Option<&'static [&'static str]>,
     /// The command that runs the project's CLI of the folder `{root}`, before the user's arguments.
     pub run: &'static [&'static str],
     /// Whether `run` starts in `{root}`, for a program with no option that names the folder of the project.
     pub run_at_root: bool,
-    /// Whether `create` clones the skeleton with Git: its history and its examples are then removed.
-    pub cloned: bool,
     /// The commands that make a new project ready, run in its folder once it holds only what a project needs.
-    pub setup: &'static [&'static [&'static str]],
+    pub setup: Commands,
+    /// The commands that the example `layered` needs, after `setup`.
+    pub layered_setup: Commands,
+    /// The database servers of `--db`.
+    pub databases: &'static [Database],
     /// The command that starts a new project, shown once it is created.
     pub start: &'static str,
 }
 
+/// Commands to run in order, each one a program and its arguments.
+pub type Commands = &'static [&'static [&'static str]];
+
 /// Composer and npm are batch files on Windows.
-const COMPOSER: &str = if cfg!(windows) { "composer.bat" } else { "composer" };
-const NPM: &str = if cfg!(windows) { "npm.cmd" } else { "npm" };
+pub const COMPOSER: &str = if cfg!(windows) { "composer.bat" } else { "composer" };
+pub const NPM: &str = if cfg!(windows) { "npm.cmd" } else { "npm" };
 
 /// The first entry whose marker is in a folder gives its language.
 pub const LANGUAGES: &[Language] = &[
@@ -33,80 +42,57 @@ pub const LANGUAGES: &[Language] = &[
         name: "kotlin",
         // Before PHP: a project in Kotlin also holds a file `orbel`, a script of `sh`.
         marker: "src/main/kotlin/Main.kt",
-        create: &[
-            "git",
-            "clone",
-            "--quiet",
-            "--depth",
-            "1",
-            "https://github.com/orbelhq/kotlin",
-            "{name}",
-        ],
+        skeleton: "https://github.com/orbelhq/kotlin",
+        create: None,
         run: &["sh", "{root}/orbel"],
         run_at_root: false,
-        cloned: true,
         setup: &[],
+        layered_setup: &[],
+        databases: database::KOTLIN,
         start: "orbel serve",
     },
     Language {
         name: "php",
         marker: "orbel",
-        create: &[COMPOSER, "create-project", "orbel/php", "{name}"],
+        skeleton: "https://github.com/orbelhq/php",
+        create: Some(&[COMPOSER, "create-project", "orbel/php", "{name}"]),
         run: &["php", "{root}/orbel"],
         run_at_root: false,
-        cloned: false,
         setup: &[],
+        layered_setup: &[],
+        databases: database::PHP,
         start: "orbel up",
     },
     Language {
         name: "go",
         marker: "cmd/orbel/main.go",
-        create: &[
-            "git",
-            "clone",
-            "--quiet",
-            "--depth",
-            "1",
-            "https://github.com/orbelhq/go",
-            "{name}",
-        ],
+        skeleton: "https://github.com/orbelhq/go",
+        create: None,
         run: &["go", "-C", "{root}", "run", "./cmd/orbel"],
         run_at_root: false,
-        cloned: true,
         setup: &[],
+        layered_setup: &[],
+        databases: database::GO,
         start: "orbel serve",
     },
     Language {
         name: "node",
         marker: "src/orbel.ts",
-        create: &[
-            "git",
-            "clone",
-            "--quiet",
-            "--depth",
-            "1",
-            "https://github.com/orbelhq/node",
-            "{name}",
-        ],
+        skeleton: "https://github.com/orbelhq/node",
+        create: None,
         run: &["node", "--env-file-if-exists=.env", "src/orbel.ts"],
         run_at_root: true,
-        cloned: true,
         // The installation sets the Git hooks of the project, and its checks read the files that Git knows.
         setup: &[&["git", "init", "--quiet"], &[NPM, "install"]],
+        layered_setup: &[],
+        databases: database::NODE,
         start: "orbel serve",
     },
     Language {
         name: "rust",
         marker: "src/bin/orbel.rs",
-        create: &[
-            "git",
-            "clone",
-            "--quiet",
-            "--depth",
-            "1",
-            "https://github.com/orbelhq/rust",
-            "{name}",
-        ],
+        skeleton: "https://github.com/orbelhq/rust",
+        create: None,
         run: &[
             "cargo",
             "run",
@@ -118,8 +104,10 @@ pub const LANGUAGES: &[Language] = &[
             "--",
         ],
         run_at_root: false,
-        cloned: true,
         setup: &[],
+        // The orders give their own ids, and the text of their errors.
+        layered_setup: &[&["cargo", "add", "--quiet", "uuid", "thiserror", "--features", "uuid/v4"]],
+        databases: database::RUST,
         start: "orbel serve",
     },
 ];

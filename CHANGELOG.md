@@ -6,6 +6,19 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `orbel new --example=flat` or `--example=layered` starts the project with an example of the skeleton, a domain with its
+  migrations and its tests, in place of an empty one. In PHP, it is cloned from `orbelhq/php`, with Git.
+- `orbel new --db=postgres` or `--db=mysql` sets the project for this database: its driver, `DATABASE_URL` in `.env.example`
+  and `.env`, and the migrations of the example in its SQL. In PHP, Capsule adds the server to `compose.yaml`.
+
+### Changed
+
+- A new project no longer gets what serves only the repository of its skeleton: `scripts/examples.sh`,
+  `.github/workflows/parity.yml` and, in `AGENTS.md`, the section "Parity", its step in "Before you hand back" and the
+  command of the examples.
+
 ## [0.4.0] - 2026-12-24
 
 ### Added

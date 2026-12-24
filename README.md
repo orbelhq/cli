@@ -84,9 +84,22 @@ orbel serve             # compile it and start it on http://localhost:8000
 orbel check             # ktlint, detekt, strict rules and tests
 ```
 
+A new project is empty. To start from an example, a domain with its migrations and its tests, or on another database than
+SQLite:
+
+```bash
+orbel new my-api --example=flat                          # the users, a file per role
+orbel new my-api --example=layered --db=postgres         # the orders, in layers, on PostgreSQL
+```
+
+With `--db=postgres` or `--db=mysql`, a PHP project gets its server in `compose.yaml` from
+[Capsule](https://github.com/orbelhq/capsule). In the other languages, write the address of yours in `.env`, as `DATABASE_URL`.
+For now, tests of the skeletons in Node.js, Rust and Kotlin run on SQLite whatever the database is: there, `orbel check` fails
+on a migration written for a server, such as that of the example `flat`.
+
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, `node`, from `orbelhq/node`, `rust`, from `orbelhq/rust`, or `kotlin`, from `orbelhq/kotlin`); `--git` starts a Git repository with a first commit. What Composer, Git or npm prints goes to the standard error. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, `node`, from `orbelhq/node`, `rust`, from `orbelhq/rust`, or `kotlin`, from `orbelhq/kotlin`); `--example=flat` or `--example=layered` starts from an example, which PHP takes with Git from the latest state of `orbelhq/php`; `--db` picks its database (`sqlite`, the default, `postgres` or `mysql`); `--git` starts a Git repository with a first commit. What Composer, Git or npm prints goes to the standard error. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
 | `orbel self-update` | Replaces `orbel` with its latest release. |
