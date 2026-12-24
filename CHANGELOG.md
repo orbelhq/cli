@@ -6,6 +6,8 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-24
+
 ### Changed
 
 - `orbel new` stops with a clear message when PHP is older than 8.4, and creates nothing. Composer used to create the
@@ -76,7 +78,8 @@ All notable changes to the Orbel CLI are documented here. The format follows
   the CLI, with the planned Go and Rust entries.
 - Static binaries for Linux, macOS and Windows attached to each release, and the `install.sh` script.
 
-[Unreleased]: https://github.com/orbelhq/cli/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/orbelhq/cli/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/orbelhq/cli/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/orbelhq/cli/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/orbelhq/cli/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/orbelhq/cli/compare/v0.2.0...v0.3.0
