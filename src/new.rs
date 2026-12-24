@@ -9,6 +9,7 @@ use std::process::Command;
 use crate::database::{Database, SQLITE};
 use crate::language::{self, Language};
 use crate::output::{quote, Output};
+use crate::runtime::Runtime;
 use crate::{skeleton, FAILURE, SUCCESS, USAGE};
 
 /// The examples that every skeleton holds: a domain in each form.
@@ -98,6 +99,10 @@ fn read(args: &[String]) -> Result<Request<'_>, (String, u8)> {
 
     if Path::new(name).exists() {
         return Err((format!("The folder {name} already exists"), FAILURE));
+    }
+
+    if let Some(message) = language.runtime.and_then(Runtime::too_old) {
+        return Err((message, FAILURE));
     }
 
     Ok(request)

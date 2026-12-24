@@ -5,6 +5,7 @@ mod language;
 mod new;
 mod output;
 mod project;
+mod runtime;
 mod skeleton;
 mod update;
 

@@ -5,6 +5,7 @@ use std::path::Path;
 use std::process::Command;
 
 use crate::database::{self, Database};
+use crate::runtime::{self, Runtime};
 
 pub struct Language {
     /// The value of `--lang`.
@@ -13,6 +14,8 @@ pub struct Language {
     pub marker: &'static str,
     /// The Git repository of the skeleton, which holds its examples.
     pub skeleton: &'static str,
+    /// The oldest version of the language to check before the creation, when `create` does not refuse an older one.
+    pub runtime: Option<&'static Runtime>,
     /// The command that creates a project in the folder `{name}`; without one, the project is a clone of the skeleton.
     pub create: Option<&'static [&'static str]>,
     /// The command that runs the project's CLI of the folder `{root}`, before the user's arguments.
@@ -43,6 +46,7 @@ pub const LANGUAGES: &[Language] = &[
         // Before PHP: a project in Kotlin also holds a file `orbel`, a script of `sh`.
         marker: "src/main/kotlin/Main.kt",
         skeleton: "https://github.com/orbelhq/kotlin",
+        runtime: None,
         create: None,
         run: &["sh", "{root}/orbel"],
         run_at_root: false,
@@ -55,6 +59,7 @@ pub const LANGUAGES: &[Language] = &[
         name: "php",
         marker: "orbel",
         skeleton: "https://github.com/orbelhq/php",
+        runtime: Some(&runtime::PHP),
         create: Some(&[COMPOSER, "create-project", "orbel/php", "{name}"]),
         run: &["php", "{root}/orbel"],
         run_at_root: false,
@@ -67,6 +72,7 @@ pub const LANGUAGES: &[Language] = &[
         name: "go",
         marker: "cmd/orbel/main.go",
         skeleton: "https://github.com/orbelhq/go",
+        runtime: None,
         create: None,
         run: &["go", "-C", "{root}", "run", "./cmd/orbel"],
         run_at_root: false,
@@ -79,6 +85,7 @@ pub const LANGUAGES: &[Language] = &[
         name: "node",
         marker: "src/orbel.ts",
         skeleton: "https://github.com/orbelhq/node",
+        runtime: None,
         create: None,
         run: &["node", "--env-file-if-exists=.env", "src/orbel.ts"],
         run_at_root: true,
@@ -92,6 +99,7 @@ pub const LANGUAGES: &[Language] = &[
         name: "rust",
         marker: "src/bin/orbel.rs",
         skeleton: "https://github.com/orbelhq/rust",
+        runtime: None,
         create: None,
         run: &[
             "cargo",

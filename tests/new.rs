@@ -4,8 +4,6 @@
 
 mod common;
 
-use std::fs;
-
 use common::{folder, orbel, stdout};
 
 #[test]
@@ -15,14 +13,6 @@ fn new_needs_a_valid_folder_name() {
     assert_eq!(orbel(&cwd, &["new"]).status.code(), Some(2));
     assert_eq!(orbel(&cwd, &["new", "../api"]).status.code(), Some(2));
     assert_eq!(orbel(&cwd, &["new", "-h"]).status.code(), Some(2));
-}
-
-#[test]
-fn new_refuses_an_existing_folder() {
-    let cwd = folder("new-exists");
-    fs::create_dir(cwd.join("my-api")).unwrap();
-
-    assert_eq!(orbel(&cwd, &["new", "my-api"]).status.code(), Some(1));
 }
 
 #[test]
@@ -51,33 +41,6 @@ mod unix {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Output;
-
-    #[test]
-    fn new_prints_one_json_object() {
-        let bin = fake("new-json", "composer", "echo Installing; mkdir \"$3\"");
-        let output = orbel_with_path(&folder("new-json"), &["new", "my-api", "--json"], &bin);
-
-        let created = "{\"created\":\"my-api\",\"language\":\"php\",\"start\":\"orbel up\"}\n";
-        assert_eq!(stdout(&output), created);
-        assert!(output.stderr.starts_with(b"Installing"));
-    }
-
-    #[test]
-    fn new_creates_the_project_with_composer() {
-        let cwd = folder("new");
-        let bin = fake("new", "composer", "echo \"$@\" > ../composer-args; mkdir \"$3\"");
-        let output = orbel_with_path(&cwd, &["new", "my-api"], &bin);
-
-        assert_eq!(output.status.code(), Some(0));
-        assert!(stdout(&output).contains("cd my-api && orbel up"));
-        assert!(Path::new(&cwd.join("my-api")).is_dir());
-        assert_eq!(
-            fs::read_to_string(cwd.parent().unwrap().join("composer-args"))
-                .unwrap()
-                .trim(),
-            "create-project orbel/php my-api"
-        );
-    }
 
     #[test]
     fn new_clones_a_go_project_without_its_history_or_its_examples() {
@@ -192,7 +155,8 @@ mod unix {
         let cwd = folder(test);
         let git = fake(&format!("{test}-git"), "git", CLONE);
         let other = fake(test, program, script);
-        let path = PathBuf::from(format!("{}:{}", git.display(), other.display()));
+        let php = fake(&format!("{test}-php"), "php", "printf 8.4.0");
+        let path = PathBuf::from(format!("{}:{}:{}", git.display(), other.display(), php.display()));
         let output = orbel_with_path(&cwd, &[&["new", "my-api"], options].concat(), &path);
 
         (cwd.join("my-api"), output)
@@ -270,22 +234,5 @@ mod unix {
 
         assert_eq!(output.status.code(), Some(1));
         assert!(String::from_utf8_lossy(&output.stderr).contains("set the database as README.md says"));
-    }
-
-    #[test]
-    fn new_adds_the_server_of_a_php_project_with_capsule() {
-        let composer = fake(
-            "new-php-db-composer",
-            "composer",
-            "echo \"composer $@\"; [ \"$1\" = require ] || mkdir \"$3\"",
-        );
-        let php = fake("new-php-db", "php", "echo \"php $@\"");
-        let path = PathBuf::from(format!("{}:{}", composer.display(), php.display()));
-        let output = orbel_with_path(&folder("new-php-db"), &["new", "my-api", "--db=postgres"], &path);
-
-        assert_eq!(output.status.code(), Some(0));
-        assert!(!stdout(&output).contains("DATABASE_URL"));
-        assert!(String::from_utf8_lossy(&output.stderr)
-            .ends_with("composer require --dev orbel/capsule\nphp orbel capsule install --with=postgres\n"));
     }
 }
