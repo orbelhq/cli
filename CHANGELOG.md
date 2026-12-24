@@ -6,6 +6,8 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Added
 
 - Kotlin: `orbel new my-api --lang=kotlin` clones `orbelhq/kotlin` without its history or its examples. Inside a Kotlin
@@ -54,7 +56,8 @@ All notable changes to the Orbel CLI are documented here. The format follows
   the CLI, with the planned Go and Rust entries.
 - Static binaries for Linux, macOS and Windows attached to each release, and the `install.sh` script.
 
-[Unreleased]: https://github.com/orbelhq/cli/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/orbelhq/cli/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/orbelhq/cli/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/orbelhq/cli/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/orbelhq/cli/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/orbelhq/cli/releases/tag/v0.1.0

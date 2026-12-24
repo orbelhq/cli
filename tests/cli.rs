@@ -40,14 +40,14 @@ fn lists_the_commands_as_json() {
     let output = orbel(&folder("list-json"), &["list", "--json"]);
 
     assert_eq!(output.status.code(), Some(0));
-    assert!(stdout(&output).starts_with("{\"version\":\"0.3.0\",\"commands\":[{\"name\":\"new <name>\""));
+    assert!(stdout(&output).starts_with("{\"version\":\"0.4.0\",\"commands\":[{\"name\":\"new <name>\""));
 }
 
 #[test]
 fn prints_its_version() {
     let output = orbel(&folder("version"), &["--version"]);
 
-    assert_eq!(stdout(&output).trim(), "Orbel CLI 0.3.0");
+    assert_eq!(stdout(&output).trim(), "Orbel CLI 0.4.0");
 }
 
 #[test]
