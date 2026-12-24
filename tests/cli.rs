@@ -80,7 +80,7 @@ fn new_rejects_an_unknown_language() {
     let output = orbel(&folder("new-lang"), &["new", "my-api", "--lang=cobol", "--json"]);
 
     assert_eq!(output.status.code(), Some(2));
-    assert!(stdout(&output).contains("Unknown language cobol: use one of php, go, node, rust"));
+    assert!(stdout(&output).contains("Unknown language cobol: use one of kotlin, php, go, node, rust"));
 }
 
 #[cfg(unix)]
@@ -305,6 +305,43 @@ mod unix {
                 "run --quiet --manifest-path {}/Cargo.toml --bin orbel -- routes --json",
                 root.display()
             )
+        );
+    }
+
+    #[test]
+    fn new_clones_a_kotlin_project() {
+        let cwd = folder("new-kotlin");
+        let bin = fake(
+            "new-kotlin",
+            "git",
+            "echo \"$@\" > ../kotlin-args; mkdir -p \"$6/examples/flat\"",
+        );
+        let output = orbel_with_path(&cwd, &["new", "my-api", "--lang=kotlin"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert!(stdout(&output).contains("cd my-api && orbel serve"));
+        assert!(!cwd.join("my-api/examples").exists());
+        assert_eq!(
+            fs::read_to_string(cwd.parent().unwrap().join("kotlin-args"))
+                .unwrap()
+                .trim(),
+            "clone --quiet --depth 1 https://github.com/orbelhq/kotlin my-api"
+        );
+    }
+
+    #[test]
+    fn forwards_commands_to_a_kotlin_project_and_not_to_php() {
+        let root = fs::canonicalize(folder("forward-kotlin")).unwrap();
+        fs::create_dir_all(root.join("src/main/kotlin")).unwrap();
+        fs::write(root.join("src/main/kotlin/Main.kt"), "").unwrap();
+        fs::write(root.join("orbel"), "").unwrap();
+        let bin = fake("forward-kotlin", "sh", "echo \"$@\"");
+        let output = orbel_with_path(&root.join("src"), &["routes", "--json"], &bin);
+
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(
+            stdout(&output).trim(),
+            format!("{}/orbel routes --json", root.display())
         );
     }
 

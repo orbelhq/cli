@@ -6,6 +6,11 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Kotlin: `orbel new my-api --lang=kotlin` clones `orbelhq/kotlin` without its history or its examples. Inside a Kotlin
+  project, every other command runs its script `orbel` with `sh`, which Git Bash has on Windows.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
