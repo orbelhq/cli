@@ -52,6 +52,9 @@ Database" of the skeleton's `README.md` says: they replace `DATABASE_URL=sqlite:
 and the driver of SQLite in the code. A skeleton that moves one of these texts changes `src/database.rs` too: `orbel new`
 fails when it does not find them.
 
+`orbel new` refuses a PHP older than the skeleton accepts, as Composer would take an old version of the skeleton.
+A PHP skeleton that needs a newer PHP changes `src/runtime.rs` too.
+
 An entry goes into `LANGUAGES` in the same release as its skeleton, never before: `orbel new --lang=<name>`
 must always create a project that works. Creating a project needs only the language's own tools and Git.
 The project CLI receives the user's arguments unchanged. After creating a project, `orbel new` writes `.env`

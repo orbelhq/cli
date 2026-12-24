@@ -15,12 +15,13 @@ A single static Rust binary, with no dependency.
 | `src/main.rs` | Reads the command line, dispatches, `list` and `--version` |
 | `src/language.rs` | `LANGUAGES`: per language, the `--lang` name, the project marker file, the skeleton, the create, setup and run commands |
 | `src/database.rs` | The servers of `--db`: per language, the driver, the address and the commands that a new project needs |
+| `src/runtime.rs` | The oldest PHP that the skeleton accepts, which `orbel new` checks before it creates a project |
 | `src/skeleton.rs` | The files of a new project: leaves out what only the skeleton uses, lays an example, sets the database |
 | `src/new.rs` | `orbel new <name> [--lang=php|go|node|rust|kotlin] [--example=flat|layered] [--db=sqlite|postgres|mysql]`: creates the project, prepares its files, writes `.env`, runs the setup, then Git with `--git` |
 | `src/update.rs` | `orbel self-update`: downloads the latest release asset with `curl` and swaps the binary |
 | `src/project.rs` | Finds the project (closest folder with a language marker) and runs its CLI with the user's arguments, in the place of `orbel` on Unix |
 | `src/output.rs` | Text output, or one JSON object with `--json` |
-| `tests/new.rs`, `tests/cli.rs` | `orbel new`, then every other command: run the binary in temporary folders, with fake `php`, `composer`, `go`, `git`... on Unix, of `tests/common/` |
+| `tests/new.rs`, `tests/new_php.rs`, `tests/cli.rs` | `orbel new`, its PHP projects, then every other command: run the binary in temporary folders, with fake `php`, `composer`, `go`, `git`... on Unix, of `tests/common/` |
 
 ## Rules
 

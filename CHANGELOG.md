@@ -6,6 +6,11 @@ All notable changes to the Orbel CLI are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `orbel new` stops with a clear message when PHP is older than 8.4, and creates nothing. Composer used to create the
+  project from an old version of the skeleton, with one line about it among its own messages.
+
 ## [0.5.0] - 2026-12-24
 
 ### Added
