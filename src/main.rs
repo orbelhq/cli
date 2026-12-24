@@ -1,9 +1,11 @@
 //! `orbel`: creates Orbel projects and, inside a project, runs the project's own `./orbel`.
 
+mod database;
 mod language;
 mod new;
 mod output;
 mod project;
+mod skeleton;
 mod update;
 
 use std::env;
@@ -24,7 +26,8 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 const COMMANDS: &[(&str, &str)] = &[
     (
         "new <name>",
-        "Create a new Orbel API project (--lang=php, go, node, rust or kotlin, --git starts a Git repository)",
+        "Create a new Orbel API project (--lang=php, go, node, rust or kotlin, --example=flat or layered, \
+         --db=sqlite, postgres or mysql, --git starts a Git repository)",
     ),
     ("list", "List the commands"),
     ("self-update", "Replace orbel with its latest release"),
