@@ -16,7 +16,7 @@
 ## About the Orbel CLI
 
 `orbel` is the command you install once on your computer. It creates [Orbel](https://orbelhq.com)
-projects, in PHP, Go, Node.js or Rust, and, inside a project, runs the project's own commands. It is a single static binary
+projects, in PHP, Go, Node.js, Rust or Kotlin, and, inside a project, runs the project's own commands. It is a single static binary
 for Linux, macOS and Windows.
 
 ## Installation
@@ -75,16 +75,25 @@ orbel serve             # compile it and start it on http://localhost:8000
 orbel check             # format, strict rules, Clippy and tests
 ```
 
+In Kotlin, with a JDK 21 and Git (on Windows, from Git Bash):
+
+```bash
+orbel new my-api --lang=kotlin
+cd my-api
+orbel serve             # compile it and start it on http://localhost:8000
+orbel check             # ktlint, detekt, strict rules and tests
+```
+
 | Command | What it does |
 | --- | --- |
-| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, `node`, from `orbelhq/node`, or `rust`, from `orbelhq/rust`); `--git` starts a Git repository with a first commit. What Composer, Git or npm prints goes to the standard error. |
+| `orbel new <name>` | Creates the project in the folder `<name>`. `--lang` picks its language (`php`, the default, from `orbel/php`, `go`, from `orbelhq/go`, `node`, from `orbelhq/node`, `rust`, from `orbelhq/rust`, or `kotlin`, from `orbelhq/kotlin`); `--git` starts a Git repository with a first commit. What Composer, Git or npm prints goes to the standard error. |
 | `orbel list` | Lists the commands. Inside a project, it lists the project's commands. |
 | `orbel --version` | Prints the version of the CLI. |
 | `orbel self-update` | Replaces `orbel` with its latest release. |
 | Any other command | Inside a project, runs the project's `./orbel` with the same arguments: `check`, `routes`, `up`... |
 
 A project is the closest folder, from the current one up, that holds the CLI of its language: the `orbel` script in
-PHP, `cmd/orbel/main.go` in Go, `src/orbel.ts` in Node.js, `src/bin/orbel.rs` in Rust. The project's
+PHP, `cmd/orbel/main.go` in Go, `src/orbel.ts` in Node.js, `src/bin/orbel.rs` in Rust, `src/main/kotlin/Main.kt` in Kotlin. The project's
 commands come from the Orbel version installed in the project, so each project runs the commands of its own version. The next languages join the same way:
 see [LANGUAGES.md](LANGUAGES.md).
 

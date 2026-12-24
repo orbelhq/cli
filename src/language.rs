@@ -27,7 +27,27 @@ pub struct Language {
 const COMPOSER: &str = if cfg!(windows) { "composer.bat" } else { "composer" };
 const NPM: &str = if cfg!(windows) { "npm.cmd" } else { "npm" };
 
+/// The first entry whose marker is in a folder gives its language.
 pub const LANGUAGES: &[Language] = &[
+    Language {
+        name: "kotlin",
+        // Before PHP: a project in Kotlin also holds a file `orbel`, a script of `sh`.
+        marker: "src/main/kotlin/Main.kt",
+        create: &[
+            "git",
+            "clone",
+            "--quiet",
+            "--depth",
+            "1",
+            "https://github.com/orbelhq/kotlin",
+            "{name}",
+        ],
+        run: &["sh", "{root}/orbel"],
+        run_at_root: false,
+        cloned: true,
+        setup: &[],
+        start: "orbel serve",
+    },
     Language {
         name: "php",
         marker: "orbel",
