@@ -8,6 +8,8 @@ Thank you for helping. This guide is for `orbel`, the command that works with pr
   about the command. All issues go there, whatever the repository. For a bug, give the command you typed, what it
   answered, and your system.
 - **Send a change.** Open an issue before you write the code, so that we agree on the design first.
+  The [shared guide](https://github.com/orbelhq/.github/blob/main/CONTRIBUTING.md#send-a-change) then gives the steps,
+  from your fork to the merge.
 
 For a security problem, never open a public issue: follow the
 [security policy](https://github.com/orbelhq/php-framework/security/policy).
