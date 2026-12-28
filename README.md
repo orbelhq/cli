@@ -32,7 +32,7 @@ orbel start
 | `orbel new` | Creates a project in the language you choose |
 | `orbel start` | Starts your API, its database and its background work together, and follows each change you save |
 | `orbel make` | Writes a new domain, action or rule, with every file in its place |
-| `orbel rules` | Shows the rules of your project in plain language |
+| `orbel routes` | Shows each address of your API, who can call it, and what it refuses |
 | `orbel test` | Runs your tests |
 | `orbel check` | Checks that your code follows your rules, before you publish it |
 | `orbel publish` | Checks everything, then records what you publish, so that a later change cannot break it unnoticed |
@@ -41,6 +41,16 @@ orbel start
 
 You need `orbel` on your computer and where your checks run automatically, but not on your server: there, the program of
 your project works on its own.
+
+## Checking a Change
+
+With Rust, and the [shared checks](https://github.com/orbelhq/.github) next to this repository:
+
+```bash
+git clone https://github.com/orbelhq/.github ../.github
+../.github/checks/rust/check --fix
+cargo test
+```
 
 ## Learning Orbel
 
