@@ -1,12 +1,9 @@
-use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
-use std::{env, process};
+use std::{env, fs};
 
 use semver::Version;
 
 use crate::failure::Failure;
+use crate::file;
 use crate::release::Release;
 
 /// Replaces this command with its latest version, and says what was done.
@@ -29,7 +26,7 @@ pub(crate) fn update() -> Result<String, Failure> {
         return Ok(format!("orbel {current} is the latest version.\n"));
     }
 
-    replace(&program, &latest.program()?).map_err(Failure::during(format!(
+    file::replace(&program, &latest.program()?, 0o755).map_err(Failure::during(format!(
         "Cannot write {}. Nothing was installed",
         program.display()
     )))?;
@@ -50,25 +47,6 @@ fn announcement(current: &Version, latest: &Version) -> Option<String> {
 fn current() -> Result<Version, Failure> {
     Version::parse(env!("CARGO_PKG_VERSION"))
         .map_err(Failure::during("Cannot read the version of orbel"))
-}
-
-/// The new file takes the place of the old one at once, so orbel is never half written.
-fn replace(program: &Path, content: &[u8]) -> io::Result<()> {
-    let new = program.with_file_name(format!(".orbel-{}", process::id()));
-
-    let replaced = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o755)
-        .open(&new)
-        .and_then(|mut file| file.write_all(content).and_then(|()| file.sync_all()))
-        .and_then(|()| fs::rename(&new, program));
-
-    if replaced.is_err() && new.exists() {
-        fs::remove_file(&new)?;
-    }
-
-    replaced
 }
 
 #[cfg(test)]

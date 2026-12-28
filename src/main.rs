@@ -1,6 +1,8 @@
 //! The `orbel` command: works with the Orbel project of the current folder.
 
+mod ai;
 mod failure;
+mod file;
 mod program;
 mod project;
 mod release;
@@ -26,6 +28,7 @@ orbel feature    Open or close an address that has a switch: orbel feature insta
 orbel test       Run the tests.
 orbel backup     Copy a SQLite database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
+orbel ai         Write the files for AI tools, repair them, or bring them up to date.
 
 orbel self-update    Bring this command itself up to date.
 ";
@@ -52,6 +55,8 @@ fn run(words: &[OsString]) -> Result<(), Failure> {
         "--version" | "-V" => say(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
         "start" if rest.is_empty() => start::start(&Project::find()?),
         "start" => Err(Failure::Misused("Write only: orbel start".to_owned())),
+        "ai" if rest.is_empty() => say(&ai::ai(&Project::find()?)?),
+        "ai" => Err(Failure::Misused("Write only: orbel ai".to_owned())),
         "self-update" if rest.is_empty() => say(&update::update()?),
         "self-update" => Err(Failure::Misused("Write only: orbel self-update".to_owned())),
         "test" => Err(program::hand_over(program::tests(&Project::find()?, rest))),

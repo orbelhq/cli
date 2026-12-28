@@ -3,9 +3,9 @@ use std::io::ErrorKind;
 use std::process::Command;
 
 use semver::Version;
-use sha2::{Digest, Sha256};
 
 use crate::failure::Failure;
+use crate::file::fingerprint;
 
 const PAGE: &str = "https://github.com/orbelhq/cli/releases";
 const FINGERPRINTS: &str = "SHA256SUMS";
@@ -66,15 +66,6 @@ impl Release {
     }
 }
 
-/// The SHA-256 of a file, in hexadecimal.
-fn fingerprint(content: &[u8]) -> String {
-    Sha256::digest(content)
-        .iter()
-        .flat_map(|byte| [byte >> 4, byte & 15])
-        .filter_map(|digit| char::from_digit(digit.into(), 16))
-        .collect()
-}
-
 /// Finds the line `<fingerprint>  <name>`, as `sha256sum` writes it.
 fn published(lines: &str, name: &str) -> Option<String> {
     lines
@@ -118,14 +109,6 @@ fn curl(options: &[&str], place: &str) -> Result<Vec<u8>, Failure> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn makes_the_fingerprint_that_the_standard_gives_for_abc() {
-        assert_eq!(
-            fingerprint(b"abc"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-    }
 
     #[test]
     fn reads_the_fingerprint_of_one_program() {
