@@ -13,9 +13,7 @@
 creates your projects and works with them, in PHP, Go, Rust, Node.js and Kotlin. The words are the same in every
 language, and a project holds no command of its own.
 
-> [!IMPORTANT]
-> Orbel is under active development: the command that this page describes is still being written, and you cannot install
-> it yet.
+The steps to install it will be on this page from its first release.
 
 ## A First Look
 
