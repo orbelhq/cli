@@ -13,7 +13,7 @@ const LONGEST_LINE: u64 = 64 * 1024;
 /// Shows what happens during a start, and keeps the same text in `.orbel/start.log`.
 pub(super) struct Journal {
     file: Mutex<File>,
-    is_read_by_a_person: bool,
+    pub(super) is_read_by_a_person: bool,
 }
 
 impl Journal {
