@@ -9,21 +9,40 @@
 
 ## About the Orbel Command
 
+`orbel` is the command that you install once on your computer to build APIs with [Orbel](https://github.com/orbelhq). It
+creates your projects and works with them, in PHP, Go, Rust, Node.js and Kotlin. The words are the same in every
+language, and a project holds no command of its own.
+
 > [!IMPORTANT]
-> Orbel is under active development: some of what this page describes is not available yet.
+> Orbel is under active development: the command that this page describes is still being written, and you cannot install
+> it yet.
 
-`orbel` is the command that you install once on your computer to build APIs with Orbel. It creates your projects and
-works with them, in PHP, Go, Rust, Node.js and Kotlin. The words are the same in every language, and a project holds no
-command of its own. With `orbel`, you can:
+## A First Look
 
-- Create a project in the language you choose.
-- Start your API, its database and its background work together, and see each change at once.
-- Write a new domain, action or rule, with every file in its place.
-- Read the rules of your project in plain language.
-- Run your tests, and check that your code follows your rules.
-- Add an official package, or update Orbel in your project.
+Three lines take you from nothing to an API that runs on your computer, with no database to install:
 
-A server does not need it: the program of your project runs there on its own.
+```bash
+orbel new shop php
+cd shop
+orbel start
+```
+
+## The Commands
+
+| Command | What it does |
+| --- | --- |
+| `orbel new` | Creates a project in the language you choose |
+| `orbel start` | Starts your API, its database and its background work together, and follows each change you save |
+| `orbel make` | Writes a new domain, action or rule, with every file in its place |
+| `orbel rules` | Shows the rules of your project in plain language |
+| `orbel test` | Runs your tests |
+| `orbel check` | Checks that your code follows your rules, before you publish it |
+| `orbel publish` | Checks everything, then records what you publish, so that a later change cannot break it unnoticed |
+| `orbel add` | Adds an official package, such as sign-in |
+| `orbel upgrade` | Updates Orbel in your project |
+
+You need `orbel` on your computer and where your checks run automatically, but not on your server: there, the program of
+your project works on its own.
 
 ## Learning Orbel
 
