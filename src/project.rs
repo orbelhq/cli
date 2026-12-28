@@ -47,6 +47,11 @@ impl Project {
         })
     }
 
+    /// Where the kernel that this project uses is installed.
+    pub(crate) fn kernel(&self) -> PathBuf {
+        self.root.join("vendor").join(KERNEL)
+    }
+
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {
         Settings::read(&self.root)
     }
