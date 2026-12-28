@@ -22,15 +22,13 @@ impl Sandbox {
 
         sandbox.write(
             "composer.json",
-            r#"{"require": {"orbel/php-framework": "^4.0"}}"#,
+            r#"{"require": {"orbel/framework": "^4.0"}}"#,
         );
         sandbox.write(
             "composer.lock",
-            &format!(
-                r#"{{"packages": [{{"name": "orbel/php-framework", "version": "{version}"}}]}}"#
-            ),
+            &format!(r#"{{"packages": [{{"name": "orbel/framework", "version": "{version}"}}]}}"#),
         );
-        sandbox.write("vendor/orbel/php-framework/bin/console.php", script);
+        sandbox.write("vendor/orbel/framework/bin/console.php", script);
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
         sandbox.write_program("bin/frankenphp", TOOL);
 

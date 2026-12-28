@@ -3,7 +3,7 @@ use std::os::unix::fs::symlink;
 
 use crate::sandbox::{Sandbox, text};
 
-const KERNEL: &str = "vendor/orbel/php-framework/ai";
+const KERNEL: &str = "vendor/orbel/framework/ai";
 const REVIEW: &str = ".agents/skills/review/SKILL.md";
 const EXPLAIN: &str = ".agents/skills/explain/SKILL.md";
 const LOCK: &str = ".agents/orbel.lock";

@@ -7,7 +7,7 @@ use crate::failure::Failure;
 use crate::settings::Settings;
 use crate::version;
 
-pub(crate) const KERNEL: &str = "orbel/php-framework";
+pub(crate) const KERNEL: &str = "orbel/framework";
 
 pub(crate) struct Project {
     pub(crate) root: PathBuf,
