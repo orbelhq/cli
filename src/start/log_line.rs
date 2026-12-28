@@ -5,7 +5,6 @@ use serde_json::{Map, Value};
 const FIRST: [&str; 3] = ["timestamp", "level", "message"];
 const STACK: &str = "exception.stacktrace";
 
-/// Writes a line of log for a person, with the same fields. Any other text stays as it is.
 pub(super) fn readable(line: &str) -> String {
     let fields = match serde_json::from_str(line) {
         Ok(Value::Object(fields)) if FIRST.iter().all(|name| fields.contains_key(*name)) => fields,
@@ -41,7 +40,7 @@ fn plain(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), harmless)
 }
 
-/// A value may come from a client: it cannot start a line, nor give an order to the terminal.
+/// A value may come from a client: it must not forge a line or control the terminal.
 fn harmless(text: &str) -> String {
     text.chars()
         .flat_map(|one| {

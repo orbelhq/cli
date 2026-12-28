@@ -2,22 +2,19 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io};
 
-/// What starts again when it changes.
 const WATCHED: [&str; 5] = ["src", "migrations", "composer.lock", ".env", ".env.example"];
 
-/// The files of a project at one moment: their name, their date and their size.
 #[derive(PartialEq, Eq)]
 pub(super) struct Code {
     files: Vec<(PathBuf, SystemTime, u64)>,
 }
 
 impl Code {
-    /// Reads the date of every file, without opening any.
     pub(super) fn of(root: &Path) -> Self {
         let mut files = Vec::new();
 
         for name in WATCHED {
-            // A file can go away while it is looked at: it is then missing, which is a change.
+            // A file that goes away during the reading counts as a change.
             files.extend(under(&root.join(name)).unwrap_or_default());
         }
 

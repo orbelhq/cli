@@ -6,14 +6,12 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener};
 use crate::failure::Failure;
 use crate::settings::Settings;
 
-/// The settings that open a port, and what each one is at the start.
 const NAMES: [(&str, u16); 3] = [
     ("PORT", 8000),
     ("METRICS_PORT", 9464),
     ("WORKER_METRICS_PORT", 9465),
 ];
 
-/// The ports of one project, kept until the end of its start: no other start takes them.
 pub(super) struct Ports {
     wanted: Vec<u16>,
     taken: Vec<Port>,
@@ -21,12 +19,11 @@ pub(super) struct Ports {
 
 struct Port {
     number: u16,
-    /// Two servers can share a port without an error on Linux, so a locked file says that it is taken.
+    /// Linux lets two servers share a port without an error, so a locked file reserves it.
     _lock: File,
 }
 
 impl Ports {
-    /// Keeps the ports of before, unless the settings ask for others. Takes the next free one when a port is used.
     pub(super) fn take(settings: &Settings, before: Option<Self>) -> Result<Self, Failure> {
         let wanted = wanted(settings)?;
 
@@ -49,7 +46,6 @@ impl Ports {
             .map(|((name, _), port)| (*name, port.number.to_string()))
     }
 
-    /// The port of the API.
     pub(super) fn api(&self) -> u16 {
         self.taken.first().map_or(0, |port| port.number)
     }
@@ -85,7 +81,7 @@ fn next_free(first: u16) -> Result<Port, Failure> {
 
 fn take(number: u16) -> Option<Port> {
     let path = temp_dir().join(format!("orbel-port-{number}.lock"));
-    // Opened to read first: the file may belong to another user of this machine.
+    // Another user of this machine may own the file, so reading comes first.
     let lock = File::open(&path).or_else(|_| File::create(&path)).ok()?;
     lock.try_lock().ok()?;
 
@@ -95,7 +91,7 @@ fn take(number: u16) -> Option<Port> {
     })
 }
 
-/// A server may listen on every address or on this machine only: both must be free.
+/// A server listens on every address or on this machine only: both must be free.
 fn is_free(port: u16) -> bool {
     let places: [IpAddr; 3] = [
         Ipv6Addr::UNSPECIFIED.into(),
@@ -107,7 +103,7 @@ fn is_free(port: u16) -> bool {
         .iter()
         .all(|place| match TcpListener::bind((*place, port)) {
             Ok(_) => true,
-            // A machine without IPv6 cannot listen there, and nobody else can.
+            // Without IPv6, nobody can listen there.
             Err(error) => !matches!(
                 error.kind(),
                 ErrorKind::AddrInUse | ErrorKind::PermissionDenied

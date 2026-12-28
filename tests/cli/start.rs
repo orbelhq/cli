@@ -3,7 +3,6 @@ use std::process::Child;
 
 use crate::sandbox::{Sandbox, run, text, wait_until};
 
-/// Notes each launch with its ports, then waits.
 const WAITS: &str = "echo \"$1 $PORT $METRICS_PORT $WORKER_METRICS_PORT\" >> launches\n\
     [ \"$1\" = migrate ] || exec sleep 60";
 

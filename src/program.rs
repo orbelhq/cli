@@ -8,7 +8,6 @@ use crate::project::{KERNEL, Project};
 
 const TOOL: &str = "frankenphp";
 
-/// The program of the project, asked to do one of its words. It receives the settings of `.env`.
 pub(crate) fn asked(project: &Project, words: &[OsString]) -> Result<Command, Failure> {
     let mut command = php(project, &format!("vendor/{KERNEL}/bin/console.php"), words);
     command.envs(project.settings()?.to_give());
@@ -16,7 +15,7 @@ pub(crate) fn asked(project: &Project, words: &[OsString]) -> Result<Command, Fa
     Ok(command)
 }
 
-/// The tests of the project. They have their own settings, never those of `.env`.
+/// Tests never receive the settings of `.env`.
 pub(crate) fn tests(project: &Project, words: &[OsString]) -> Command {
     php(project, "vendor/bin/phpunit", words)
 }
@@ -31,12 +30,11 @@ fn php(project: &Project, script: &str, words: &[OsString]) -> Command {
     command
 }
 
-/// Gives the terminal, the signals and the exit code to a program, which takes the place of this one.
+/// The program replaces this process, so it owns the terminal, the signals and the exit code.
 pub(crate) fn hand_over(mut command: Command) -> Failure {
     not_started(&command.exec())
 }
 
-/// Says which tool is missing, in which version, and where to find it.
 pub(crate) fn not_started(error: &io::Error) -> Failure {
     if error.kind() == ErrorKind::NotFound {
         return Failure::refused(

@@ -10,13 +10,12 @@ use crate::file::fingerprint;
 const PAGE: &str = "https://github.com/orbelhq/cli/releases";
 const FINGERPRINTS: &str = "SHA256SUMS";
 
-/// A published version of this command.
 pub(crate) struct Release {
     pub(crate) version: Version,
 }
 
 impl Release {
-    /// The latest one, without the trial versions. GitHub gives it by sending to its page.
+    /// GitHub answers with the page of the latest version, trial versions left out.
     pub(crate) fn latest() -> Result<Self, Failure> {
         let page = curl(
             &[
@@ -39,7 +38,6 @@ impl Release {
             })
     }
 
-    /// The program for this machine. It is given only when its fingerprint is the published one.
     pub(crate) fn program(&self) -> Result<Vec<u8>, Failure> {
         let name = format!("orbel-{OS}-{ARCH}");
         let fingerprints = self.download(FINGERPRINTS)?;
@@ -66,7 +64,7 @@ impl Release {
     }
 }
 
-/// Finds the line `<fingerprint>  <name>`, as `sha256sum` writes it.
+/// Each line is `<fingerprint>  <name>`, as `sha256sum` writes it.
 fn published(lines: &str, name: &str) -> Option<String> {
     lines
         .lines()

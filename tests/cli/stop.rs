@@ -2,14 +2,13 @@ use std::time::{Duration, Instant};
 
 use crate::sandbox::{Sandbox, run, text, wait_until};
 
-/// Starts a program of its own, as a server does, and finishes its work before it leaves.
+/// Starts a child, as a server does.
 const FINISHES: &str = "[ \"$1\" = migrate ] && exit 0\n\
     trap 'sleep 0.3; echo \"$1 finished\" >> finished; exit 0' TERM\n\
     sleep 60 & echo $! >> pids\n\
     echo $$ >> pids\n\
     while true; do sleep 0.1; done";
 
-/// Refuses to stop when it is asked to.
 const STUBBORN: &str = "[ \"$1\" = migrate ] && exit 0\n\
     trap '' TERM\n\
     echo $$ >> pids\n\

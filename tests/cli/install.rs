@@ -4,7 +4,7 @@ use std::process::{Command, Output};
 
 use crate::sandbox::{Sandbox, run, text};
 
-/// A false `curl`: reads the files of the folder `published`, and sends the latest page to the one of its version.
+/// A false `curl`, which reads the folder `published`.
 const CURL: &str = r#"#!/bin/sh
 for address; do :; done
 while [ $# -gt 1 ]; do
@@ -22,7 +22,6 @@ cat "$file" > "${output:-/dev/stdout}"
 
 const NEW: &str = "#!/bin/sh\necho the new orbel\n";
 
-/// A machine where a version is published, and where orbel is installed in `bin`.
 struct Machine {
     sandbox: Sandbox,
 }
@@ -49,7 +48,6 @@ impl Machine {
         Self { sandbox }
     }
 
-    /// The published program changes after its fingerprint was written.
     fn spoil(&self) {
         self.sandbox
             .write(&format!("published/{}", published_name()), "something else");

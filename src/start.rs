@@ -1,5 +1,3 @@
-//! Runs the whole project on the machine of a developer.
-
 mod code;
 mod group;
 mod interruption;
@@ -27,7 +25,6 @@ use crate::update;
 
 const PAUSE: Duration = Duration::from_millis(300);
 
-/// Why the programs of a project were stopped.
 enum End {
     Interrupted,
     Changed,
@@ -38,11 +35,9 @@ struct Start<'project> {
     journal: Arc<Journal>,
     interruption: Interruption,
     ports: Option<Ports>,
-    /// The code that the programs run.
     code: Code,
 }
 
-/// Starts the API and its background work, and starts them again after each change, until somebody stops it.
 pub(crate) fn start(project: &Project) -> Result<(), Failure> {
     let mut start = Start {
         project,
@@ -63,7 +58,7 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
 }
 
 impl Start<'_> {
-    /// Asks on the side if this command has a newer version. A machine without network works as well.
+    /// Runs on the side: without network, the start must not wait.
     fn look_for_news(&self) {
         let journal = Arc::clone(&self.journal);
 
@@ -81,7 +76,7 @@ impl Start<'_> {
         while let End::Changed = end {
             self.journal.say("A file changed: starting again.")?;
 
-            // The person is writing: a mistake now waits for its correction. At the first start, it ends the command.
+            // After the first start, a mistake waits for its correction.
             end = match self.run() {
                 Ok(end) => end,
                 Err(failure) => self.wait_after(&failure)?,
@@ -91,7 +86,6 @@ impl Start<'_> {
         Ok(())
     }
 
-    /// Brings the database up to date, then runs the API and its worker until something happens.
     fn run(&mut self) -> Result<End, Failure> {
         self.code = Code::of(&self.project.root);
         let settings = local::prepare(self.project, &self.journal)?;
@@ -109,7 +103,7 @@ impl Start<'_> {
         let mut group = Group::start(&self.journal, vec![("migrate", self.program("migrate")?)])?;
 
         let ended = loop {
-            let ended = group.ended()?;
+            let ended = group.first_ended()?;
 
             if ended.is_some() || self.interruption.is_asked() {
                 break ended;
@@ -136,7 +130,7 @@ impl Start<'_> {
         let mut is_shown = false;
 
         let end = loop {
-            if let Some(ended) = group.ended()? {
+            if let Some(ended) = group.first_ended()? {
                 break Err(ended.failure());
             }
 
@@ -168,7 +162,6 @@ impl Start<'_> {
         (Code::of(&self.project.root) != self.code).then_some(End::Changed)
     }
 
-    /// Says where the API is, once it answers.
     fn show_address(&self) -> Result<bool, Failure> {
         let port = self.ports.as_ref().map_or(0, Ports::api);
         let is_open = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok();

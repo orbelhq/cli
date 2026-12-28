@@ -1,5 +1,3 @@
-//! What a machine needs before the first start. No other command creates these files.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -13,7 +11,6 @@ use crate::settings::{Settings, setting};
 const KEY: &str = "AUTH_KEY";
 const PLACE: &str = "ENVIRONMENT";
 
-/// Writes the settings that are missing in `.env`, then the empty file of a SQLite database.
 pub(super) fn prepare(project: &Project, journal: &Journal) -> Result<Settings, Failure> {
     let file = project.root.join(".env");
     let example = existing(&project.root.join(".env.example"))?.unwrap_or_default();
@@ -39,23 +36,21 @@ pub(super) fn prepare(project: &Project, journal: &Journal) -> Result<Settings, 
     Ok(settings)
 }
 
-/// The first `.env`: the example, on the machine of a developer, with a key of its own.
 fn first(example: &str, key: &str) -> String {
-    with(&with(example, PLACE, "local"), KEY, key)
+    with_setting(&with_setting(example, PLACE, "local"), KEY, key)
 }
 
-/// Adds the settings that came in the example since the first start, and a key when there is none.
 fn completed(current: &str, example: &str, key: &str) -> String {
     let mut text = current.to_owned();
 
     for (name, value) in example.lines().filter_map(setting) {
         if value_of(&text, name).is_none() {
-            text = with(&text, name, value);
+            text = with_setting(&text, name, value);
         }
     }
 
     if value_of(&text, KEY).is_none_or(str::is_empty) {
-        text = with(&text, KEY, key);
+        text = with_setting(&text, KEY, key);
     }
 
     text
@@ -68,8 +63,7 @@ fn value_of<'text>(text: &'text str, name: &str) -> Option<&'text str> {
         .map(|(_, value)| value)
 }
 
-/// Gives a setting its value, on its own line when it has one, or at the end.
-fn with(text: &str, name: &str, value: &str) -> String {
+fn with_setting(text: &str, name: &str, value: &str) -> String {
     let line = format!("{name}={value}");
     let is_written = value_of(text, name).is_some();
     let lines = text.lines().map(|old| match setting(old) {

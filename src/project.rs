@@ -9,13 +9,11 @@ use crate::version;
 
 pub(crate) const KERNEL: &str = "orbel/php-framework";
 
-/// A PHP project whose packages are installed, with a kernel that this command knows.
 pub(crate) struct Project {
     pub(crate) root: PathBuf,
 }
 
 impl Project {
-    /// Finds the project of the current folder, from this folder or one above.
     pub(crate) fn find() -> Result<Self, Failure> {
         let here = env::current_dir().map_err(Failure::during("Cannot read the current folder"))?;
 
@@ -47,8 +45,7 @@ impl Project {
         })
     }
 
-    /// Where the kernel that this project uses is installed.
-    pub(crate) fn kernel(&self) -> PathBuf {
+    pub(crate) fn kernel_folder(&self) -> PathBuf {
         self.root.join("vendor").join(KERNEL)
     }
 

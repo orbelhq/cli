@@ -5,7 +5,6 @@ use std::path::{Component, Path, PathBuf};
 use crate::failure::Failure;
 use crate::file;
 
-/// The folder of the project. Nothing is read or written outside of it.
 pub(super) struct Folder<'project> {
     root: &'project Path,
 }
@@ -15,7 +14,7 @@ impl<'project> Folder<'project> {
         Self { root }
     }
 
-    /// A link, or a name with `..`, could lead somewhere else.
+    /// A link or `..` could lead out of the project.
     pub(super) fn may_leave(&self, name: &str) -> bool {
         let mut place = PathBuf::from(self.root);
 
@@ -42,7 +41,6 @@ impl<'project> Folder<'project> {
             .map_err(Failure::during(format!("Cannot write {name}")))
     }
 
-    /// Deletes a file, and its folder when nothing else is in it.
     pub(super) fn delete(&self, name: &str) -> Result<(), Failure> {
         let path = self.root.join(name);
         let failed = || Failure::during(format!("Cannot delete {name}"));

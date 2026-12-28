@@ -1,12 +1,10 @@
 use std::fmt::{self, Display};
 
-/// What was done, in words for the person who asked.
 #[derive(Default)]
 pub(super) struct Report {
     pub(super) added: usize,
     pub(super) updated: usize,
     pub(super) deleted: usize,
-    /// Each file that was left as it is, with the reason.
     pub(super) kept: Vec<String>,
 }
 
