@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::sleep;
@@ -34,11 +34,7 @@ impl Sandbox {
         );
         sandbox.write("vendor/orbel/php-framework/bin/console.php", script);
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
-        sandbox.write("bin/frankenphp", TOOL);
-        run(
-            "chmod",
-            &["+x", &sandbox.path("bin/frankenphp").to_string_lossy()],
-        );
+        sandbox.write_program("bin/frankenphp", TOOL);
 
         sandbox
     }
@@ -62,6 +58,23 @@ impl Sandbox {
 
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
+    }
+
+    pub(crate) fn write_program(&self, name: &str, script: &str) {
+        self.write("script", script);
+        self.install(&self.path("script"), name);
+    }
+
+    /// Another process writes the program. Linux refuses to run a file that this one, or its copy, still holds open.
+    pub(crate) fn install(&self, program: &Path, name: &str) {
+        let target = self.path(name);
+
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        run(
+            "cp",
+            &[&program.to_string_lossy(), &target.to_string_lossy()],
+        );
+        run("chmod", &["+x", &target.to_string_lossy()]);
     }
 
     pub(crate) fn read(&self, name: &str) -> String {

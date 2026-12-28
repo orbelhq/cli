@@ -11,7 +11,7 @@ mod ports;
 use std::net::{Ipv4Addr, TcpStream};
 use std::process::Command;
 use std::sync::Arc;
-use std::thread::sleep;
+use std::thread::{self, sleep};
 use std::time::Duration;
 
 use code::Code;
@@ -23,6 +23,7 @@ use ports::Ports;
 use crate::failure::Failure;
 use crate::program;
 use crate::project::Project;
+use crate::update;
 
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -51,6 +52,7 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
         code: Code::of(&project.root),
     };
 
+    start.look_for_news();
     let end = start.until_somebody_stops_it();
 
     if let Err(failure) = &end {
@@ -61,6 +63,18 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
 }
 
 impl Start<'_> {
+    /// Asks on the side if this command has a newer version. A machine without network works as well.
+    fn look_for_news(&self) {
+        let journal = Arc::clone(&self.journal);
+
+        if journal.is_read_by_a_person {
+            thread::spawn(move || match update::news() {
+                Ok(Some(text)) => journal.say(&text),
+                Ok(None) | Err(_) => Ok(()),
+            });
+        }
+    }
+
     fn until_somebody_stops_it(&mut self) -> Result<(), Failure> {
         let mut end = self.run()?;
 
