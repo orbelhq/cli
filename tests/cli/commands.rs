@@ -11,14 +11,14 @@ fn the_program_receives_the_arguments_and_the_settings() {
     project.write(".env", "DATABASE_URL=sqlite:data/app.db\nPORT=8000\n");
 
     let output = project
-        .orbel(&["user", "ada@example.com", "two words"])
+        .orbel(&["user", "create", "ada@example.com", "two words"])
         .env("PORT", "9000")
         .output()
         .unwrap();
 
     assert_eq!(
         text(&output.stdout),
-        "user ada@example.com two words\nsqlite:data/app.db 9000\n"
+        "user create ada@example.com two words\nsqlite:data/app.db 9000\n"
     );
     assert_eq!(text(&output.stderr), "wrong\n");
     assert_eq!(output.status.code(), Some(3));

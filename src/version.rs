@@ -68,7 +68,7 @@ mod tests {
     }
 
     #[test]
-    fn sends_an_older_project_to_upgrade() {
+    fn sends_an_older_project_to_update() {
         assert!(
             check("3.7.0")
                 .unwrap_err()
