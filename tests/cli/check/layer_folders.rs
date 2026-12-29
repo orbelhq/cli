@@ -5,7 +5,6 @@ fn lets_a_project_arrange_the_inside_of_a_layer() {
     let shop = shop();
     for (folder, class) in [
         ("Orders/Domain/Values", "Weight"),
-        ("Orders/Domain/Errors/Shipping", "OrderLost"),
         ("Orders/Domain/Events", "OrderPlaced"),
         ("Orders/Application/Checkout/Payment", "PayOrder"),
         ("Shared/Domain/Money", "Price"),
@@ -16,6 +15,11 @@ fn lets_a_project_arrange_the_inside_of_a_layer() {
             &format!("<?php namespace App\\{namespace}; final class {class} {{}}"),
         );
     }
+    shop.write(
+        "src/Orders/Domain/Errors/Shipping/ParcelLost.php",
+        "<?php namespace App\\Orders\\Domain\\Errors\\Shipping; \
+         final class ParcelLost extends \\Orbel\\Domain\\Error\\Missing {}",
+    );
     shop.write(
         "src/Orders/EntryPoints/Checkout/CheckoutRoutes.php",
         "<?php",
