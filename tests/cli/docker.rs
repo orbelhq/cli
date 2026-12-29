@@ -73,6 +73,7 @@ fn prepares_the_services_that_the_project_uses_and_those_that_are_named() {
 #[test]
 fn before_the_first_start_the_example_says_what_the_project_uses() {
     let project = Sandbox::with_program("4.0.0", "");
+    project.write_program("vendor/bin/docker", FAKE_DOCKER);
     project.write(".env.example", "DATABASE_URL=mysql://app@db/shop\n");
 
     assert_eq!(docker(&project, &["init"]).0, 0);
