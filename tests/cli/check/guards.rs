@@ -85,15 +85,30 @@ fn keeps_the_rules_of_a_layer_for_what_a_guard_receives() {
 }
 
 #[test]
-fn refuses_a_class_of_its_own_domain_that_is_not_a_guard() {
-    assert_refused(
-        ROUTES,
-        &guarded_route("", "CancelOrder"),
-        &[
-            "->guard() takes a guard, and App\\Orders\\Application\\CancelOrder is",
-            "(J53)",
-        ],
+fn lets_a_route_name_a_guard_of_its_own_domain() {
+    let shop = shop();
+    shop.write(
+        "src/Orders/Application/OwnerOnly.php",
+        "<?php namespace App\\Orders\\Application; use Orbel\\Security\\Guard; \
+         final class OwnerOnly implements \\Stringable, Guard {}",
     );
+    let import = "use App\\Orders\\Application\\OwnerOnly;";
+    shop.write(ROUTES, &guarded_route(import, "OwnerOnly"));
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn refuses_a_guard_that_the_project_does_not_have() {
+    for (guard, name) in [
+        ("CancelOrder", "App\\Orders\\Application\\CancelOrder"),
+        // The `use` line is missing.
+        ("TeamOnly", "TeamOnly"),
+        ("\\Orbel\\Application\\Caller", "Orbel\\Application\\Caller"),
+    ] {
+        let answer = format!("->guard() takes a guard, and {name} is not one");
+        assert_refused(ROUTES, &guarded_route("", guard), &[&answer, "(J53)"]);
+    }
 }
 
 #[test]

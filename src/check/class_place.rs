@@ -4,9 +4,9 @@ use crate::check::violation::{Diagnostic, Violation};
 
 /// The parents of what the business refuses.
 const REFUSALS: [&str; 3] = [
-    "\\Domain\\Error\\Invalid",
-    "\\Domain\\Error\\Conflict",
-    "\\Domain\\Error\\Missing",
+    "Orbel\\Domain\\Error\\Invalid",
+    "Orbel\\Domain\\Error\\Conflict",
+    "Orbel\\Domain\\Error\\Missing",
 ];
 
 pub(crate) fn check_class(
