@@ -1,5 +1,4 @@
 mod calls;
-mod class_declaration;
 mod clock;
 mod input_output;
 mod literals;
@@ -12,6 +11,7 @@ mod reference_collector;
 mod rules;
 mod source_file;
 mod source_tree;
+mod tables;
 mod violation;
 
 use std::fs;
@@ -38,6 +38,8 @@ pub(crate) fn check(project: &Project) -> Result<String, Failure> {
     for (file, code) in &files {
         diagnostics.extend(rules::check(file, code, &classes));
     }
+
+    diagnostics.extend(tables::check(&project.root, &files, &classes)?);
 
     if diagnostics.is_empty() {
         return Ok("layers: OK\n".to_owned());

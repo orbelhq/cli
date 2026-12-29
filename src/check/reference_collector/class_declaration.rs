@@ -29,6 +29,7 @@ impl DeclarationReader<'_> {
             interfaces: self.complete_names(&class.implements),
             has_run_method: methods(&class.body.members).any(|method| is_public(method, "run")),
             types: self.types(&class.body.members),
+            lists: self.lists(&class.body.members),
         }
     }
 
@@ -48,9 +49,23 @@ impl DeclarationReader<'_> {
     }
 
     fn types(&self, members: &[ClassMember]) -> Vec<NamedType> {
-        properties(members)
-            .chain(methods(members).flat_map(types_of_method))
+        written_types(members)
             .flat_map(|written| self.named_types(&written))
+            .collect()
+    }
+
+    fn lists(&self, members: &[ClassMember]) -> Vec<String> {
+        written_types(members)
+            .filter(|written| {
+                written
+                    .attributes
+                    .iter()
+                    .any(|attribute| self.listed_class(attribute).is_some())
+            })
+            .filter_map(|written| match written.role {
+                Role::Field(name) => Some(name),
+                Role::Saved | Role::Returned => None,
+            })
             .collect()
     }
 
@@ -118,6 +133,10 @@ impl<'code> WrittenType<'code> {
             attributes: &parameter.attributes,
         }
     }
+}
+
+fn written_types(members: &[ClassMember]) -> impl Iterator<Item = WrittenType<'_>> {
+    properties(members).chain(methods(members).flat_map(types_of_method))
 }
 
 fn properties(members: &[ClassMember]) -> impl Iterator<Item = WrittenType<'_>> {

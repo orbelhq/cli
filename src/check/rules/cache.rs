@@ -1,4 +1,4 @@
-use crate::check::php_code::{Class, PhpCode, ReferenceKind, Role};
+use crate::check::php_code::PhpCode;
 use crate::check::source_file::{Layer, SourceFile};
 use crate::check::violation::Violation;
 
@@ -21,14 +21,8 @@ pub(crate) fn check_use(file: &SourceFile, name: &str) -> Option<Violation> {
 }
 
 pub(crate) fn check_calls(file: &SourceFile, code: &PhpCode) -> Vec<(u32, Violation)> {
-    code.references
-        .iter()
-        .filter_map(|reference| match &reference.kind {
-            ReferenceKind::FieldCall { field, method } if is_a_cache(&code.classes, field) => {
-                Some((reference.line, check_call(file, method)?))
-            }
-            _ => None,
-        })
+    code.calls_of(CACHE)
+        .filter_map(|(line, call)| Some((line, check_call(file, &call.method)?)))
         .collect()
 }
 
@@ -46,13 +40,4 @@ fn check_call(file: &SourceFile, method: &str) -> Option<Violation> {
         )),
         _ => None,
     }
-}
-
-fn is_a_cache(classes: &[Class], field: &str) -> bool {
-    classes
-        .iter()
-        .flat_map(|class| &class.definition.types)
-        .any(|named| {
-            named.name == CACHE && matches!(&named.role, Role::Field(name) if name == field)
-        })
 }

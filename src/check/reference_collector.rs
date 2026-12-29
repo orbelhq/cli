@@ -9,11 +9,12 @@ use php_ast::owned::{
 };
 use php_rs_parser::source_map::SourceMap;
 
-use crate::check::class_declaration::DeclarationReader;
 use crate::check::name_scope::NameScope;
 use crate::check::php_code::{Class, Definition, PhpCode, Reference, ReferenceKind};
+use crate::check::reference_collector::class_declaration::DeclarationReader;
 use crate::check::{calls, input_output, literals, parser};
 
+mod class_declaration;
 mod class_names;
 
 pub(crate) fn collect(program: &Program, source_map: &SourceMap) -> PhpCode {

@@ -11,4 +11,5 @@ mod layers;
 mod project_tree;
 mod report;
 mod shop;
+mod tables;
 mod views;
