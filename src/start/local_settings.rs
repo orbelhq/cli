@@ -1,11 +1,12 @@
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::fs::{self, OpenOptions};
+use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
 use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::random::random_number;
 use crate::settings::{Settings, parse_setting};
 
 const AUTH_KEY: &str = "AUTH_KEY";
@@ -79,13 +80,6 @@ fn random_key() -> Result<String, Failure> {
     let half = || random_number().map_err(Failure::during("Cannot make a random key"));
 
     Ok(format!("{:032x}{:032x}", half()?, half()?))
-}
-
-fn random_number() -> io::Result<u128> {
-    let mut bytes = [0_u8; 16];
-    File::open("/dev/urandom")?.read_exact(&mut bytes)?;
-
-    Ok(u128::from_ne_bytes(bytes))
 }
 
 fn read_if_present(path: &Path) -> Result<Option<String>, Failure> {

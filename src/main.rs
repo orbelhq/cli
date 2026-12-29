@@ -2,10 +2,13 @@
 
 mod ai;
 mod check;
+mod docker;
 mod failure;
 mod file;
+mod folder;
 mod program;
 mod project;
+mod random;
 mod release;
 mod self_update;
 mod settings;
@@ -31,6 +34,7 @@ orbel test       Run the tests.
 orbel check      Check that each layer uses only what it can.
 orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
+orbel docker     Run your database or Redis in Docker: orbel docker init --with postgresql,redis
 orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 
 orbel self-update    Bring this command itself up to date.
@@ -67,6 +71,7 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         "self-update" => {
             refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
         }
+        "docker" => docker::run(&Project::find()?, rest),
         "test" => Err(program::replace_process(program::phpunit(
             &Project::find()?,
             rest,

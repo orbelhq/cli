@@ -1,16 +1,15 @@
 mod agents_file;
-mod folder;
 mod kernel_files;
 mod lock_file;
 mod report;
 
 use agents_file::AgentsFile;
-use folder::Folder;
 use kernel_files::{KernelFiles, SKILLS_FOLDER};
 use lock_file::LockFile;
 use report::Report;
 
 use crate::failure::Failure;
+use crate::folder::Folder;
 use crate::project::Project;
 
 const AGENTS_FILE: &str = "AGENTS.md";

@@ -44,6 +44,14 @@ impl Sandbox {
         start
     }
 
+    /// What the command says when it cannot start.
+    pub(crate) fn failed_start(&self) -> String {
+        let output = self.orbel(&["start"]).output().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+
+        text(&output.stderr)
+    }
+
     pub(crate) fn path(&self, name: &str) -> PathBuf {
         self.root.join(name)
     }

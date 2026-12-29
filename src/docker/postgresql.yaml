@@ -1,0 +1,11 @@
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: {password}
+      POSTGRES_DB: app
+    ports: ["127.0.0.1:{port}:5432"]
+    volumes: ["postgresql:/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "app", "-h", "127.0.0.1"]
+      interval: 1s
+      retries: 60
