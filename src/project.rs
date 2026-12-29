@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
@@ -49,6 +50,21 @@ impl Project {
 
     pub(crate) fn kernel_folder(&self) -> PathBuf {
         self.root.join("vendor").join(KERNEL)
+    }
+
+    /// The core keeps the text that creates each of its tables, and never runs it itself.
+    pub(crate) fn migration_model(&self, table: &str) -> Result<String, Failure> {
+        let model = self
+            .kernel_folder()
+            .join("migrations")
+            .join(format!("create_{table}.sql"));
+
+        fs::read_to_string(&model).map_err(|error| match error.kind() {
+            ErrorKind::NotFound => Failure::refused(
+                "The Orbel of this project is too old for this command. Run: orbel update",
+            ),
+            _ => Failure::during(format!("Cannot read {}", model.display()))(error),
+        })
     }
 
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {

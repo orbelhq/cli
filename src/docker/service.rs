@@ -16,7 +16,7 @@ impl Service {
         Self::ALL.into_iter().find(|service| service.name() == name)
     }
 
-    pub(super) fn parse(name: &str) -> Result<Self, Failure> {
+    pub(crate) fn parse(name: &str) -> Result<Self, Failure> {
         let name = name.trim();
 
         Self::find(name).ok_or_else(|| {
