@@ -8,7 +8,7 @@ use std::{env, fs};
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
 /// A false `frankenphp`, which runs the PHP file with `sh`.
-const TOOL: &str = "#!/bin/sh\nshift\nexec sh \"$@\"\n";
+const FAKE_FRANKENPHP: &str = "#!/bin/sh\nshift\nexec sh \"$@\"\n";
 
 pub(crate) struct Sandbox {
     pub(crate) root: PathBuf,
@@ -30,7 +30,7 @@ impl Sandbox {
         );
         sandbox.write("vendor/orbel/framework/bin/console.php", script);
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
-        sandbox.write_program("vendor/bin/frankenphp", TOOL);
+        sandbox.write_program("vendor/bin/frankenphp", FAKE_FRANKENPHP);
 
         sandbox
     }

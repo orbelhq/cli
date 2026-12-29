@@ -6,25 +6,25 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use super::log_line::readable;
 use crate::failure::Failure;
 
-const FOLDER: &str = ".orbel";
+const LOG_FOLDER: &str = ".orbel";
 /// A line that never ends must not fill the memory.
-const LONGEST_LINE: u64 = 64 * 1024;
+const MAX_LINE_LENGTH: u64 = 64 * 1024;
 
-pub(super) struct Journal {
+pub(super) struct StartLog {
     file: Mutex<File>,
-    pub(super) is_read_by_a_person: bool,
+    pub(super) is_terminal: bool,
 }
 
-impl Journal {
+impl StartLog {
     pub(super) fn open(root: &Path) -> Result<Self, Failure> {
-        let folder = root.join(FOLDER);
+        let folder = root.join(LOG_FOLDER);
 
         fs::create_dir_all(&folder)
             .and_then(|()| fs::write(folder.join(".gitignore"), "*\n"))
             .and_then(|()| File::create(folder.join("start.log")))
             .map(|file| Self {
                 file: Mutex::new(file),
-                is_read_by_a_person: io::stdout().is_terminal(),
+                is_terminal: io::stdout().is_terminal(),
             })
             .map_err(Failure::during(format!(
                 "Cannot write in {}",
@@ -32,30 +32,30 @@ impl Journal {
             )))
     }
 
-    pub(super) fn say(&self, text: &str) -> Result<(), Failure> {
+    pub(super) fn write_line(&self, text: &str) -> Result<(), Failure> {
         self.write(&format!("{text}\n"))
-            .map_err(Failure::during("Cannot write the journal"))
+            .map_err(Failure::during("Cannot write the log"))
     }
 
     /// The command itself shows the failure when it ends.
-    pub(super) fn keep(&self, failure: &Failure) -> Result<(), Failure> {
-        writeln!(self.file(), "{failure}").map_err(Failure::during("Cannot write the journal"))
+    pub(super) fn write_failure(&self, failure: &Failure) -> Result<(), Failure> {
+        writeln!(self.file(), "{failure}").map_err(Failure::during("Cannot write the log"))
     }
 
-    pub(super) fn follow(&self, output: impl Read) -> io::Result<()> {
+    pub(super) fn copy_lines(&self, output: impl Read) -> io::Result<()> {
         let mut output = BufReader::new(output);
         let mut line = Vec::new();
 
         while output
             .by_ref()
-            .take(LONGEST_LINE)
+            .take(MAX_LINE_LENGTH)
             .read_until(b'\n', &mut line)?
             > 0
         {
             let text = String::from_utf8_lossy(&line);
             let text = text.trim_end_matches('\n');
 
-            self.write(&if self.is_read_by_a_person {
+            self.write(&if self.is_terminal {
                 readable(text)
             } else {
                 format!("{text}\n")

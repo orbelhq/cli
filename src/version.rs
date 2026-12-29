@@ -1,29 +1,29 @@
 use crate::failure::Failure;
 
-const MAJOR: u32 = 4;
+const SUPPORTED_MAJOR: u32 = 4;
 /// The newest one that the tests cover.
-const NEWEST_MINOR: u32 = 0;
+const LATEST_SUPPORTED_MINOR: u32 = 0;
 
 pub(crate) fn check(version: &str) -> Result<(), Failure> {
     if is_in_development(version) {
         return Ok(());
     }
 
-    let Some((major, minor)) = numbers(version) else {
+    let Some((major, minor)) = major_and_minor(version) else {
         return Err(Failure::refused(format!(
             "The lock file of this project gives Orbel the version \"{version}\", and orbel cannot read it."
         )));
     };
 
-    if major < MAJOR {
+    if major < SUPPORTED_MAJOR {
         return Err(Failure::refused(format!(
-            "This project uses Orbel {version}, older than {MAJOR}.0. Run: orbel upgrade"
+            "This project uses Orbel {version}, older than {SUPPORTED_MAJOR}.0. Run: orbel upgrade"
         )));
     }
 
-    if (major, minor) > (MAJOR, NEWEST_MINOR) {
+    if (major, minor) > (SUPPORTED_MAJOR, LATEST_SUPPORTED_MINOR) {
         return Err(Failure::refused(format!(
-            "This project uses Orbel {version}, newer than your orbel, which knows {MAJOR}.{NEWEST_MINOR}. Run: orbel \
+            "This project uses Orbel {version}, newer than your orbel, which knows {SUPPORTED_MAJOR}.{LATEST_SUPPORTED_MINOR}. Run: orbel \
              self-update"
         )));
     }
@@ -36,7 +36,7 @@ fn is_in_development(version: &str) -> bool {
     version.starts_with("dev-") || version.ends_with("-dev")
 }
 
-fn numbers(version: &str) -> Option<(u32, u32)> {
+fn major_and_minor(version: &str) -> Option<(u32, u32)> {
     let mut parts = version.trim_start_matches('v').split('.');
 
     Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))

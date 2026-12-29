@@ -22,7 +22,7 @@ impl Settings {
         Self {
             file: text
                 .lines()
-                .filter_map(setting)
+                .filter_map(parse_setting)
                 .filter(|(_, value)| !value.is_empty())
                 .map(|(name, value)| (name.to_owned(), value.to_owned()))
                 .collect(),
@@ -33,14 +33,14 @@ impl Settings {
         env::var(name).ok().or_else(|| self.file.get(name).cloned())
     }
 
-    pub(crate) fn to_give(&self) -> impl Iterator<Item = (&String, &String)> {
+    pub(crate) fn missing_from_the_environment(&self) -> impl Iterator<Item = (&String, &String)> {
         self.file
             .iter()
             .filter(|(name, _)| env::var_os(name).is_none())
     }
 }
 
-pub(crate) fn setting(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn parse_setting(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.split_once('=')?;
     let is_name = name.starts_with(|first: char| first.is_ascii_uppercase())
         && name
@@ -81,6 +81,6 @@ mod tests {
         let settings = Settings::parse("PATH=/from/the/file");
 
         assert_ne!(settings.value("PATH").as_deref(), Some("/from/the/file"));
-        assert_eq!(settings.to_give().count(), 0);
+        assert_eq!(settings.missing_from_the_environment().count(), 0);
     }
 }

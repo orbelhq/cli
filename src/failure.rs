@@ -6,7 +6,7 @@ pub(crate) enum Failure {
     /// Well written, but it cannot be done.
     Refused(String),
     /// Not written as it should be.
-    Misused(String),
+    WrongUsage(String),
 }
 
 impl Failure {
@@ -21,7 +21,7 @@ impl Failure {
     pub(crate) fn code(&self) -> ExitCode {
         match self {
             Self::Refused(_) => ExitCode::from(1),
-            Self::Misused(_) => ExitCode::from(2),
+            Self::WrongUsage(_) => ExitCode::from(2),
         }
     }
 }
@@ -29,7 +29,7 @@ impl Failure {
 impl Display for Failure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Refused(text) | Self::Misused(text) => formatter.write_str(text),
+            Self::Refused(text) | Self::WrongUsage(text) => formatter.write_str(text),
         }
     }
 }

@@ -6,24 +6,24 @@ use std::thread::{self, JoinHandle, sleep};
 use std::time::{Duration, Instant};
 
 use super::interruption::Interruption;
-use super::journal::Journal;
+use super::start_log::StartLog;
 use crate::failure::Failure;
-use crate::program::not_started;
+use crate::program::start_failure;
 
-const PAUSE: Duration = Duration::from_millis(50);
+const POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// A program has 25 seconds to finish its work, and 5 more to leave.
-const PATIENCE: Duration = Duration::from_secs(30);
+const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// It outlives this command when somebody kills it. A line, or the end of its input, stops the group;
 /// a second line, or the delay, kills it.
-const GUARD: &str =
+const SUPERVISOR_SCRIPT: &str =
     "trap '' TERM HUP INT; read -r line; kill -TERM 0; read -r line || sleep 30; kill -KILL 0";
 
-pub(super) struct Group {
-    guard: Child,
-    orders: ChildStdin,
+pub(super) struct ProcessGroup {
+    supervisor: Child,
+    supervisor_input: ChildStdin,
     programs: Vec<Program>,
-    journal: Arc<Journal>,
+    log: Arc<StartLog>,
 }
 
 struct Program {
@@ -32,12 +32,12 @@ struct Program {
     readers: Vec<JoinHandle<io::Result<()>>>,
 }
 
-impl Group {
+impl ProcessGroup {
     pub(super) fn start(
-        journal: &Arc<Journal>,
+        log: &Arc<StartLog>,
         commands: Vec<(&'static str, Command)>,
     ) -> Result<Self, Failure> {
-        let mut group = Self::empty(journal)?;
+        let mut group = Self::new(log)?;
 
         for (name, command) in commands {
             if let Err(failure) = group.add(name, command) {
@@ -49,40 +49,46 @@ impl Group {
         Ok(group)
     }
 
-    fn empty(journal: &Arc<Journal>) -> Result<Self, Failure> {
-        let mut guard = Command::new("sh")
-            .args(["-c", GUARD])
+    fn new(log: &Arc<StartLog>) -> Result<Self, Failure> {
+        let mut supervisor = Command::new("sh")
+            .args(["-c", SUPERVISOR_SCRIPT])
             .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .map_err(Failure::during("Cannot start sh, which stops the programs"))?;
-        let orders = guard
+        let supervisor_input = supervisor
             .stdin
             .take()
             .ok_or_else(|| Failure::refused("Cannot give orders to sh."))?;
 
         Ok(Self {
-            guard,
-            orders,
+            supervisor,
+            supervisor_input,
             programs: Vec::new(),
-            journal: Arc::clone(journal),
+            log: Arc::clone(log),
         })
     }
 
     fn add(&mut self, name: &'static str, mut command: Command) -> Result<(), Failure> {
-        let leader =
-            i32::try_from(self.guard.id()).map_err(Failure::during("Cannot group the programs"))?;
+        let group_id = i32::try_from(self.supervisor.id())
+            .map_err(Failure::during("Cannot group the programs"))?;
         let mut process = command
-            .process_group(leader)
+            .process_group(group_id)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(|error| not_started(&error))?;
-        let output = process.stdout.take().map(|output| self.read(output));
-        let errors = process.stderr.take().map(|errors| self.read(errors));
+            .map_err(|error| start_failure(&error))?;
+        let output = process
+            .stdout
+            .take()
+            .map(|output| self.copy_to_the_log(output));
+        let errors = process
+            .stderr
+            .take()
+            .map(|errors| self.copy_to_the_log(errors));
         let readers = output.into_iter().chain(errors).collect();
 
         self.programs.push(Program {
@@ -94,13 +100,16 @@ impl Group {
         Ok(())
     }
 
-    fn read(&self, output: impl io::Read + Send + 'static) -> JoinHandle<io::Result<()>> {
-        let journal = Arc::clone(&self.journal);
+    fn copy_to_the_log(
+        &self,
+        output: impl io::Read + Send + 'static,
+    ) -> JoinHandle<io::Result<()>> {
+        let log = Arc::clone(&self.log);
 
-        thread::spawn(move || journal.follow(output))
+        thread::spawn(move || log.copy_lines(output))
     }
 
-    pub(super) fn first_ended(&mut self) -> Result<Option<Ended>, Failure> {
+    pub(super) fn exited_program(&mut self) -> Result<Option<ExitedProgram>, Failure> {
         for program in &mut self.programs {
             let status = program
                 .process
@@ -108,7 +117,7 @@ impl Group {
                 .map_err(Failure::during("Cannot follow a program"))?;
 
             if let Some(status) = status {
-                return Ok(Some(Ended {
+                return Ok(Some(ExitedProgram {
                     name: program.name,
                     status,
                 }));
@@ -119,36 +128,38 @@ impl Group {
     }
 
     pub(super) fn stop(mut self, interruption: &Interruption) -> Result<(), Failure> {
-        let end = Instant::now() + PATIENCE;
+        let deadline = Instant::now() + STOP_TIMEOUT;
 
-        if let Err(failure) = self.order("stop\n") {
+        if let Err(failure) = self.send("stop\n") {
             self.kill()?;
             return Err(failure);
         }
 
-        while self.is_running()? && Instant::now() < end && !interruption.is_insisted() {
-            sleep(PAUSE);
+        while self.is_running()? && Instant::now() < deadline && !interruption.is_repeated() {
+            sleep(POLL_INTERVAL);
         }
 
         self.kill()
     }
 
     fn kill(mut self) -> Result<(), Failure> {
-        let ordered = self.order("stop\nkill\n");
+        let sent = self.send("stop\nkill\n");
 
-        // Somebody else may have killed the guard first.
+        // Somebody else may have killed the supervisor first.
         self.programs.iter_mut().try_for_each(Program::kill)?;
-        ordered?;
-        self.guard
+        sent?;
+        self.supervisor
             .wait()
             .map_err(Failure::during("Cannot stop the programs"))?;
 
-        self.programs.into_iter().try_for_each(Program::finish)
+        self.programs
+            .into_iter()
+            .try_for_each(Program::wait_for_readers)
     }
 
-    fn order(&mut self, words: &str) -> Result<(), Failure> {
-        self.orders
-            .write_all(words.as_bytes())
+    fn send(&mut self, lines: &str) -> Result<(), Failure> {
+        self.supervisor_input
+            .write_all(lines.as_bytes())
             .map_err(Failure::during("Cannot stop the programs"))
     }
 
@@ -166,12 +177,12 @@ impl Group {
     }
 }
 
-pub(super) struct Ended {
+pub(super) struct ExitedProgram {
     name: &'static str,
     pub(super) status: ExitStatus,
 }
 
-impl Ended {
+impl ExitedProgram {
     pub(super) fn failure(&self) -> Failure {
         Failure::refused(format!(
             "orbel {} stopped by itself ({}). The reason is above.",
@@ -189,12 +200,12 @@ impl Program {
             .map_err(Failure::during("Cannot stop a program"))
     }
 
-    fn finish(self) -> Result<(), Failure> {
+    fn wait_for_readers(self) -> Result<(), Failure> {
         for reader in self.readers {
             reader
                 .join()
-                .map_err(|_| Failure::refused("The journal stopped too early."))?
-                .map_err(Failure::during("Cannot write the journal"))?;
+                .map_err(|_| Failure::refused("The log stopped too early."))?
+                .map_err(Failure::during("Cannot write the log"))?;
         }
 
         Ok(())

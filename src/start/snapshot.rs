@@ -2,20 +2,20 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io};
 
-const WATCHED: [&str; 5] = ["src", "migrations", "composer.lock", ".env", ".env.example"];
+const WATCHED_PATHS: [&str; 5] = ["src", "migrations", "composer.lock", ".env", ".env.example"];
 
 #[derive(PartialEq, Eq)]
-pub(super) struct Code {
+pub(super) struct Snapshot {
     files: Vec<(PathBuf, SystemTime, u64)>,
 }
 
-impl Code {
-    pub(super) fn of(root: &Path) -> Self {
+impl Snapshot {
+    pub(super) fn take(root: &Path) -> Self {
         let mut files = Vec::new();
 
-        for name in WATCHED {
+        for name in WATCHED_PATHS {
             // A file that goes away during the reading counts as a change.
-            files.extend(under(&root.join(name)).unwrap_or_default());
+            files.extend(files_in(&root.join(name)).unwrap_or_default());
         }
 
         files.sort();
@@ -24,17 +24,21 @@ impl Code {
     }
 }
 
-fn under(path: &Path) -> io::Result<Vec<(PathBuf, SystemTime, u64)>> {
-    let state = fs::symlink_metadata(path)?;
+fn files_in(path: &Path) -> io::Result<Vec<(PathBuf, SystemTime, u64)>> {
+    let metadata = fs::symlink_metadata(path)?;
 
-    if !state.is_dir() {
-        return Ok(vec![(path.to_owned(), state.modified()?, state.len())]);
+    if !metadata.is_dir() {
+        return Ok(vec![(
+            path.to_owned(),
+            metadata.modified()?,
+            metadata.len(),
+        )]);
     }
 
     let mut files = Vec::new();
 
     for entry in fs::read_dir(path)? {
-        files.extend(under(&entry?.path()).unwrap_or_default());
+        files.extend(files_in(&entry?.path()).unwrap_or_default());
     }
 
     Ok(files)
@@ -50,16 +54,16 @@ mod tests {
         fs::create_dir_all(root.join("src/Orders/Domain")).unwrap();
         let file = root.join("src/Orders/Domain/Order.php");
 
-        let empty = Code::of(&root);
+        let empty = Snapshot::take(&root);
         fs::write(&file, "one").unwrap();
-        let added = Code::of(&root);
+        let added = Snapshot::take(&root);
         fs::write(&file, "three").unwrap();
-        let changed = Code::of(&root);
+        let changed = Snapshot::take(&root);
         fs::remove_file(&file).unwrap();
 
         assert!(empty != added);
         assert!(added != changed);
-        assert!(changed == changed && Code::of(&root) == empty);
+        assert!(changed == changed && Snapshot::take(&root) == empty);
         fs::remove_dir_all(&root).unwrap();
     }
 }
