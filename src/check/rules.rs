@@ -28,7 +28,11 @@ pub(crate) fn check(
             .collect();
     }
 
-    let checker = Checker { file, classes };
+    let checker = Checker {
+        file,
+        classes,
+        guards: code.guards().collect(),
+    };
     let mut reported = HashSet::new();
     let declarations = code
         .classes
@@ -50,6 +54,7 @@ pub(crate) fn check(
 struct Checker<'check> {
     file: &'check SourceFile,
     classes: &'check ClassIndex<'check>,
+    guards: HashSet<&'check str>,
 }
 
 impl Checker<'_> {
@@ -76,9 +81,12 @@ impl Checker<'_> {
     }
 
     fn check_import(&self, name: &str) -> Option<Violation> {
-        let is_allowed = origin::is_allowed_namespace(name) || self.can_guard_a_route(name);
+        // The line that gives it to `->guard(…)` has its own answer.
+        let is_checked_elsewhere = self.guards.contains(name);
 
-        (!is_allowed).then(|| self.check_dependency(name)).flatten()
+        (!is_checked_elsewhere && !origin::is_allowed_namespace(name))
+            .then(|| self.check_dependency(name))
+            .flatten()
     }
 
     fn check_function(&self, name: &str) -> Option<Violation> {
@@ -112,10 +120,6 @@ impl Checker<'_> {
             }
             _ => self.check_dependency(name),
         }
-    }
-
-    fn can_guard_a_route(&self, name: &str) -> bool {
-        self.file.layer == Layer::EntryPoints && self.classes.is_guard(name)
     }
 
     fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {

@@ -25,6 +25,7 @@ fn lets_a_project_arrange_the_inside_of_a_layer() {
     for (folder, class) in [
         ("Orders/Domain/Values", "Weight"),
         ("Orders/Domain/Errors/Shipping", "OrderLost"),
+        ("Orders/Domain/Events", "OrderPlaced"),
         ("Orders/Application/Checkout/Payment", "PayOrder"),
         ("Shared/Domain/Money", "Price"),
     ] {
@@ -57,6 +58,22 @@ fn applies_the_rules_of_a_layer_in_its_folders() {
          final class SqlReportQueries { public Database $database; }",
         &["(D2)"],
     );
+}
+
+#[test]
+fn keeps_the_errors_and_the_events_directly_in_the_domain() {
+    for (file, folder) in [
+        ("Domain/Checkout/Errors/CartEmpty.php", "Errors"),
+        ("Domain/Checkout/Events/OrderPlaced.php", "Events"),
+        ("Domain/Errors/Events/OrderPlaced.php", "Events"),
+        ("Application/Errors/CartEmpty.php", "Errors"),
+    ] {
+        let answer = format!(
+            "Errors/ and Events/ stay directly in Domain/. \
+             Move the file to src/Orders/Domain/{folder}/. (S5)"
+        );
+        assert_refused(&format!("src/Orders/{file}"), "<?php", &[&answer]);
+    }
 }
 
 #[test]
@@ -144,6 +161,17 @@ fn refuses_a_file_without_a_class_outside_the_entry_points() {
         "<?php namespace App\\Orders\\Domain; function total(): int { return 1; }",
         &["no class", "(N1)"],
     );
+}
+
+#[test]
+fn lets_only_the_channels_of_notifications_have_no_class() {
+    for file in [
+        "src/Notifications/Infrastructure/OrangeSms.php",
+        "src/Notifications/Domain/Channels.php",
+        "src/Orders/Infrastructure/Channels.php",
+    ] {
+        assert_refused(file, "<?php", &["no class", "(N1)"]);
+    }
 }
 
 #[test]

@@ -167,12 +167,9 @@ impl ReferenceCollector<'_> {
     }
 
     fn language_construct(&mut self, expression: &Expr) {
-        let name = match &expression.kind {
-            ExprKind::ShellExec(_) => "shell_exec",
-            _ => "include",
-        };
-
-        self.add(expression.span, ReferenceKind::Function(name.to_owned()));
+        if let Some(name) = calls::language_construct(&expression.kind) {
+            self.add(expression.span, ReferenceKind::Function(name.to_owned()));
+        }
     }
 
     fn variable(&mut self, span: Span, name: &str) {

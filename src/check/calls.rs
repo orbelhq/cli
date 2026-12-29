@@ -48,6 +48,15 @@ pub(crate) fn date_reference(
     reads_the_clock.then_some(ReferenceKind::CurrentTime(name))
 }
 
+/// PHP runs them like a function, without the form of a call.
+pub(crate) fn language_construct(expression: &ExprKind) -> Option<&'static str> {
+    match expression {
+        ExprKind::ShellExec(_) => Some("shell_exec"),
+        ExprKind::Include(..) => Some("include"),
+        _ => None,
+    }
+}
+
 pub(crate) fn adds_a_guard(method: &Expr) -> bool {
     matches!(&method.kind, ExprKind::Identifier(name) if name.eq_ignore_ascii_case("guard"))
 }

@@ -67,6 +67,22 @@ fn refuses_a_read_that_uses_what_can_write() {
 }
 
 #[test]
+fn lets_the_infrastructure_run_what_is_not_an_action() {
+    let shop = shop();
+    shop.write(
+        "src/Orders/Infrastructure/Export.php",
+        "<?php namespace App\\Orders\\Infrastructure; final class Export { \
+         public function run(): void {} }",
+    );
+    shop.write(
+        REPOSITORY,
+        &repository("new \\App\\Orders\\Infrastructure\\Export()->run();"),
+    );
+
+    assert_accepted(&shop);
+}
+
+#[test]
 fn refuses_an_infrastructure_that_calls_an_action() {
     assert_refused(
         REPOSITORY,

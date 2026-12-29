@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::iter;
 
 use crate::check::origin::Origin;
 use crate::check::source_file::Layer;
@@ -12,6 +13,17 @@ pub(crate) struct PhpCode {
     pub(crate) classes: Vec<Class>,
     pub(crate) references: Vec<Reference>,
     pub(crate) syntax_errors: Vec<SyntaxError>,
+}
+
+impl PhpCode {
+    pub(crate) fn guards(&self) -> impl Iterator<Item = &str> {
+        self.references
+            .iter()
+            .filter_map(|reference| match &reference.kind {
+                ReferenceKind::Guard(name) => Some(name.as_str()),
+                _ => None,
+            })
+    }
 }
 
 #[derive(Debug)]
@@ -93,11 +105,21 @@ impl<'code> ClassIndex<'code> {
     }
 
     fn implements(&self, name: &str, end_of_interface: &str) -> bool {
-        self.by_name.get(name).is_some_and(|class| {
-            class.interfaces.iter().any(|interface| {
+        self.with_its_parents(name)
+            .flat_map(|class| &class.interfaces)
+            .any(|interface| {
                 interface.starts_with("Orbel\\") && interface.ends_with(end_of_interface)
             })
+    }
+
+    fn with_its_parents(&self, name: &str) -> impl Iterator<Item = &'code Class> {
+        let class_named = |name: &str| self.by_name.get(name).copied();
+
+        iter::successors(class_named(name), move |class| {
+            class_named(class.parent.as_deref()?)
         })
+        // Two classes that extend each other would never end.
+        .take(self.by_name.len())
     }
 
     fn extends(&self, name: &str, parent: &str) -> bool {

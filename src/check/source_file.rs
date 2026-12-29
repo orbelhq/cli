@@ -66,12 +66,11 @@ impl SourceFile {
     ) -> Result<Self, Violation> {
         let layer = Layer::from_folder(layer).ok_or_else(no_layer)?;
 
-        if let Some(folder) = rest.iter().find(|folder| is_a_layer(folder)) {
-            return Err(Violation::new(
-                "S5",
-                "a folder inside a layer cannot have the name of a layer",
-                format!("Move the file to src/{domain}/{folder}/, or rename the folder"),
-            ));
+        let misplaced = folder_named_like_a_layer(domain, rest)
+            .or_else(|| misplaced_errors_or_events(domain, layer, rest));
+
+        if let Some(violation) = misplaced {
+            return Err(violation);
         }
 
         Ok(Self {
@@ -101,6 +100,32 @@ impl SourceFile {
     pub(crate) fn is_queries(&self) -> bool {
         self.layer == Layer::Infrastructure && self.path.ends_with("Queries.php")
     }
+}
+
+fn folder_named_like_a_layer(domain: &str, rest: &[&str]) -> Option<Violation> {
+    let folder = rest.iter().find(|folder| is_a_layer(folder))?;
+
+    Some(Violation::new(
+        "S5",
+        "a folder inside a layer cannot have the name of a layer",
+        format!("Move the file to src/{domain}/{folder}/, or rename the folder"),
+    ))
+}
+
+fn misplaced_errors_or_events(domain: &str, layer: Layer, rest: &[&str]) -> Option<Violation> {
+    let free_folders = match (layer, rest) {
+        (Layer::Domain, ["Errors" | "Events", inside @ ..]) => inside,
+        _ => rest,
+    };
+    let folder = free_folders
+        .iter()
+        .find(|folder| matches!(**folder, "Errors" | "Events"))?;
+
+    Some(Violation::new(
+        "S5",
+        "Errors/ and Events/ stay directly in Domain/",
+        format!("Move the file to src/{domain}/Domain/{folder}/"),
+    ))
 }
 
 fn holds_a_shared_value(rest: &[&str]) -> bool {
