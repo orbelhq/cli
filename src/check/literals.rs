@@ -51,6 +51,7 @@ pub(crate) fn is_sql(text: &str) -> bool {
 }
 
 fn is_table(word: &str) -> bool {
-    word.starts_with(|letter: char| letter.is_ascii_lowercase() || matches!(letter, '"' | '`'))
+    word.trim_start_matches(['"', '`'])
+        .starts_with(|letter: char| letter.is_ascii_lowercase())
         || word == "TABLE"
 }

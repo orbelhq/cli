@@ -69,7 +69,7 @@ fn keeps_sql_in_the_infrastructure() {
         "$sql = 'INSERT IGNORE INTO orders (id) VALUES (1)';",
         "$sql = '(SELECT id FROM orders) UNION (SELECT id FROM carts)';",
         "$sql = 'FROM orders ORDER BY id';",
-        "$sql = 'TRUNCATE orders';",
+        "$sql = 'TRUNCATE \"orders\"';",
         "$sql = 'CREATE INDEX orders_status ON orders (status)';",
     ] {
         assert_refused(ACTION, &action("", code), &["SQL", "(S3)"]);
@@ -83,6 +83,7 @@ fn accepts_a_sentence_that_begins_like_sql() {
         "SELECT ONE ITEM FROM THE LIST",
         "DELETE the order, then try again.",
         "FROM Paris to Dakar",
+        "FROM \"Paris\" TO \"Dakar\"",
     ] {
         assert_accepts(ACTION, &action("", &format!("$text = '{text}';")));
     }

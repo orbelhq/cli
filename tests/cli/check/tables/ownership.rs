@@ -150,3 +150,21 @@ fn refuses_a_table_saved_through_the_view_of_another_domain() {
 
     assert_answers(&shop, &[format!("{file}:2: {answer}")]);
 }
+
+#[test]
+fn keeps_the_owner_of_a_table_that_leaves_a_view_under_its_old_name() {
+    let shop = three_domains();
+    for database in ["mysql", "postgresql"] {
+        shop.write(
+            &format!("migrations/2.{database}.sql"),
+            "ALTER TABLE articles RENAME TO products; \
+             CREATE VIEW articles AS SELECT id FROM products;",
+        );
+    }
+    let file = path("Orders", "SqlSaleRepository");
+    let change = "$this->connection->execute('UPDATE products SET name = ?', $name);";
+    write_class(&shop, &file, change);
+    let answer = "a domain does not change the table of another one, products of Products.";
+
+    assert_answers(&shop, &[format!("{file}:2: {answer} {EVENT}")]);
+}
