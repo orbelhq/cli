@@ -35,6 +35,11 @@ fn lets_the_other_layers_use_an_entity() {
         ),
         (
             "Infrastructure",
+            "class SqlPaperRepository",
+            "{ private function save(Installment $one) {} }",
+        ),
+        (
+            "Infrastructure",
             "class PrinterGateway",
             "{ function save(Installment $one) {} }",
         ),
@@ -109,12 +114,16 @@ fn assert_receipt_refused(rest: &str) {
 
 #[test]
 fn refuses_an_aggregate_that_holds_one_of_its_own_kind() {
-    for (name, identifier) in [("Folder", "a FolderId"), ("Order", "an OrderId")] {
+    let list = format!("{LIST}(self::class)] private array $children;");
+    for (name, identifier, field) in [
+        ("Folder", "a FolderId", "private ?self $parent;"),
+        ("Order", "an OrderId", &list),
+    ] {
         assert_answers(
             "Domain",
             (
                 &format!("class {name}"),
-                &format!("{AGGREGATE} {{ private ?self $parent; }}"),
+                &format!("{AGGREGATE} {{ {field} }}"),
             ),
             &format!(
                 "another aggregate is held by its identifier, not as App\\Orders\\Domain\\{name}. \
@@ -130,7 +139,7 @@ fn refuses_a_repository_of_what_is_not_an_aggregate() {
         "Domain",
         (
             "interface InstallmentRepository",
-            "{ public function save(Installment $installment): void; }",
+            "{ public function Save(Installment $installment): void; }",
         ),
         "a repository saves an aggregate, and App\\Orders\\Domain\\Installment is not one. \
          Save the aggregate that holds it. (C6)",

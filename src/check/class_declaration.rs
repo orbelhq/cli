@@ -27,7 +27,7 @@ impl DeclarationReader<'_> {
                 .as_ref()
                 .and_then(|name| self.scope.class(name)),
             interfaces: self.complete_names(&class.implements),
-            has_run_method: methods(&class.body.members).any(is_run),
+            has_run_method: methods(&class.body.members).any(|method| is_public(method, "run")),
             types: self.types(&class.body.members),
         }
     }
@@ -59,7 +59,7 @@ impl DeclarationReader<'_> {
             .attributes
             .iter()
             .filter_map(|attribute| self.listed_class(attribute))
-            .map(|name| (self.scope.class(name), name.span));
+            .map(|name| (self.class_named(name), name.span));
 
         written
             .hint
@@ -79,10 +79,18 @@ impl DeclarationReader<'_> {
 
     fn class_of(&self, hint: &TypeHint) -> Option<String> {
         match &hint.kind {
-            TypeHintKind::Named(name) => self.scope.class(name),
+            TypeHintKind::Named(name) => self.class_named(name),
             TypeHintKind::Keyword(BuiltinType::Self_, _) => self.class_name.clone(),
             _ => None,
         }
+    }
+
+    fn class_named(&self, name: &Name) -> Option<String> {
+        if self.scope.is_current_class(name) {
+            return self.class_name.clone();
+        }
+
+        self.scope.class(name)
     }
 
     fn listed_class<'code>(&self, attribute: &'code Attribute) -> Option<&'code Name> {
@@ -132,9 +140,9 @@ fn types_of_method(method: &MethodDecl) -> Vec<WrittenType<'_>> {
     let saved = method
         .params
         .first()
-        .filter(|_| method.name.as_str() == Some("save"))
+        .filter(|_| is_public(method, "save"))
         .map(|parameter| WrittenType::of_parameter(Role::Saved, parameter));
-    let returned = is_run(method).then_some(WrittenType {
+    let returned = is_public(method, "run").then_some(WrittenType {
         role: Role::Returned,
         hint: method.return_type.as_ref(),
         attributes: &method.attributes,
@@ -150,8 +158,11 @@ fn methods(members: &[ClassMember]) -> impl Iterator<Item = &MethodDecl> {
     })
 }
 
-fn is_run(method: &MethodDecl) -> bool {
-    method.name.as_str() == Some("run")
+fn is_public(method: &MethodDecl, name: &str) -> bool {
+    method
+        .name
+        .as_str()
+        .is_some_and(|written| written.eq_ignore_ascii_case(name))
         && matches!(method.modifiers.visibility, None | Some(Visibility::Public))
 }
 

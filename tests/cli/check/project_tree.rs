@@ -57,7 +57,9 @@ fn refuses_code_outside_the_folders_of_a_project() {
 
         assert_eq!(refusals.lines().count(), 1, "{refusals}");
         assert!(
-            refusals.starts_with(&format!("{name}: ")) && refusals.contains("(S9)"),
+            refusals.starts_with(&format!(
+                "{name}: the root of a project holds only src/, public/, tests/, "
+            )) && refusals.contains("(S9)"),
             "{refusals}"
         );
     }

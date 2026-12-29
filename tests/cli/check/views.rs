@@ -1,5 +1,5 @@
 use crate::check::invoices::{LIST, VIEW, assert_accepts, assert_answers, invoices, write};
-use crate::check::shop::check;
+use crate::check::shop::{assert_accepted, check};
 
 #[test]
 fn lets_a_view_show_values() {
@@ -7,6 +7,36 @@ fn lets_a_view_show_values() {
         let rest = format!("{VIEW} {{ public function __construct(public {field}) {{}} }}");
         assert_accepts("Application", ("class InvoiceView", &rest));
     }
+}
+
+#[test]
+fn lets_a_view_have_the_name_of_an_entity() {
+    let shop = invoices();
+    for (name, field) in [
+        ("Invoice", "Domain\\InvoiceId $id"),
+        ("InvoiceList", "Application\\Invoice $first"),
+    ] {
+        shop.write(
+            &format!("src/Orders/Application/{name}.php"),
+            &format!(
+                "<?php namespace App\\Orders\\Application; \
+                 class {name} {VIEW} {{ public \\App\\Orders\\{field}; }}"
+            ),
+        );
+    }
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn refuses_an_entity_in_a_view_that_shows_its_own_identifier() {
+    let view =
+        format!("{VIEW} {{ public \\App\\Orders\\Domain\\PaperId $id; public Invoice $invoice; }}");
+    let shop = invoices();
+    write(&shop, "Domain", ("class PaperId", "extends Key {}"));
+    write(&shop, "Application", ("class Paper", &view));
+
+    assert!(check(&shop).contains("a view does not send an entity"));
 }
 
 #[test]

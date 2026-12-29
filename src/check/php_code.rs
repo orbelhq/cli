@@ -109,7 +109,7 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_action(&self, name: &str) -> bool {
-        is_in_the_application(name)
+        is_in(Layer::Application, name)
             && self
                 .by_name
                 .get(name)
@@ -131,7 +131,10 @@ impl<'code> ClassIndex<'code> {
 
     /// An aggregate, or what it holds with its own identifier, like `Line` and `LineId`.
     pub(crate) fn is_entity(&self, name: &str) -> bool {
-        self.is_aggregate(name) || !self.is_value(name) && self.has_its_own_identifier(name)
+        let holds_its_identifier =
+            is_in(Layer::Domain, name) && !self.is_value(name) && self.has_its_own_identifier(name);
+
+        self.is_aggregate(name) || holds_its_identifier
     }
 
     fn is_value(&self, name: &str) -> bool {
@@ -156,7 +159,7 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_guard(&self, name: &str) -> bool {
-        is_in_the_application(name) && self.descends_from(name, "\\Security\\Guard")
+        is_in(Layer::Application, name) && self.descends_from(name, "\\Security\\Guard")
     }
 
     pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {
@@ -192,12 +195,6 @@ pub(crate) fn short_name(name: &str) -> &str {
     name.rsplit('\\').next().unwrap_or(name)
 }
 
-fn is_in_the_application(name: &str) -> bool {
-    matches!(
-        Origin::of(name),
-        Origin::Project {
-            layer: Some(Layer::Application),
-            ..
-        }
-    )
+fn is_in(expected: Layer, name: &str) -> bool {
+    matches!(Origin::of(name), Origin::Project { layer: Some(layer), .. } if layer == expected)
 }

@@ -60,7 +60,8 @@ fn misplaced_at_the_root(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
         .map(|name| {
             Violation::new(
                 "S9",
-                "the root of a project holds only src/, tests/, migrations/, docs/ and deploy/",
+                "the root of a project holds only src/, public/, tests/, migrations/, docs/ \
+                 and deploy/",
                 "Move its code to the layer of a domain, like src/Orders/Domain/",
             )
             .at(&name, None)
