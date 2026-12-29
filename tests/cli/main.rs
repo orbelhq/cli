@@ -2,10 +2,12 @@
 
 mod add;
 mod add_store;
+mod add_store_server;
 mod ai;
 mod check;
 mod commands;
 mod docker;
+mod docker_removal;
 mod docker_start;
 mod env_link;
 mod install;

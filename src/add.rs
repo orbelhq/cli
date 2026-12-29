@@ -4,7 +4,7 @@ mod store;
 use std::ffi::OsString;
 
 use migrations::Migrations;
-use store::{CACHE, IDEMPOTENCY, Store};
+use store::{CACHE, IDEMPOTENCY, Store, StoredFeature};
 
 use crate::docker::service::Service;
 use crate::failure::Failure;
@@ -17,14 +17,15 @@ orbel add feature-flags
 orbel add idempotency
 orbel add idempotency --store redis
 orbel add cache
-orbel add cache --store redis";
+orbel add cache --store redis
+orbel add cache --store memcached";
 
 pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, Failure> {
     let (name, options) = arguments.split_first().ok_or_else(wrong_usage)?;
 
     match name.to_string_lossy().as_ref() {
-        "idempotency" => IDEMPOTENCY.turn_on(project, parse_store(options)?),
-        "cache" => CACHE.turn_on(project, parse_store(options)?),
+        "idempotency" => turn_on(project, &IDEMPOTENCY, options),
+        "cache" => turn_on(project, &CACHE, options),
         _ if !options.is_empty() => Err(wrong_usage()),
         "jobs" => add_table(project, "background_jobs"),
         "feature-flags" => add_table(project, "feature_flags"),
@@ -35,14 +36,18 @@ pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, F
     }
 }
 
-fn parse_store(options: &[OsString]) -> Result<Store, Failure> {
-    if options.is_empty() {
-        Ok(Store::Database)
-    } else if options == ["--store", "redis"] {
-        Ok(Store::Redis)
-    } else {
-        Err(wrong_usage())
-    }
+fn turn_on(
+    project: &Project,
+    feature: &StoredFeature,
+    options: &[OsString],
+) -> Result<String, Failure> {
+    let store = match options {
+        [] => Some(Store::Database),
+        [option, name] if option == "--store" => feature.store(&name.to_string_lossy()),
+        _ => None,
+    };
+
+    feature.turn_on(project, store.ok_or_else(wrong_usage)?)
 }
 
 fn wrong_usage() -> Failure {

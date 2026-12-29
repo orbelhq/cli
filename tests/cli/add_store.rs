@@ -3,9 +3,9 @@ use std::process::Command;
 
 use crate::sandbox::{Sandbox, text};
 
-const EXAMPLE: &str = "# Your settings.\nPORT=8000\n";
+pub(crate) const EXAMPLE: &str = "# Your settings.\nPORT=8000\n";
 
-fn project() -> Sandbox {
+pub(crate) fn project() -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "");
     project.write(".env.example", EXAMPLE);
 
@@ -20,10 +20,11 @@ fn project() -> Sandbox {
 }
 
 /// The exit code, then what the command says.
-fn add(project: &Sandbox, words: &[&str]) -> (i32, String) {
+pub(crate) fn add(project: &Sandbox, words: &[&str]) -> (i32, String) {
     let output = project
         .orbel(&[&["add"], words].concat())
         .env_remove("REDIS_URL")
+        .env_remove("MEMCACHED_URL")
         .output()
         .unwrap();
 
@@ -51,46 +52,6 @@ fn writes_the_table_and_the_setting_of_each_part() {
             project.read(".env.example"),
             format!("{EXAMPLE}{setting}=database\n")
         );
-    }
-}
-
-#[test]
-fn redis_needs_no_table() {
-    let project = project();
-
-    let (code, answer) = add(&project, &["cache", "--store", "redis"]);
-
-    assert_eq!(code, 0);
-    assert!(answer.contains("REDIS_URL is missing."));
-    assert!(!project.path("migrations").exists());
-    assert_eq!(
-        project.read(".env.example"),
-        format!("{EXAMPLE}CACHE_STORE=redis\n")
-    );
-}
-
-#[test]
-fn an_empty_address_of_redis_is_missing() {
-    for file in [".env", ".env.example"] {
-        let project = project();
-        project.write(file, "REDIS_URL=\n");
-
-        let (_, answer) = add(&project, &["cache", "--store", "redis"]);
-
-        assert!(answer.contains("REDIS_URL is missing."), "{file}");
-    }
-}
-
-#[test]
-fn does_not_ask_for_redis_when_the_project_has_its_address() {
-    for file in [".env", ".env.example"] {
-        let project = project();
-        project.write(file, "REDIS_URL=redis://localhost:6379\n");
-
-        let (code, answer) = add(&project, &["cache", "--store", "redis"]);
-
-        assert_eq!(code, 0);
-        assert!(!answer.contains("is missing"), "{file}");
     }
 }
 
@@ -238,6 +199,7 @@ fn an_unknown_store_gives_the_lines_to_write() {
         &["cache", "--store", "files"][..],
         &["cache", "--store"],
         &["cache", "redis"],
+        &["idempotency", "--store", "memcached"],
         &["jobs", "--store", "redis"],
     ] {
         let (code, answer) = add(&project, words);

@@ -8,7 +8,7 @@ const TIMEOUT: Duration = Duration::from_secs(3);
 
 /// A wrong address is easier to understand here than in the error of a driver.
 pub(super) fn refuse_a_silent_server(settings: &Settings) -> Result<(), Failure> {
-    for name in ["DATABASE_URL", "REDIS_URL"] {
+    for name in ["DATABASE_URL", "REDIS_URL", "MEMCACHED_URL"] {
         let server = settings.value(name).and_then(|url| Server::read(&url));
 
         if let Some(server) = server.filter(|server| !server.answers()) {
@@ -37,6 +37,7 @@ impl Server {
             "postgresql" => ("PostgreSQL", 5432),
             "mysql" => ("MySQL", 3306),
             "redis" | "rediss" => ("Redis", 6379),
+            "memcached" => ("Memcached", 11211),
             _ => return None,
         };
         let authority = rest.split(['/', '?', '#']).next()?;
@@ -83,6 +84,7 @@ mod tests {
             ("mysql://app@db.test:3307/shop?ssl=1", "db.test", 3307),
             ("redis://[::1]", "[::1]", 6379),
             ("rediss://[::1]:6380/0", "[::1]", 6380),
+            ("memcached://cache", "cache", 11211),
         ];
 
         for (address, host, port) in addresses {
