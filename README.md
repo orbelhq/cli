@@ -20,7 +20,7 @@ The steps to install it will be on this page from its first release.
 Three lines take you from nothing to an API that runs on your computer, with no database to install:
 
 ```bash
-orbel new shop php
+orbel new shop --language php
 cd shop
 orbel start
 ```
@@ -34,10 +34,10 @@ orbel start
 | `orbel make` | Writes a new domain, action or rule, with every file in its place |
 | `orbel routes` | Shows each address of your API, who can call it, and what it refuses |
 | `orbel test` | Runs your tests |
-| `orbel check` | Checks that your code follows your rules, before you publish it |
-| `orbel publish` | Checks everything, then records what you publish, so that a later change cannot break it unnoticed |
+| `orbel check` | Checks that your code follows your rules, before you put it online |
+| `orbel approve` | Checks everything, shows which addresses open, close or change, then records what you approve |
 | `orbel add` | Adds an official package, such as sign-in |
-| `orbel upgrade` | Updates Orbel in your project |
+| `orbel update` | Updates Orbel in your project |
 
 You need `orbel` on your computer and where your checks run automatically, but not on your server: there, the program of
 your project works on its own.

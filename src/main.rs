@@ -22,15 +22,16 @@ use project::Project;
 
 const HELP: &str = "\
 orbel start      Start everything on your machine, and follow each change. Ctrl+C stops it.
-orbel user       Create an account: orbel user ada@example.com team
+                 It is for your machine only: a server runs the program of the project.
+orbel run        Run an action of your project: orbel run CreateUser email=ada@example.com
 orbel routes     Show each address, and who can call it.
 orbel jobs       Show the background work: what waits, what is planned, what is set aside.
 orbel feature    Open or close an address that has a switch: orbel feature instant-refund on
 orbel test       Run the tests.
 orbel check      Check that each layer uses only what it can.
-orbel backup     Copy a SQLite database, even while it is used.
+orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
-orbel ai         Write the files for AI tools, repair them, or bring them up to date.
+orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 
 orbel self-update    Bring this command itself up to date.
 ";
@@ -58,7 +59,8 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         "" | "--help" | "-h" => print(HELP),
         "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
         "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
-        "ai" => refuse_arguments("ai", rest).and_then(|()| print(&ai::ai(&Project::find()?)?)),
+        "ai" if rest == ["sync"] => print(&ai::sync(&Project::find()?)?),
+        "ai" => Err(Failure::WrongUsage("Write: orbel ai sync".to_owned())),
         "check" => {
             refuse_arguments("check", rest).and_then(|()| print(&check::check(&Project::find()?)?))
         }

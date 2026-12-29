@@ -17,7 +17,7 @@ const AGENTS_FILE: &str = "AGENTS.md";
 const CLAUDE_FILE: &str = "CLAUDE.md";
 const AGENTS_IMPORT: &str = "@AGENTS.md";
 
-pub(crate) fn ai(project: &Project) -> Result<String, Failure> {
+pub(crate) fn sync(project: &Project) -> Result<String, Failure> {
     let kernel_files = KernelFiles::read(&project.kernel_folder())?;
     let folder = Folder::new(&project.root);
     let mut update = AiFilesUpdate {
@@ -126,7 +126,7 @@ impl AiFilesUpdate<'_> {
                 self.new_lock.keep_checksum_of(name, &self.previous_lock);
                 self.report.kept.push(format!(
                     "{name}, that you changed. To take the text of Orbel again, delete {}, then \
-                     run: orbel ai",
+                     run: orbel ai sync",
                     if name == AGENTS_FILE {
                         "its part, with its two marks"
                     } else {
