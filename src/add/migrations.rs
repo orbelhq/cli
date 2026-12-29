@@ -1,22 +1,22 @@
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::path::Path;
 
 use time::OffsetDateTime;
 
 use crate::failure::Failure;
 use crate::folder::Folder;
+use crate::project::Project;
 
 const FOLDER: &str = "migrations";
 const DATABASES: [&str; 3] = ["postgresql", "mysql", "sqlite"];
 
 pub(super) struct Migrations<'project> {
-    root: &'project Path,
+    project: &'project Project,
 }
 
 impl<'project> Migrations<'project> {
-    pub(super) fn new(root: &'project Path) -> Self {
-        Self { root }
+    pub(super) fn new(project: &'project Project) -> Self {
+        Self { project }
     }
 
     pub(super) fn file_that_creates(&self, table: &str) -> Result<Option<String>, Failure> {
@@ -31,36 +31,38 @@ impl<'project> Migrations<'project> {
         Ok(None)
     }
 
-    pub(super) fn write(&self, table: &str, text: &str) -> Result<String, Failure> {
+    /// The core reads the table, and the project owns the migration that creates it.
+    pub(super) fn prepare(&self, table: &str) -> Result<NewMigration<'project>, Failure> {
+        let text = self.project.migration_model(table)?;
         let folder = self.folder();
-        let project = Folder::new(self.root);
 
-        if project.may_lead_outside(&folder) {
+        if Folder::new(&self.project.root).may_lead_outside(&folder) {
             return Err(Failure::refused(format!(
                 "{folder} is a link, so it stays as it is."
             )));
         }
 
-        let file = format!(
-            "{folder}/{}_create_{table}.sql",
-            date(OffsetDateTime::now_utc())
-        );
-        project.write(&file, text)?;
-
-        Ok(file)
+        Ok(NewMigration {
+            project: self.project,
+            file: format!(
+                "{folder}/{}_create_{table}.sql",
+                date(OffsetDateTime::now_utc())
+            ),
+            text,
+        })
     }
 
     /// A project made for one database keeps all its migrations in the folder of this database.
     fn folder(&self) -> String {
         database_folders()
-            .find(|folder| self.root.join(folder).is_dir())
+            .find(|folder| self.project.root.join(folder).is_dir())
             .unwrap_or_else(|| FOLDER.to_owned())
     }
 
     fn file_names(&self, folder: &str) -> Result<Vec<String>, Failure> {
         let failure = || Failure::during(format!("Cannot read {folder}"));
 
-        match fs::read_dir(self.root.join(folder)) {
+        match fs::read_dir(self.project.root.join(folder)) {
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
             entries => entries
                 .map_err(failure())?
@@ -68,6 +70,23 @@ impl<'project> Migrations<'project> {
                 .collect::<io::Result<_>>()
                 .map_err(failure()),
         }
+    }
+}
+
+pub(super) struct NewMigration<'project> {
+    project: &'project Project,
+    file: String,
+    text: String,
+}
+
+impl NewMigration<'_> {
+    pub(super) fn write(&self) -> Result<String, Failure> {
+        Folder::new(&self.project.root).write(&self.file, &self.text)?;
+
+        Ok(format!(
+            "{} is written. orbel start creates its table.\n",
+            self.file
+        ))
     }
 }
 

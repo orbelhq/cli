@@ -36,7 +36,7 @@ orbel start
 | `orbel test` | Runs your tests |
 | `orbel check` | Checks that your code follows your rules, before you put it online |
 | `orbel approve` | Checks everything, shows which addresses open, close or change, then records what you approve |
-| `orbel add` | Adds what a part of Orbel needs, such as the table of the background work |
+| `orbel add` | Turns on a part of Orbel, such as the background work or the cache, with the table that it needs |
 | `orbel docker` | Runs PostgreSQL, MySQL or Redis in Docker, on your computer |
 | `orbel update` | Updates Orbel in your project |
 

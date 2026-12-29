@@ -1,8 +1,10 @@
 mod migrations;
+mod store;
 
 use std::ffi::OsString;
 
 use migrations::Migrations;
+use store::{CACHE, IDEMPOTENCY, Store};
 
 use crate::docker::service::Service;
 use crate::failure::Failure;
@@ -11,15 +13,19 @@ use crate::project::Project;
 const USAGE: &str = "\
 Write one of these lines:
 orbel add jobs
-orbel add feature-flags";
+orbel add feature-flags
+orbel add idempotency
+orbel add idempotency --store redis
+orbel add cache
+orbel add cache --store redis";
 
 pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, Failure> {
-    let wrong_usage = || Failure::WrongUsage(USAGE.to_owned());
-    let [name] = arguments else {
-        return Err(wrong_usage());
-    };
+    let (name, options) = arguments.split_first().ok_or_else(wrong_usage)?;
 
     match name.to_string_lossy().as_ref() {
+        "idempotency" => IDEMPOTENCY.turn_on(project, parse_store(options)?),
+        "cache" => CACHE.turn_on(project, parse_store(options)?),
+        _ if !options.is_empty() => Err(wrong_usage()),
         "jobs" => add_table(project, "background_jobs"),
         "feature-flags" => add_table(project, "feature_flags"),
         service if Service::parse(service).is_ok() => Err(Failure::WrongUsage(format!(
@@ -29,10 +35,22 @@ pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, F
     }
 }
 
-/// The core reads the table, and the project owns the migration that creates it.
+fn parse_store(options: &[OsString]) -> Result<Store, Failure> {
+    if options.is_empty() {
+        Ok(Store::Database)
+    } else if options == ["--store", "redis"] {
+        Ok(Store::Redis)
+    } else {
+        Err(wrong_usage())
+    }
+}
+
+fn wrong_usage() -> Failure {
+    Failure::WrongUsage(USAGE.to_owned())
+}
+
 fn add_table(project: &Project, table: &str) -> Result<String, Failure> {
-    let model = project.migration_model(table)?;
-    let migrations = Migrations::new(&project.root);
+    let migrations = Migrations::new(project);
 
     if let Some(file) = migrations.file_that_creates(table)? {
         return Err(Failure::refused(format!(
@@ -40,9 +58,5 @@ fn add_table(project: &Project, table: &str) -> Result<String, Failure> {
         )));
     }
 
-    let file = migrations.write(table, &model)?;
-
-    Ok(format!(
-        "{file} is written. orbel start creates its table.\n"
-    ))
+    migrations.prepare(table)?.write()
 }
