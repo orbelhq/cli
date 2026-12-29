@@ -8,7 +8,7 @@ use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::project::Project;
 use crate::random::random_key;
-use crate::settings::{Settings, parse_setting};
+use crate::settings::{Settings, parse_setting, value_of, with_setting};
 
 const KEYS: [&str; 2] = ["AUTH_KEY", "ENCRYPTION_KEY"];
 const ENVIRONMENT: &str = "ENVIRONMENT";
@@ -67,27 +67,6 @@ fn complete_env_file(current: &str, example: &str, keys: &[(&str, String)]) -> S
     }
 
     text
-}
-
-/// As for the program, an empty line does not hide another one.
-fn value_of<'text>(text: &'text str, name: &str) -> Option<&'text str> {
-    text.lines()
-        .filter_map(parse_setting)
-        .filter(|(found, _)| *found == name)
-        .max_by_key(|(_, value)| !value.is_empty())
-        .map(|(_, value)| value)
-}
-
-fn with_setting(text: &str, name: &str, value: &str) -> String {
-    let line = format!("{name}={value}");
-    let is_written = value_of(text, name).is_some();
-    let lines = text.lines().map(|old| match parse_setting(old) {
-        Some((found, _)) if found == name => line.as_str(),
-        _ => old,
-    });
-    let added = (!is_written).then_some(line.as_str());
-
-    lines.chain(added).flat_map(|line| [line, "\n"]).collect()
 }
 
 fn random_keys() -> Result<Vec<(&'static str, String)>, Failure> {

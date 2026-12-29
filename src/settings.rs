@@ -64,6 +64,36 @@ pub(crate) fn parse_setting(line: &str) -> Option<(&str, &str)> {
     is_name.then_some((name, value.trim()))
 }
 
+/// As for the program, an empty line does not hide another one.
+pub(crate) fn value_of<'text>(text: &'text str, name: &str) -> Option<&'text str> {
+    text.lines()
+        .filter_map(parse_setting)
+        .filter(|(found, _)| *found == name)
+        .max_by_key(|(_, value)| !value.is_empty())
+        .map(|(_, value)| value)
+}
+
+/// The other lines stay as they are, with their own ends.
+pub(crate) fn with_setting(text: &str, name: &str, value: &str) -> String {
+    let end = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let line = format!("{name}={value}{end}");
+    let mut lines: Vec<_> = text
+        .split_inclusive('\n')
+        .map(|old| match parse_setting(old) {
+            Some((found, _)) if found == name => line.as_str(),
+            _ => old,
+        })
+        .collect();
+
+    if value_of(text, name).is_none() {
+        let is_last_line_open = !text.is_empty() && !text.ends_with('\n');
+        lines.extend(is_last_line_open.then_some(end));
+        lines.push(&line);
+    }
+
+    lines.concat()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,5 +126,18 @@ mod tests {
 
         assert_ne!(settings.value("PATH").as_deref(), Some("/from/the/file"));
         assert_eq!(settings.missing_from_the_environment().count(), 0);
+    }
+
+    #[test]
+    fn a_setting_is_written_without_changing_the_end_of_the_other_lines() {
+        for (before, after) in [
+            ("A=1\r\nB=\r\n", "A=1\r\nB=2\r\n"),
+            ("A=1\r\n", "A=1\r\nB=2\r\n"),
+            ("A=1\n", "A=1\nB=2\n"),
+            ("A=1", "A=1\nB=2\n"),
+            ("", "B=2\n"),
+        ] {
+            assert_eq!(with_setting(before, "B", "2"), after);
+        }
     }
 }
