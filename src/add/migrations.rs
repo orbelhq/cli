@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use time::OffsetDateTime;
@@ -12,34 +12,19 @@ const DATABASES: [&str; 3] = ["postgresql", "mysql", "sqlite"];
 
 pub(super) struct Migrations<'project> {
     root: &'project Path,
-    folder: String,
 }
 
 impl<'project> Migrations<'project> {
-    /// A project made for one database keeps all its migrations in the folder of this database.
     pub(super) fn new(root: &'project Path) -> Self {
-        let folder = DATABASES
-            .iter()
-            .map(|database| format!("{FOLDER}/{database}"))
-            .find(|folder| root.join(folder).is_dir())
-            .unwrap_or_else(|| FOLDER.to_owned());
-
-        Self { root, folder }
+        Self { root }
     }
 
     pub(super) fn file_that_creates(&self, table: &str) -> Result<Option<String>, Failure> {
-        let failure = || Failure::during(format!("Cannot read {}", self.folder));
-        let entries = match fs::read_dir(self.root.join(&self.folder)) {
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            entries => entries.map_err(failure())?,
-        };
+        for folder in database_folders().chain([FOLDER.to_owned()]) {
+            let names = self.file_names(&folder)?;
 
-        for entry in entries {
-            let name = entry.map_err(failure())?.file_name();
-            let name = name.to_string_lossy();
-
-            if creates(&name, table) {
-                return Ok(Some(format!("{}/{name}", self.folder)));
+            if let Some(name) = names.iter().find(|name| creates(name, table)) {
+                return Ok(Some(format!("{folder}/{name}")));
             }
         }
 
@@ -47,20 +32,49 @@ impl<'project> Migrations<'project> {
     }
 
     pub(super) fn write(&self, table: &str, text: &str) -> Result<String, Failure> {
-        let folder = Folder::new(self.root);
+        let folder = self.folder();
+        let project = Folder::new(self.root);
 
-        if folder.may_lead_outside(&self.folder) {
+        if project.may_lead_outside(&folder) {
             return Err(Failure::refused(format!(
-                "{} is a link, so it stays as it is.",
-                self.folder
+                "{folder} is a link, so it stays as it is."
             )));
         }
 
-        let file = format!("{}/{}_create_{table}.sql", self.folder, now());
-        folder.write(&file, text)?;
+        let file = format!(
+            "{folder}/{}_create_{table}.sql",
+            date(OffsetDateTime::now_utc())
+        );
+        project.write(&file, text)?;
 
         Ok(file)
     }
+
+    /// A project made for one database keeps all its migrations in the folder of this database.
+    fn folder(&self) -> String {
+        database_folders()
+            .find(|folder| self.root.join(folder).is_dir())
+            .unwrap_or_else(|| FOLDER.to_owned())
+    }
+
+    fn file_names(&self, folder: &str) -> Result<Vec<String>, Failure> {
+        let failure = || Failure::during(format!("Cannot read {folder}"));
+
+        match fs::read_dir(self.root.join(folder)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Vec::new()),
+            entries => entries
+                .map_err(failure())?
+                .map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned()))
+                .collect::<io::Result<_>>()
+                .map_err(failure()),
+        }
+    }
+}
+
+fn database_folders() -> impl Iterator<Item = String> {
+    DATABASES
+        .iter()
+        .map(|database| format!("{FOLDER}/{database}"))
 }
 
 /// The name of a database can stand before `.sql`, in a migration that is only for this one.
@@ -73,9 +87,7 @@ fn creates(file: &str, table: &str) -> bool {
 }
 
 /// The time comes first in the name, and in UTC, so the files keep their order everywhere.
-fn now() -> String {
-    let now = OffsetDateTime::now_utc();
-
+fn date(now: OffsetDateTime) -> String {
     format!(
         "{:04}{:02}{:02}_{:02}{:02}{:02}",
         now.year(),
@@ -112,5 +124,12 @@ mod tests {
         ] {
             assert!(!creates(file, "jobs"), "{file}");
         }
+    }
+
+    #[test]
+    fn writes_the_date_from_the_year_to_the_second() {
+        let moment = OffsetDateTime::from_unix_timestamp(1_767_323_045).unwrap();
+
+        assert_eq!(date(moment), "20260102_030405");
     }
 }

@@ -82,16 +82,47 @@ fn a_core_without_this_table_is_too_old() {
 }
 
 #[test]
-fn a_project_for_one_database_receives_the_file_in_the_folder_of_this_database() {
+fn adds_the_table_of_the_feature_flags() {
     let project = project();
-    project.write("migrations/postgresql/20260101_000000_create_shop.sql", "");
+    let model = "CREATE TABLE feature_flags (name TEXT);\n";
+    project.write(
+        "vendor/orbel/framework/migrations/create_feature_flags.sql",
+        model,
+    );
+
+    assert_eq!(add(&project, "feature-flags").0, 0);
+
+    let names = migrations(&project);
+    assert!(names[0].ends_with("_create_feature_flags.sql"));
+    assert_eq!(project.read(&format!("migrations/{}", names[0])), model);
+}
+
+#[test]
+fn a_project_for_one_database_receives_the_file_in_the_folder_of_this_database() {
+    for database in ["postgresql", "mysql", "sqlite"] {
+        let project = project();
+        let folder = format!("migrations/{database}");
+        project.write(&format!("{folder}/20260101_000000_create_shop.sql"), "");
+
+        let (code, answer) = add(&project, "jobs");
+
+        assert_eq!(code, 0);
+        assert!(answer.starts_with(&format!("{folder}/20")));
+        assert_eq!(migrations(&project), [database]);
+    }
+}
+
+#[test]
+fn finds_the_file_of_a_table_outside_the_folder_of_the_database() {
+    let project = project();
+    let mine = "migrations/20260101_000000_create_background_jobs.sql";
+    project.write(mine, "");
+    fs::create_dir(project.path("migrations/sqlite")).unwrap();
 
     let (code, answer) = add(&project, "jobs");
 
-    assert_eq!(code, 0);
-    assert!(answer.starts_with("migrations/postgresql/20"));
-    assert_eq!(migrations(&project), ["postgresql"]);
-    assert_eq!(add(&project, "jobs").0, 1);
+    assert_eq!(code, 1);
+    assert!(answer.contains(mine));
 }
 
 #[test]
