@@ -84,13 +84,29 @@ impl Sandbox {
         fs::read_to_string(self.path(name)).unwrap_or_default()
     }
 
+    /// `script` gives a terminal. Its options are not the same on macOS.
+    pub(crate) fn orbel_in_a_terminal(&self, command: &str) -> Command {
+        let program = env!("CARGO_BIN_EXE_orbel");
+        let line = format!("{program} {command}");
+        let arguments = if cfg!(target_os = "macos") {
+            ["-q", "/dev/null", program, command]
+        } else {
+            ["-q", "-e", "-c", &line]
+        };
+        self.in_the_project("script", &arguments)
+    }
+
     pub(crate) fn orbel(&self, arguments: &[&str]) -> Command {
+        self.in_the_project(env!("CARGO_BIN_EXE_orbel"), arguments)
+    }
+
+    fn in_the_project(&self, program: &str, arguments: &[&str]) -> Command {
         let path = format!(
             "{}:{}",
             self.path("vendor/bin").display(),
             env::var("PATH").unwrap()
         );
-        let mut command = Command::new(env!("CARGO_BIN_EXE_orbel"));
+        let mut command = Command::new(program);
         command
             .args(arguments)
             .current_dir(&self.root)
@@ -108,6 +124,12 @@ impl Drop for Sandbox {
 
 pub(crate) fn run(program: &str, arguments: &[&str]) -> Output {
     Command::new(program).args(arguments).output().unwrap()
+}
+
+pub(crate) fn stop(mut start: Child) {
+    run("kill", &["-TERM", &start.id().to_string()]);
+
+    assert!(start.wait().unwrap().success());
 }
 
 pub(crate) fn wait_until(what: &str, is_done: impl Fn() -> bool) {

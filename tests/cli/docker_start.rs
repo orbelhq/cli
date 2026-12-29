@@ -1,7 +1,7 @@
 use std::net::TcpListener;
 
 use crate::docker::{docker, project, project_that_uses_redis};
-use crate::sandbox::{Sandbox, run, text, wait_until};
+use crate::sandbox::{Sandbox, run, stop, text, wait_until};
 
 /// A port that answers as Redis would, with the project that uses it.
 fn project_with_redis(health: &str) -> (Sandbox, TcpListener) {
@@ -14,18 +14,11 @@ fn project_with_redis(health: &str) -> (Sandbox, TcpListener) {
     (project, server)
 }
 
-fn start_then_stop(project: &Sandbox) {
-    let mut start = project.start("launches", 3);
-    run("kill", &["-TERM", &start.id().to_string()]);
-
-    assert!(start.wait().unwrap().success());
-}
-
 #[test]
 fn the_services_start_before_the_api_and_stop_after_it() {
     let (project, _server) = project_with_redis("redis healthy\n");
 
-    start_then_stop(&project);
+    stop(project.start("launches", 3));
 
     let calls = project.read("docker_calls");
     assert!(calls.contains(" up --abort-on-container-exit redis\n"));
@@ -79,7 +72,7 @@ fn a_second_ctrl_c_still_lets_the_services_stop() {
 fn a_service_without_health_check_only_has_to_run() {
     let (project, _server) = project_with_redis("redis \n");
 
-    start_then_stop(&project);
+    stop(project.start("launches", 3));
 }
 
 #[test]
@@ -184,7 +177,7 @@ fn a_file_written_by_hand_starts_nothing() {
     let project = project("");
     project.write("compose.yaml", "services:\n  redis:\n    image: redis\n");
 
-    start_then_stop(&project);
+    stop(project.start("launches", 3));
 
     assert_eq!(project.read("docker_calls"), "");
 }
