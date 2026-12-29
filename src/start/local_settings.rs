@@ -6,23 +6,24 @@ use std::path::Path;
 use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::project::Project;
-use crate::random::random_number;
+use crate::random::random_key;
 use crate::settings::{Settings, parse_setting};
 
-const AUTH_KEY: &str = "AUTH_KEY";
+const KEYS: [&str; 2] = ["AUTH_KEY", "ENCRYPTION_KEY"];
 const ENVIRONMENT: &str = "ENVIRONMENT";
 
 pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Failure> {
     let file = project.root.join(".env");
     let example = read_if_present(&project.root.join(".env.example"))?.unwrap_or_default();
+    let keys = random_keys()?;
 
     match read_if_present(&file)? {
         None => {
-            write(&file, &new_env_file(&example, &random_key()?))?;
+            write(&file, &new_env_file(&example, &keys))?;
             log.write_line("The settings of your machine are in .env.")?;
         }
         Some(current) => {
-            let completed = complete_env_file(&current, &example, &random_key()?);
+            let completed = complete_env_file(&current, &example, &keys);
 
             if completed != current {
                 write(&file, &completed)?;
@@ -37,11 +38,14 @@ pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Fai
     Ok(settings)
 }
 
-fn new_env_file(example: &str, key: &str) -> String {
-    with_setting(&with_setting(example, ENVIRONMENT, "local"), AUTH_KEY, key)
+fn new_env_file(example: &str, keys: &[(&str, String)]) -> String {
+    let text = with_setting(example, ENVIRONMENT, "local");
+
+    keys.iter()
+        .fold(text, |text, (name, key)| with_setting(&text, name, key))
 }
 
-fn complete_env_file(current: &str, example: &str, key: &str) -> String {
+fn complete_env_file(current: &str, example: &str, keys: &[(&str, String)]) -> String {
     let mut text = current.to_owned();
 
     for (name, value) in example.lines().filter_map(parse_setting) {
@@ -50,8 +54,10 @@ fn complete_env_file(current: &str, example: &str, key: &str) -> String {
         }
     }
 
-    if value_of(&text, AUTH_KEY).is_none_or(str::is_empty) {
-        text = with_setting(&text, AUTH_KEY, key);
+    for (name, key) in keys {
+        if value_of(&text, name).is_none_or(str::is_empty) {
+            text = with_setting(&text, name, key);
+        }
     }
 
     text
@@ -76,10 +82,11 @@ fn with_setting(text: &str, name: &str, value: &str) -> String {
     lines.chain(added).flat_map(|line| [line, "\n"]).collect()
 }
 
-fn random_key() -> Result<String, Failure> {
-    let half = || random_number().map_err(Failure::during("Cannot make a random key"));
-
-    Ok(format!("{:032x}{:032x}", half()?, half()?))
+fn random_keys() -> Result<Vec<(&'static str, String)>, Failure> {
+    KEYS.into_iter()
+        .map(|name| Ok((name, random_key()?)))
+        .collect::<io::Result<_>>()
+        .map_err(Failure::during("Cannot make a random key"))
 }
 
 fn read_if_present(path: &Path) -> Result<Option<String>, Failure> {
@@ -131,45 +138,57 @@ mod tests {
     const EXAMPLE: &str =
         "# Your machine.\nENVIRONMENT=production\nPORT=8000\nAUTH_KEY=\n# REDIS_URL=\n";
 
+    fn keys(value: &str) -> [(&'static str, String); 2] {
+        KEYS.map(|name| (name, value.to_owned()))
+    }
+
     #[test]
     fn the_first_file_is_the_example_on_a_local_machine() {
         assert_eq!(
-            new_env_file(EXAMPLE, "key"),
-            "# Your machine.\nENVIRONMENT=local\nPORT=8000\nAUTH_KEY=key\n# REDIS_URL=\n"
+            new_env_file(EXAMPLE, &keys("key")),
+            "# Your machine.\nENVIRONMENT=local\nPORT=8000\nAUTH_KEY=key\n# REDIS_URL=\n\
+             ENCRYPTION_KEY=key\n"
         );
     }
 
     #[test]
     fn a_project_without_example_gets_what_a_machine_needs() {
-        assert_eq!(new_env_file("", "key"), "ENVIRONMENT=local\nAUTH_KEY=key\n");
+        assert_eq!(
+            new_env_file("", &keys("key")),
+            "ENVIRONMENT=local\nAUTH_KEY=key\nENCRYPTION_KEY=key\n"
+        );
     }
 
     #[test]
     fn a_new_setting_is_added_and_the_others_stay() {
         assert_eq!(
-            complete_env_file("PORT=9000\nAUTH_KEY=mine", EXAMPLE, "key"),
-            "PORT=9000\nAUTH_KEY=mine\nENVIRONMENT=production\n"
+            complete_env_file("PORT=9000\nAUTH_KEY=mine", EXAMPLE, &keys("key")),
+            "PORT=9000\nAUTH_KEY=mine\nENVIRONMENT=production\nENCRYPTION_KEY=key\n"
         );
     }
 
     #[test]
     fn a_complete_file_does_not_change() {
-        let current = new_env_file(EXAMPLE, "key");
+        let current = new_env_file(EXAMPLE, &keys("key"));
 
-        assert_eq!(complete_env_file(&current, EXAMPLE, "other"), current);
+        assert_eq!(
+            complete_env_file(&current, EXAMPLE, &keys("other")),
+            current
+        );
     }
 
     #[test]
     fn an_empty_key_is_filled() {
         assert_eq!(
-            complete_env_file("AUTH_KEY=\n", "", "key"),
-            "AUTH_KEY=key\n"
+            complete_env_file("AUTH_KEY=\nENCRYPTION_KEY=\n", "", &keys("key")),
+            "AUTH_KEY=key\nENCRYPTION_KEY=key\n"
         );
     }
 
     #[test]
-    fn two_keys_are_never_the_same() {
-        assert_ne!(random_key().unwrap(), random_key().unwrap());
-        assert_eq!(random_key().unwrap().len(), 64);
+    fn each_name_has_its_own_key() {
+        let keys = random_keys().unwrap();
+
+        assert_ne!(keys[0].1, keys[1].1);
     }
 }
