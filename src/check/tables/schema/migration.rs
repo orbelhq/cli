@@ -87,16 +87,6 @@ impl Schema {
     }
 
     fn rename(&mut self, from: &str, to: &str) {
-        let is_done = self
-            .views
-            .get(from)
-            .is_some_and(|tables| tables.iter().any(|table| table == to));
-
-        // A view keeps the old name for the readers, and another database renames the table too.
-        if is_done {
-            return;
-        }
-
         // The files of two databases can say it twice: the second time, nothing is left to move.
         if let Some(keys) = self
             .foreign_keys
@@ -106,7 +96,13 @@ impl Schema {
             self.foreign_keys.insert(to.to_owned(), keys);
         }
 
-        if let Some(tables) = self.views.remove(from) {
+        // The other file can also leave a view under the old name of the table.
+        let reads_the_new_table = self
+            .views
+            .get(from)
+            .is_some_and(|tables| tables.iter().any(|table| table == to));
+
+        if !reads_the_new_table && let Some(tables) = self.views.remove(from) {
             self.views.insert(to.to_owned(), tables);
         }
 

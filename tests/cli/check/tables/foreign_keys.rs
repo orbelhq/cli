@@ -220,3 +220,20 @@ fn follows_a_name_that_two_databases_change_in_their_own_file() {
         "1.mysql.sql:1",
     );
 }
+
+#[test]
+fn accepts_a_foreign_key_that_is_gone_after_two_databases_changed_the_name_of_its_table() {
+    let renamed = "CREATE TABLE old_lines (product_id INT, CONSTRAINT product FOREIGN KEY \
+                   (product_id) REFERENCES products (id)); \
+                   ALTER TABLE old_lines RENAME TO order_gift_lines; \
+                   CREATE VIEW old_lines AS SELECT product_id FROM order_gift_lines;";
+
+    assert_accepted(&shop_with(&[
+        ("1.mysql.sql", renamed),
+        ("1.postgresql.sql", renamed),
+        (
+            "2.sql",
+            "ALTER TABLE order_gift_lines DROP CONSTRAINT product;",
+        ),
+    ]));
+}
