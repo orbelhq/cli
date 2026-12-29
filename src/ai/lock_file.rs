@@ -19,7 +19,7 @@ impl LockFile {
             return Err(Failure::refused(format!(
                 "{LOCK_PATH} is behind a link, which could lead out of the project. Put a real \
                  folder there, then run: \
-                 orbel ai"
+                 orbel ai sync"
             )));
         }
 

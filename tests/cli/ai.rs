@@ -24,14 +24,14 @@ fn write_kernel_file(project: &Sandbox, name: &str, text: &str) {
 }
 
 fn ai(project: &Sandbox) -> String {
-    let output = project.orbel(&["ai"]).output().unwrap();
+    let output = project.orbel(&["ai", "sync"]).output().unwrap();
     assert!(output.status.success(), "{}", text(&output.stderr));
 
     text(&output.stdout)
 }
 
 fn refusal(project: &Sandbox) -> String {
-    let output = project.orbel(&["ai"]).output().unwrap();
+    let output = project.orbel(&["ai", "sync"]).output().unwrap();
     assert_eq!(output.status.code(), Some(1));
 
     text(&output.stderr)
@@ -212,4 +212,15 @@ fn ai_refuses_a_folder_of_agents_that_is_a_link() {
 fn ai_says_when_the_kernel_brings_no_text() {
     let project = Sandbox::with_program("4.0.0", "exit 9");
     assert!(refusal(&project).contains("composer install"));
+}
+
+#[test]
+fn ai_alone_writes_nothing_and_says_what_to_write() {
+    let project = project();
+
+    let output = project.orbel(&["ai"]).output().unwrap();
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(text(&output.stderr), "Write: orbel ai sync\n");
+    assert!(!project.path("AGENTS.md").exists());
 }

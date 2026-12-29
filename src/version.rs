@@ -18,7 +18,7 @@ pub(crate) fn check(version: &str) -> Result<(), Failure> {
 
     if major < SUPPORTED_MAJOR {
         return Err(Failure::refused(format!(
-            "This project uses Orbel {version}, older than {SUPPORTED_MAJOR}.0. Run: orbel upgrade"
+            "This project uses Orbel {version}, older than {SUPPORTED_MAJOR}.0. Run: orbel update"
         )));
     }
 
@@ -73,7 +73,7 @@ mod tests {
             check("3.7.0")
                 .unwrap_err()
                 .to_string()
-                .ends_with("orbel upgrade")
+                .ends_with("orbel update")
         );
     }
 

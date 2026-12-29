@@ -73,7 +73,7 @@ fn a_command_that_cannot_run_says_what_to_do() {
 
     for (project, advice) in [
         (newer, "orbel self-update"),
-        (older, "orbel upgrade"),
+        (older, "orbel update"),
         (bare, "composer install"),
         (elsewhere, "not in an Orbel project"),
     ] {

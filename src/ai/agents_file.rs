@@ -1,4 +1,4 @@
-const START_MARKER: &str = "<!-- orbel: this part belongs to Orbel, and orbel ai replaces it. \
+const START_MARKER: &str = "<!-- orbel: this part belongs to Orbel, and orbel ai sync replaces it. \
     Write yours outside of it. -->\n";
 const END_MARKER: &str = "\n<!-- /orbel -->";
 
