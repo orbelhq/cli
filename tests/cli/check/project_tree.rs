@@ -13,8 +13,7 @@ fn refuses_a_file_that_has_no_place() {
         ("src/Orders/Domain/Errors/More/Refused.php", "(S5)"),
         ("src/Shared/Application/Share.php", "(S6)"),
         ("src/Shared/Domain/Events/OrderPlaced.php", "(S6)"),
-        ("src/Security/Domain/Account.php", "(S1)"),
-        ("src/Security/Api/AccountRoutes.php", "(S1)"),
+        ("src/Orders/Api/OrderRoutes.php", "(S1)"),
     ] {
         assert_refused(file, "<?php", &[rule]);
     }
@@ -87,7 +86,7 @@ fn leaves_the_files_of_tools_and_packages_alone() {
 }
 
 #[test]
-fn refuses_a_file_without_a_class_outside_the_api() {
+fn refuses_a_file_without_a_class_outside_the_entry_points() {
     assert_refused(
         "src/Orders/Domain/helpers.php",
         "<?php namespace App\\Orders\\Domain; function total(): int { return 1; }",
@@ -116,11 +115,9 @@ fn reads_a_folder_once_when_a_link_leads_back_to_it() {
 }
 
 #[test]
-fn accepts_the_files_that_the_kernel_reads_in_security() {
+fn no_name_of_a_domain_is_reserved() {
     let shop = shop();
-    for file in ["Authentication", "OutsideAccounts", "SignIn"] {
-        shop.write(&format!("src/Security/Api/{file}.php"), "<?php");
-    }
+    shop.write("src/Security/EntryPoints/AccountRoutes.php", "<?php");
 
     assert_accepted(&shop);
 }

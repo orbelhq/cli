@@ -47,8 +47,8 @@ fn refuses_a_read_that_uses_what_can_write() {
             "Orbel\\Persistence\\Database",
         ),
         (
-            "\\Orbel\\Action\\UnitOfWork::class;",
-            "Orbel\\Action\\UnitOfWork",
+            "\\Orbel\\Application\\UnitOfWork::class;",
+            "Orbel\\Application\\UnitOfWork",
         ),
         (
             "\\Orbel\\Persistence\\SqlUnitOfWork::class;",

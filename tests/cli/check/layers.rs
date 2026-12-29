@@ -15,7 +15,10 @@ fn assert_keeps_out_of_the_domain(import: &str, code: &str, name: &str) {
 #[test]
 fn refuses_what_the_domain_imports() {
     for (import, name) in [
-        ("use Orbel\\Http\\Http;", "Orbel\\Http\\Http"),
+        (
+            "use Orbel\\Http\\Client\\Http;",
+            "Orbel\\Http\\Client\\Http",
+        ),
         (
             "use Orbel\\Observability\\Log;",
             "Orbel\\Observability\\Log",
@@ -57,11 +60,15 @@ fn refuses_what_the_domain_names_without_importing_it() {
 fn keeps_http_sql_and_settings_out_of_the_application() {
     for (import, code, name) in [
         (
-            "use Orbel\\Http\\Http;",
+            "use Orbel\\Http\\Client\\Http;",
             "Http::get('https://a.b');",
-            "Orbel\\Http\\Http",
+            "Orbel\\Http\\Client\\Http",
         ),
-        ("", "\\Orbel\\Http\\Http::fake();", "Orbel\\Http\\Http"),
+        (
+            "",
+            "\\Orbel\\Http\\Client\\Http::fake();",
+            "Orbel\\Http\\Client\\Http",
+        ),
         (
             "use Orbel\\Persistence\\Database;",
             "",
@@ -86,9 +93,10 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
 #[test]
 fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
-    let import = "use Orbel\\Action\\{Page, UnitOfWork, View};\nuse Orbel\\Files\\Files;\n\
+    let import = "use Orbel\\Application\\{PageRequest, UnitOfWork, View};\n\
+        use Orbel\\Files\\Files;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Number\\Number;\n\
-        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\Accounts;\n\
+        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\{Crypt, Password, WrongCredentials};\n\
         use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
     shop.write(
         ACTION,
@@ -101,8 +109,8 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
 #[test]
 fn lets_an_action_open_a_session_after_its_own_proof() {
     let shop = shop();
-    let import = "use Orbel\\Security\\{NewSession, NextStep, SignInMethod, SignIns};";
-    shop.write(ACTION, &action(import, "new SignInMethod('badge');"));
+    let import = "use Orbel\\Security\\{NewSession, NextStep, Sessions};";
+    shop.write(ACTION, &action(import, ""));
 
     assert_accepted(&shop);
 }
@@ -125,18 +133,18 @@ fn judges_an_imported_namespace_by_what_it_names() {
 fn keeps_the_http_client_in_the_infrastructure() {
     assert_refused(
         ROUTES,
-        &routes("use Orbel\\Http\\Http;"),
+        &routes("use Orbel\\Http\\Client\\Http;"),
         &["an HTTP call", "(C24)"],
     );
     assert_refused(
         QUERIES,
-        &queries("\\Orbel\\Http\\Http::fake();"),
+        &queries("\\Orbel\\Http\\Client\\Http::fake();"),
         &["Http::fake()", "(C24)"],
     );
 }
 
 #[test]
-fn keeps_the_infrastructure_out_of_the_api() {
+fn keeps_the_infrastructure_out_of_the_entry_points() {
     for (import, name) in [
         (
             "use Orbel\\Persistence\\Reads;",
@@ -153,13 +161,13 @@ fn keeps_the_infrastructure_out_of_the_api() {
 }
 
 #[test]
-fn keeps_the_api_out_of_the_infrastructure() {
-    let content = queries("return \\App\\Orders\\Api\\OrderRoutes::class;");
+fn keeps_the_entry_points_out_of_the_infrastructure() {
+    let content = queries("return \\App\\Orders\\EntryPoints\\OrderRoutes::class;");
 
     assert_refused(
         QUERIES,
         &content,
-        &["App\\Orders\\Api\\OrderRoutes", "(S3)"],
+        &["App\\Orders\\EntryPoints\\OrderRoutes", "(S3)"],
     );
 }
 
@@ -172,7 +180,7 @@ fn lets_the_channels_name_their_providers() {
          \\Orbel\\Notifications\\SmsProvider {}",
     );
     shop.write(
-        "src/Notifications/Api/Channels.php",
+        "src/Notifications/Infrastructure/Channels.php",
         "<?php use App\\Notifications\\Infrastructure\\OrangeSms; \
          Orbel\\Notifications\\Channel::sms(OrangeSms::class);",
     );

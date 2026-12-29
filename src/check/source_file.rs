@@ -7,7 +7,7 @@ pub(crate) enum Layer {
     Domain,
     Application,
     Infrastructure,
-    Api,
+    EntryPoints,
 }
 
 impl Layer {
@@ -16,7 +16,7 @@ impl Layer {
             "Domain" => Some(Self::Domain),
             "Application" => Some(Self::Application),
             "Infrastructure" => Some(Self::Infrastructure),
-            "Api" => Some(Self::Api),
+            "EntryPoints" => Some(Self::EntryPoints),
             _ => None,
         }
     }
@@ -28,7 +28,7 @@ impl Display for Layer {
             Self::Domain => "the domain",
             Self::Application => "the application",
             Self::Infrastructure => "the infrastructure",
-            Self::Api => "the api",
+            Self::EntryPoints => "the entry points",
         })
     }
 }
@@ -56,12 +56,6 @@ impl SourceFile {
                     "Move the file to the domain that needs it",
                 ))
             }
-            ["Security", rest @ ..] if !is_in_security(rest) => Err(Violation::new(
-                "S1",
-                "src/Security/ belongs to the kernel, and holds only Api/Authentication.php, \
-                 Api/SignIn.php, Api/OutsideAccounts.php and Infrastructure/",
-                "Move the file to a domain with its own name, like src/Accounts/",
-            )),
             [domain, layer, rest @ ..] => Self::in_layer(path, domain, (layer, rest)),
             [] => Err(no_layer()),
         }
@@ -98,8 +92,10 @@ impl SourceFile {
         format!("App\\{}", name.replace('/', "\\"))
     }
 
-    pub(crate) fn is_channels(&self) -> bool {
-        self.path == "src/Notifications/Api/Channels.php"
+    /// Routes, listeners, schedules and channels are instructions, without a class.
+    pub(crate) fn holds_instructions(&self) -> bool {
+        self.layer == Layer::EntryPoints
+            || self.path == "src/Notifications/Infrastructure/Channels.php"
     }
 
     pub(crate) fn is_queries(&self) -> bool {
@@ -110,17 +106,7 @@ impl SourceFile {
 fn no_layer() -> Violation {
     Violation::new(
         "S1",
-        "a domain holds only Domain/, Application/, Infrastructure/ and Api/",
+        "a domain holds only Domain/, Application/, Infrastructure/ and EntryPoints/",
         "Move the file to one of them",
-    )
-}
-
-fn is_in_security(rest: &[&str]) -> bool {
-    matches!(
-        rest,
-        [
-            "Api",
-            "Authentication.php" | "OutsideAccounts.php" | "SignIn.php"
-        ] | ["Infrastructure", _]
     )
 }

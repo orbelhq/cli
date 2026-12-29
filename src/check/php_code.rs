@@ -80,9 +80,17 @@ impl<'code> ClassIndex<'code> {
 
     /// A provider of webhooks that signs in its own way.
     pub(crate) fn is_webhook_signature(&self, name: &str) -> bool {
+        self.implements(name, "\\WebhookSignature")
+    }
+
+    pub(crate) fn is_guard(&self, name: &str) -> bool {
+        self.implements(name, "\\Security\\Guard")
+    }
+
+    fn implements(&self, name: &str, end_of_interface: &str) -> bool {
         self.by_name.get(name).is_some_and(|class| {
             class.interfaces.iter().any(|interface| {
-                interface.starts_with("Orbel\\") && interface.ends_with("\\WebhookSignature")
+                interface.starts_with("Orbel\\") && interface.ends_with(end_of_interface)
             })
         })
     }

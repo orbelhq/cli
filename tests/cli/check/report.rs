@@ -23,9 +23,9 @@ fn says_where_what_how_and_which_rule() {
     assert_eq!(
         refusals(
             ENTITY,
-            &entity("", "\\Orbel\\Http\\Http::get('https://a.b');")
+            &entity("", "\\Orbel\\Http\\Client\\Http::get('https://a.b');")
         ),
-        "src/Orders/Domain/Order.php:11: the domain cannot use Orbel\\Http\\Http. \
+        "src/Orders/Domain/Order.php:11: the domain cannot use Orbel\\Http\\Client\\Http. \
         It knows only PHP and the domain words of the kernel: receive the value as a parameter. \
         (S3)\n"
     );
@@ -34,22 +34,22 @@ fn says_where_what_how_and_which_rule() {
 #[test]
 fn says_a_name_once_for_each_file() {
     let content = entity(
-        "use Orbel\\Http\\Http;",
+        "use Orbel\\Http\\Client\\Http;",
         "Http::get('https://a.b');\nHttp::get('https://c.d');",
     );
 
     assert_refused(
         ENTITY,
         &content,
-        &["Order.php:6:", "Orbel\\Http\\Http", "(S3)"],
+        &["Order.php:6:", "Orbel\\Http\\Client\\Http", "(S3)"],
     );
 }
 
 #[test]
 fn says_every_refusal_in_the_order_of_the_files() {
     let shop = shop();
-    shop.write(ENTITY, &entity("use Orbel\\Http\\Http;", "time();"));
-    shop.write(ACTION, &action("use Orbel\\Http\\Http;", ""));
+    shop.write(ENTITY, &entity("use Orbel\\Http\\Client\\Http;", "time();"));
+    shop.write(ACTION, &action("use Orbel\\Http\\Client\\Http;", ""));
 
     let refusals = check(&shop);
     let places: Vec<&str> = refusals

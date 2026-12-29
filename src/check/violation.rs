@@ -49,7 +49,7 @@ impl Violation {
                 "Ask through an interface of Application/, and write its class in Infrastructure/"
             }
             Layer::Infrastructure => "Move what both need to Application/",
-            Layer::Api => "Call an action or a read of Application/",
+            Layer::EntryPoints => "Call an action or a read of Application/",
         };
 
         Self::new("S3", format!("{layer} cannot use {name}"), hint)

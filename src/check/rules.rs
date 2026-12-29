@@ -52,9 +52,8 @@ struct Checker<'check> {
 }
 
 impl Checker<'_> {
-    /// The routes, listeners and schedules of `Api/` are instructions, without a class.
     fn check_missing_class(&self, code: &PhpCode) -> Option<Diagnostic> {
-        (self.file.layer != Layer::Api && code.classes.is_empty()).then(|| {
+        (!self.file.holds_instructions() && code.classes.is_empty()).then(|| {
             Violation::new(
                 "N1",
                 "this file holds no class",
@@ -114,7 +113,9 @@ impl Checker<'_> {
             | Origin::Project {
                 domain: "Shared", ..
             } => None,
-            Origin::Project { domain, .. } if domain != self.file.domain => {
+            Origin::Project { domain, .. }
+                if domain != self.file.domain && !self.can_guard_a_route(name) =>
+            {
                 Some(Violation::other_domain(&self.file.domain, name))
             }
             Origin::Project { layer, .. } => self.check_own_domain(name, layer),
@@ -124,29 +125,31 @@ impl Checker<'_> {
         }
     }
 
+    fn can_guard_a_route(&self, name: &str) -> bool {
+        self.file.layer == Layer::EntryPoints && self.classes.is_guard(name)
+    }
+
     fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {
         let is_allowed = match (self.file.layer, layer?) {
             (Layer::Domain, used) => used == Layer::Domain,
             (Layer::Application, used) => matches!(used, Layer::Domain | Layer::Application),
-            (Layer::Infrastructure, used) => used != Layer::Api,
-            (Layer::Api, Layer::Infrastructure) => {
-                self.file.is_channels() || self.classes.is_webhook_signature(name)
-            }
-            (Layer::Api, _) => true,
+            (Layer::Infrastructure, used) => used != Layer::EntryPoints,
+            (Layer::EntryPoints, Layer::Infrastructure) => self.classes.is_webhook_signature(name),
+            (Layer::EntryPoints, _) => true,
         };
 
         if !is_allowed {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 
-        let is_another_action = self.file.layer != Layer::Api
+        let is_another_action = self.file.layer != Layer::EntryPoints
             && name != self.file.expected_class()
             && self.classes.is_action(name);
 
         is_another_action.then(|| {
             Violation::new(
                 "C10",
-                format!("only the api starts the action {name}"),
+                format!("only the entry points start the action {name}"),
                 "Put what two actions share in the entity, or let the second one listen to an \
                  event",
             )
@@ -158,7 +161,7 @@ impl Checker<'_> {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 
-        (self.file.layer == Layer::Api && origin::is_http_client(name)).then(|| {
+        (self.file.layer == Layer::EntryPoints && origin::is_http_client(name)).then(|| {
             Violation::new(
                 "C24",
                 "an HTTP call starts from the infrastructure only",
