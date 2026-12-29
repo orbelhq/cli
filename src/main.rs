@@ -23,7 +23,7 @@ use project::Project;
 const HELP: &str = "\
 orbel start      Start everything on your machine, and follow each change. Ctrl+C stops it.
                  It is for your machine only: a server runs the program of the project.
-orbel user       Create an account: orbel user create ada@example.com
+orbel run        Run an action of your project: orbel run CreateUser email=ada@example.com
 orbel routes     Show each address, and who can call it.
 orbel jobs       Show the background work: what waits, what is planned, what is set aside.
 orbel feature    Open or close an address that has a switch: orbel feature instant-refund on
