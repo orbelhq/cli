@@ -1,0 +1,90 @@
+use std::ops::ControlFlow;
+
+use php_ast::owned::visitor::OwnedVisitor;
+use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name, StaticMethodCallExpr};
+
+use crate::check::calls;
+use crate::check::php_code::ReferenceKind;
+use crate::check::reference_collector::{ReferenceCollector, VisitResult};
+
+impl ReferenceCollector<'_> {
+    pub(super) fn method_call(&mut self, call: &MethodCallExpr) -> VisitResult {
+        self.visit_expr(&call.object)?;
+        self.visit_expr(&call.method)?;
+
+        let adds_a_guard = calls::adds_a_guard(&call.method);
+        call.args.iter().try_for_each(|argument| {
+            if adds_a_guard {
+                self.guard(argument)
+            } else {
+                self.visit_arg(argument)
+            }
+        })
+    }
+
+    pub(super) fn static_method_call(&mut self, call: &StaticMethodCallExpr) -> VisitResult {
+        self.date(&call.class, Some(&call.method), &call.args);
+        self.class_member(&call.class, &call.method)?;
+
+        call.args
+            .iter()
+            .try_for_each(|argument| self.visit_arg(argument))
+    }
+
+    fn guard(&mut self, argument: &Arg) -> VisitResult {
+        let guard = argument
+            .value()
+            .and_then(calls::named_class)
+            .and_then(|name| Some((name.span, self.scope.class(name)?)));
+
+        match guard {
+            Some((span, class)) => {
+                self.add(span, ReferenceKind::Guard(class));
+                ControlFlow::Continue(())
+            }
+            None => self.visit_arg(argument),
+        }
+    }
+
+    pub(super) fn class_member(&mut self, class: &Expr, member: &Expr) -> VisitResult {
+        let (ExprKind::Name(name), ExprKind::Identifier(member)) = (&class.kind, &member.kind)
+        else {
+            self.visit_expr(class)?;
+            return self.visit_expr(member);
+        };
+
+        // `Order::class` is the name of the class, and `Order::LIMIT` a value that it holds.
+        if member.eq_ignore_ascii_case("class") {
+            return self.visit_name(name);
+        }
+
+        if let Some(class) = self.class_of_member(name) {
+            let member = member.to_string();
+            self.add(name.span, ReferenceKind::ClassMember { class, member });
+        }
+
+        ControlFlow::Continue(())
+    }
+
+    fn class_of_member(&self, name: &Name) -> Option<String> {
+        if self.scope.is_current_class(name) {
+            return self.code.classes.last().map(|class| class.name.clone());
+        }
+
+        self.scope.class(name)
+    }
+
+    pub(super) fn date(&mut self, class: &Expr, method: Option<&Expr>, arguments: &[Arg]) {
+        let ExprKind::Name(name) = &class.kind else {
+            return;
+        };
+
+        if let Some(kind) = self
+            .scope
+            .class(name)
+            .and_then(|class| calls::date_reference(&class, method, arguments))
+        {
+            self.add(name.span, kind);
+        }
+    }
+}

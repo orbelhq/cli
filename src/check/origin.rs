@@ -14,11 +14,12 @@ const DOMAIN_CLASSES: [&str; 9] = [
     "Orbel\\Number\\Number",
 ];
 
-const APPLICATION_CLASSES: [&str; 24] = [
-    "Orbel\\Action\\Caller",
-    "Orbel\\Action\\Page",
-    "Orbel\\Action\\UnitOfWork",
-    "Orbel\\Action\\View",
+const APPLICATION_CLASSES: [&str; 26] = [
+    "Orbel\\Application\\Caller",
+    "Orbel\\Application\\Page",
+    "Orbel\\Application\\PageRequest",
+    "Orbel\\Application\\UnitOfWork",
+    "Orbel\\Application\\View",
     "Orbel\\Files\\Files",
     "Orbel\\Files\\UploadedFile",
     "Orbel\\Notifications\\EmailMessage",
@@ -26,22 +27,23 @@ const APPLICATION_CLASSES: [&str; 24] = [
     "Orbel\\Notifications\\PushMessage",
     "Orbel\\Notifications\\SmsMessage",
     "Orbel\\Observability\\Log",
-    "Orbel\\Security\\Accounts",
+    "Orbel\\Security\\Crypt",
+    "Orbel\\Security\\Guard",
     "Orbel\\Security\\NewSession",
     "Orbel\\Security\\NextStep",
-    "Orbel\\Security\\SignInMethod",
-    "Orbel\\Security\\SignIns",
+    "Orbel\\Security\\Password",
+    "Orbel\\Security\\Sessions",
+    "Orbel\\Security\\WrongCredentials",
     "Orbel\\Validation\\Between",
     "Orbel\\Validation\\Example",
     "Orbel\\Validation\\File",
     "Orbel\\Validation\\Length",
     "Orbel\\Validation\\OneOf",
-    "Orbel\\Validation\\Paging",
     "Orbel\\Webhooks\\WebhookTarget",
     "Orbel\\Webhooks\\Webhooks",
 ];
 
-const HTTP_CLIENT: &str = "Orbel\\Http\\Http";
+const HTTP_CLIENT: &str = "Orbel\\Http\\Client\\Http";
 
 /// The namespaces of PHP itself, database extensions apart.
 const PHP_NAMESPACES: [&str; 9] = [
@@ -96,7 +98,7 @@ pub(crate) fn is_allowed_in(layer: Layer, kernel_class: &str) -> bool {
         Layer::Domain => DOMAIN_CLASSES.contains(&kernel_class),
         Layer::Application => application_classes().any(|allowed| allowed == kernel_class),
         Layer::Infrastructure => true,
-        Layer::Api => !kernel_class.starts_with("Orbel\\Persistence"),
+        Layer::EntryPoints => !kernel_class.starts_with("Orbel\\Persistence"),
     }
 }
 

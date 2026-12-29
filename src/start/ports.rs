@@ -9,7 +9,7 @@ use crate::settings::Settings;
 const DEFAULT_PORTS: [(&str, u16); 3] = [
     ("PORT", 8000),
     ("METRICS_PORT", 9464),
-    ("WORKER_METRICS_PORT", 9465),
+    ("METRICS_WORKER_PORT", 9465),
 ];
 
 pub(super) struct Ports {

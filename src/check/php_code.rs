@@ -1,4 +1,7 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+
+use crate::check::origin::Origin;
+use crate::check::source_file::Layer;
 
 const IDENTIFIER: &str = "Orbel\\Domain\\Identifier";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
@@ -11,11 +14,28 @@ pub(crate) struct PhpCode {
     pub(crate) syntax_errors: Vec<SyntaxError>,
 }
 
+impl PhpCode {
+    pub(crate) fn guards(&self) -> impl Iterator<Item = &str> {
+        self.references
+            .iter()
+            .filter_map(|reference| match &reference.kind {
+                ReferenceKind::Guard(name) => Some(name.as_str()),
+                _ => None,
+            })
+    }
+}
+
 #[derive(Debug)]
 pub(crate) struct Class {
     pub(crate) line: u32,
     pub(crate) name: String,
+    pub(crate) definition: Definition,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Definition {
     pub(crate) parent: Option<String>,
+    /// Those that a class implements, or that an interface extends.
     pub(crate) interfaces: Vec<String>,
     pub(crate) has_run_method: bool,
 }
@@ -42,6 +62,8 @@ pub(crate) enum ReferenceKind {
         class: String,
         member: String,
     },
+    /// What `->guard(…)` receives.
+    Guard(String),
     Function(String),
     CurrentTime(String),
     Superglobal(String),
@@ -63,11 +85,11 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_action(&self, name: &str) -> bool {
-        name.contains("\\Application\\")
+        is_in_the_application(name)
             && self
                 .by_name
                 .get(name)
-                .is_some_and(|class| class.has_run_method)
+                .is_some_and(|class| class.definition.has_run_method)
     }
 
     pub(crate) fn is_identifier(&self, name: &str) -> bool {
@@ -80,16 +102,54 @@ impl<'code> ClassIndex<'code> {
 
     /// A provider of webhooks that signs in its own way.
     pub(crate) fn is_webhook_signature(&self, name: &str) -> bool {
-        self.by_name.get(name).is_some_and(|class| {
-            class.interfaces.iter().any(|interface| {
-                interface.starts_with("Orbel\\") && interface.ends_with("\\WebhookSignature")
-            })
+        self.descends_from(name, "\\WebhookSignature")
+    }
+
+    pub(crate) fn is_guard(&self, name: &str) -> bool {
+        is_in_the_application(name) && self.descends_from(name, "\\Security\\Guard")
+    }
+
+    pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {
+        let mut pending = vec![name];
+        // Two classes that extend each other would never end.
+        let mut visited = HashSet::new();
+
+        while let Some(name) = pending.pop() {
+            if name.starts_with("Orbel\\") && name.ends_with(end_of_name) {
+                return true;
+            }
+
+            if visited.insert(name) {
+                pending.extend(self.parents(name));
+            }
+        }
+
+        false
+    }
+
+    fn parents(&self, name: &str) -> impl Iterator<Item = &'code str> {
+        self.by_name.get(name).into_iter().flat_map(|class| {
+            let Definition {
+                parent, interfaces, ..
+            } = &class.definition;
+
+            parent.iter().chain(interfaces).map(String::as_str)
         })
     }
 
     fn extends(&self, name: &str, parent: &str) -> bool {
         self.by_name
             .get(name)
-            .is_some_and(|class| class.parent.as_deref() == Some(parent))
+            .is_some_and(|class| class.definition.parent.as_deref() == Some(parent))
     }
+}
+
+fn is_in_the_application(name: &str) -> bool {
+    matches!(
+        Origin::of(name),
+        Origin::Project {
+            layer: Some(Layer::Application),
+            ..
+        }
+    )
 }

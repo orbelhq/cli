@@ -49,7 +49,7 @@ impl Violation {
                 "Ask through an interface of Application/, and write its class in Infrastructure/"
             }
             Layer::Infrastructure => "Move what both need to Application/",
-            Layer::Api => "Call an action or a read of Application/",
+            Layer::EntryPoints => "Call an action or a read of Application/",
         };
 
         Self::new("S3", format!("{layer} cannot use {name}"), hint)
@@ -63,6 +63,22 @@ impl Violation {
                 "Ask through a Gateway of {domain}, read its table to show it, or listen to its \
                  event by its name in a text, like 'OrderPlaced'"
             ),
+        )
+    }
+
+    pub(crate) fn not_a_guard(name: &str) -> Self {
+        Self::new(
+            "J53",
+            format!("->guard() takes a guard, and {name} is not one"),
+            "Give it a class of Application/ that implements Orbel\\Security\\Guard",
+        )
+    }
+
+    pub(crate) fn writer_in_a_read(name: &str) -> Self {
+        Self::new(
+            "D2",
+            format!("a read does not go through {name}"),
+            "Read the table with Orbel\\Persistence\\Reads, and answer a view",
         )
     }
 

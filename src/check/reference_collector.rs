@@ -4,14 +4,16 @@ use std::ops::ControlFlow;
 use php_ast::Span;
 use php_ast::owned::visitor::{OwnedVisitor, walk_owned_expr, walk_owned_stmt};
 use php_ast::owned::{
-    Arg, CallableCreateKind, ClassDecl, Expr, ExprKind, Ident, Name, NamespaceBody, Program, Stmt,
-    StmtKind, TraitAdaptation, UseDecl,
+    Arg, CallableCreateKind, ClassDecl, Expr, ExprKind, FunctionCallExpr, Ident, Name,
+    NamespaceBody, Program, Stmt, StmtKind, TraitAdaptation, UseDecl,
 };
 use php_rs_parser::source_map::SourceMap;
 
 use crate::check::name_scope::NameScope;
-use crate::check::php_code::{Class, PhpCode, Reference, ReferenceKind};
+use crate::check::php_code::{Class, Definition, PhpCode, Reference, ReferenceKind};
 use crate::check::{calls, class_declaration, input_output, literals, parser};
+
+mod class_names;
 
 pub(crate) fn collect(program: &Program, source_map: &SourceMap) -> PhpCode {
     let mut collector = ReferenceCollector {
@@ -40,10 +42,16 @@ impl OwnedVisitor for ReferenceCollector<'_> {
 
         match &statement.kind {
             StmtKind::Use(imports) => self.import(imports),
-            StmtKind::Class(class) => self.declare(class.name.as_ref(), Some(class)),
-            StmtKind::Interface(interface) => self.declare(Some(&interface.name), None),
-            StmtKind::Trait(r#trait) => self.declare(Some(&r#trait.name), None),
-            StmtKind::Enum(r#enum) => self.declare(Some(&r#enum.name), None),
+            StmtKind::Class(class) => {
+                let definition = class_declaration::of_class(class, &self.scope);
+                self.declare(class.name.as_ref(), definition);
+            }
+            StmtKind::Interface(interface) => {
+                let definition = class_declaration::of_interface(interface, &self.scope);
+                self.declare(Some(&interface.name), definition);
+            }
+            StmtKind::Trait(r#trait) => self.declare(Some(&r#trait.name), Definition::default()),
+            StmtKind::Enum(r#enum) => self.declare(Some(&r#enum.name), Definition::default()),
             _ => {}
         }
 
@@ -59,21 +67,14 @@ impl OwnedVisitor for ReferenceCollector<'_> {
 
     fn visit_expr(&mut self, expression: &Expr) -> VisitResult {
         match &expression.kind {
-            ExprKind::FunctionCall(call) => {
-                self.function(&call.name, Some(&call.args))?;
-                return call.args.iter().try_for_each(|arg| self.visit_arg(arg));
-            }
+            ExprKind::FunctionCall(call) => return self.function_call(call),
             ExprKind::CallableCreate(callable) => return self.callable(&callable.kind),
             ExprKind::ClassConstAccess(access) => {
                 return self.class_member(&access.class, &access.member);
             }
-            ExprKind::StaticMethodCall(call) => {
-                self.date(&call.class, Some(&call.method), &call.args);
-                self.class_member(&call.class, &call.method)?;
-                return call.args.iter().try_for_each(|arg| self.visit_arg(arg));
-            }
-            ExprKind::ShellExec(_) => self.php_function(expression.span, "shell_exec"),
-            ExprKind::Include(..) => self.php_function(expression.span, "include"),
+            ExprKind::StaticMethodCall(call) => return self.static_method_call(call),
+            ExprKind::MethodCall(call) => return self.method_call(call),
+            ExprKind::ShellExec(_) | ExprKind::Include(..) => self.language_construct(expression),
             ExprKind::Variable(name) => self.variable(expression.span, name),
             ExprKind::New(new) => self.date(&new.class, None, &new.args),
             ExprKind::AnonymousClass(class) => self.visit_parents(class)?,
@@ -111,7 +112,7 @@ impl ReferenceCollector<'_> {
         }
     }
 
-    fn declare(&mut self, name: Option<&Ident>, class: Option<&ClassDecl>) {
+    fn declare(&mut self, name: Option<&Ident>, definition: Definition) {
         let Some((name, complete)) =
             name.and_then(|name| Some((name, self.scope.qualified_name(name)?)))
         else {
@@ -121,11 +122,7 @@ impl ReferenceCollector<'_> {
         self.code.classes.push(Class {
             line: parser::line_of(name.span, self.source_map),
             name: complete,
-            parent: class.and_then(|class| class_declaration::parent(class, &self.scope)),
-            interfaces: class.map_or_else(Vec::new, |class| {
-                class_declaration::interfaces(class, &self.scope)
-            }),
-            has_run_method: class.is_some_and(class_declaration::has_run_method),
+            definition,
         });
     }
 
@@ -135,6 +132,14 @@ impl ReferenceCollector<'_> {
             .iter()
             .chain(&class.implements)
             .try_for_each(|parent| self.visit_name(parent))
+    }
+
+    fn function_call(&mut self, call: &FunctionCallExpr) -> VisitResult {
+        self.function(&call.name, Some(&call.args))?;
+
+        call.args
+            .iter()
+            .try_for_each(|argument| self.visit_arg(argument))
     }
 
     fn function(&mut self, function: &Expr, arguments: Option<&[Arg]>) -> VisitResult {
@@ -163,55 +168,15 @@ impl ReferenceCollector<'_> {
         }
     }
 
-    fn php_function(&mut self, span: Span, name: &str) {
-        self.add(span, ReferenceKind::Function(name.to_owned()));
+    fn language_construct(&mut self, expression: &Expr) {
+        if let Some(name) = calls::language_construct(&expression.kind) {
+            self.add(expression.span, ReferenceKind::Function(name.to_owned()));
+        }
     }
 
     fn variable(&mut self, span: Span, name: &str) {
         if input_output::is_superglobal(name) {
             self.add(span, ReferenceKind::Superglobal(format!("${name}")));
-        }
-    }
-
-    fn class_member(&mut self, class: &Expr, member: &Expr) -> VisitResult {
-        let (ExprKind::Name(name), ExprKind::Identifier(member)) = (&class.kind, &member.kind)
-        else {
-            self.visit_expr(class)?;
-            return self.visit_expr(member);
-        };
-
-        // `Order::class` is the name of the class, and `Order::LIMIT` a value that it holds.
-        if member.eq_ignore_ascii_case("class") {
-            return self.visit_name(name);
-        }
-
-        if let Some(class) = self.class_of_member(name) {
-            let member = member.to_string();
-            self.add(name.span, ReferenceKind::ClassMember { class, member });
-        }
-
-        ControlFlow::Continue(())
-    }
-
-    fn class_of_member(&self, name: &Name) -> Option<String> {
-        if self.scope.is_current_class(name) {
-            return self.code.classes.last().map(|class| class.name.clone());
-        }
-
-        self.scope.class(name)
-    }
-
-    fn date(&mut self, class: &Expr, method: Option<&Expr>, arguments: &[Arg]) {
-        let ExprKind::Name(name) = &class.kind else {
-            return;
-        };
-
-        if let Some(kind) = self
-            .scope
-            .class(name)
-            .and_then(|class| calls::date_reference(&class, method, arguments))
-        {
-            self.add(name.span, kind);
         }
     }
 

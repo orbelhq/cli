@@ -2,7 +2,7 @@ use std::net::TcpListener;
 
 use crate::sandbox::{Sandbox, stop, wait_until};
 
-const WAITING_SCRIPT: &str = "echo \"$1 $PORT $METRICS_PORT $WORKER_METRICS_PORT\" >> launches\n\
+const WAITING_SCRIPT: &str = "echo \"$1 $PORT $METRICS_PORT $METRICS_WORKER_PORT\" >> launches\n\
     [ \"$1\" = migrate ] || exec sleep 60";
 
 fn launches(project: &Sandbox, command: &str) -> Vec<String> {
@@ -91,7 +91,7 @@ fn two_projects_share_no_port() {
     let starts = projects.each_ref().map(|project| {
         project.write(
             ".env",
-            "PORT=21400\nMETRICS_PORT=21400\nWORKER_METRICS_PORT=21400\n",
+            "PORT=21400\nMETRICS_PORT=21400\nMETRICS_WORKER_PORT=21400\n",
         );
         project.orbel(&["start"]).spawn().unwrap()
     });

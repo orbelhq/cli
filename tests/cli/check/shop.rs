@@ -4,7 +4,7 @@ pub(crate) const ACTION: &str = "src/Orders/Application/CancelOrder.php";
 pub(crate) const ENTITY: &str = "src/Orders/Domain/Order.php";
 pub(crate) const QUERIES: &str = "src/Orders/Infrastructure/SqlOrderQueries.php";
 pub(crate) const REPOSITORY: &str = "src/Orders/Infrastructure/SqlOrderRepository.php";
-pub(crate) const ROUTES: &str = "src/Orders/Api/OrderRoutes.php";
+pub(crate) const ROUTES: &str = "src/Orders/EntryPoints/OrderRoutes.php";
 
 pub(crate) fn shop() -> Sandbox {
     let shop = Sandbox::with_program("4.0.0", "exit 9");
@@ -50,7 +50,7 @@ pub(crate) fn action(import: &str, code: &str) -> String {
     format!(
         "<?php\n\nnamespace App\\Orders\\Application;\n\nuse App\\Orders\\Domain\\Order;\n\
          {import}\n\
-        final readonly class CancelOrder\n{{\n    public function run(\\Orbel\\Action\\Caller \
+        final readonly class CancelOrder\n{{\n    public function run(\\Orbel\\Application\\Caller \
         $caller, Order $order): void\n    {{\n        {code}\n    }}\n}}\n"
     )
 }
@@ -59,7 +59,7 @@ pub(crate) fn queries(code: &str) -> String {
     format!(
         "<?php\n\nnamespace App\\Orders\\Infrastructure;\n\nuse App\\Orders\\Domain\\Order;\n\
          use Orbel\\Persistence\\Reads;\n\
-        final class SqlOrderQueries\n{{\n    public function find(\\Orbel\\Action\\Caller \
+        final class SqlOrderQueries\n{{\n    public function find(\\Orbel\\Application\\Caller \
         $caller, Reads $reads)\n    {{\n        {code}\n    }}\n}}\n"
     )
 }

@@ -1,7 +1,9 @@
 mod actions_and_reads;
 mod clock;
 mod domains;
+mod guards;
 mod input_output;
+mod layer_folders;
 mod layers;
 mod project_tree;
 mod report;

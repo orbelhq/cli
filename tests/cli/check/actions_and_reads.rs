@@ -47,8 +47,8 @@ fn refuses_a_read_that_uses_what_can_write() {
             "Orbel\\Persistence\\Database",
         ),
         (
-            "\\Orbel\\Action\\UnitOfWork::class;",
-            "Orbel\\Action\\UnitOfWork",
+            "\\Orbel\\Application\\UnitOfWork::class;",
+            "Orbel\\Application\\UnitOfWork",
         ),
         (
             "\\Orbel\\Persistence\\SqlUnitOfWork::class;",
@@ -64,6 +64,22 @@ fn refuses_a_read_that_uses_what_can_write() {
             &[name, "Orbel\\Persistence\\Reads", "(D2)"],
         );
     }
+}
+
+#[test]
+fn lets_the_infrastructure_run_what_is_not_an_action() {
+    let shop = shop();
+    shop.write(
+        "src/Orders/Infrastructure/Export.php",
+        "<?php namespace App\\Orders\\Infrastructure; final class Export { \
+         public function run(): void {} }",
+    );
+    shop.write(
+        REPOSITORY,
+        &repository("new \\App\\Orders\\Infrastructure\\Export()->run();"),
+    );
+
+    assert_accepted(&shop);
 }
 
 #[test]

@@ -7,7 +7,7 @@ pub(crate) enum Layer {
     Domain,
     Application,
     Infrastructure,
-    Api,
+    EntryPoints,
 }
 
 impl Layer {
@@ -16,7 +16,7 @@ impl Layer {
             "Domain" => Some(Self::Domain),
             "Application" => Some(Self::Application),
             "Infrastructure" => Some(Self::Infrastructure),
-            "Api" => Some(Self::Api),
+            "EntryPoints" => Some(Self::EntryPoints),
             _ => None,
         }
     }
@@ -28,7 +28,7 @@ impl Display for Layer {
             Self::Domain => "the domain",
             Self::Application => "the application",
             Self::Infrastructure => "the infrastructure",
-            Self::Api => "the api",
+            Self::EntryPoints => "the entry points",
         })
     }
 }
@@ -49,18 +49,10 @@ impl SourceFile {
                 "a file of src/ is in a domain",
                 "Move it to the layer of a domain, like src/Orders/Domain/",
             )),
-            ["Shared", rest @ ..] if !matches!(rest, ["Domain", _] | ["Domain", "Errors", _]) => {
-                Err(Violation::new(
-                    "S6",
-                    "src/Shared/ holds only Domain/, for a value that several domains share",
-                    "Move the file to the domain that needs it",
-                ))
-            }
-            ["Security", rest @ ..] if !is_in_security(rest) => Err(Violation::new(
-                "S1",
-                "src/Security/ belongs to the kernel, and holds only Api/Authentication.php, \
-                 Api/SignIn.php, Api/OutsideAccounts.php and Infrastructure/",
-                "Move the file to a domain with its own name, like src/Accounts/",
+            ["Shared", rest @ ..] if !holds_a_shared_value(rest) => Err(Violation::new(
+                "S6",
+                "src/Shared/ holds only Domain/, for a value that several domains share",
+                "Move the file to the domain that needs it",
             )),
             [domain, layer, rest @ ..] => Self::in_layer(path, domain, (layer, rest)),
             [] => Err(no_layer()),
@@ -74,18 +66,18 @@ impl SourceFile {
     ) -> Result<Self, Violation> {
         let layer = Layer::from_folder(layer).ok_or_else(no_layer)?;
 
-        match (layer, rest) {
-            (_, [_]) | (Layer::Domain, ["Errors" | "Events", _]) => Ok(Self {
-                path: path.to_owned(),
-                domain: domain.to_owned(),
-                layer,
-            }),
-            _ => Err(Violation::new(
-                "S5",
-                "a layer has no folder, except Domain/Errors/ and Domain/Events/",
-                "Move the file up, or give this part its own domain",
-            )),
+        let misplaced = folder_named_like_a_layer(domain, rest)
+            .or_else(|| misplaced_errors_or_events(domain, layer, rest));
+
+        if let Some(violation) = misplaced {
+            return Err(violation);
         }
+
+        Ok(Self {
+            path: path.to_owned(),
+            domain: domain.to_owned(),
+            layer,
+        })
     }
 
     /// The name that PSR-4 gives to the class of this file.
@@ -98,8 +90,16 @@ impl SourceFile {
         format!("App\\{}", name.replace('/', "\\"))
     }
 
-    pub(crate) fn is_channels(&self) -> bool {
-        self.path == "src/Notifications/Api/Channels.php"
+    /// Routes, listeners, schedules and channels are instructions, without a class.
+    pub(crate) fn holds_instructions(&self) -> bool {
+        self.layer == Layer::EntryPoints
+            || self.path.starts_with("src/Notifications/Infrastructure/")
+                && self.path.ends_with("/Channels.php")
+    }
+
+    pub(crate) fn is_among_the_errors(&self) -> bool {
+        self.path
+            .starts_with(&format!("src/{}/Domain/Errors/", self.domain))
     }
 
     pub(crate) fn is_queries(&self) -> bool {
@@ -107,20 +107,45 @@ impl SourceFile {
     }
 }
 
+fn folder_named_like_a_layer(domain: &str, rest: &[&str]) -> Option<Violation> {
+    let folder = rest.iter().find(|folder| is_a_layer(folder))?;
+
+    Some(Violation::new(
+        "S5",
+        "a folder inside a layer cannot have the name of a layer",
+        format!("Move the file to src/{domain}/{folder}/, or rename the folder"),
+    ))
+}
+
+fn misplaced_errors_or_events(domain: &str, layer: Layer, rest: &[&str]) -> Option<Violation> {
+    let free_folders = match (layer, rest) {
+        (Layer::Domain, ["Errors" | "Events", inside @ ..]) => inside,
+        _ => rest,
+    };
+    let folder = free_folders
+        .iter()
+        .find(|folder| matches!(**folder, "Errors" | "Events"))?;
+
+    Some(Violation::new(
+        "S5",
+        "Errors/ and Events/ stay directly in Domain/",
+        format!("Move the file to src/{domain}/Domain/{folder}/, or rename the folder"),
+    ))
+}
+
+fn holds_a_shared_value(rest: &[&str]) -> bool {
+    matches!(rest, ["Domain", inside @ ..]
+        if !inside.iter().any(|folder| *folder == "Events" || is_a_layer(folder)))
+}
+
+fn is_a_layer(folder: &str) -> bool {
+    Layer::from_folder(folder).is_some()
+}
+
 fn no_layer() -> Violation {
     Violation::new(
         "S1",
-        "a domain holds only Domain/, Application/, Infrastructure/ and Api/",
+        "a domain holds only Domain/, Application/, Infrastructure/ and EntryPoints/",
         "Move the file to one of them",
-    )
-}
-
-fn is_in_security(rest: &[&str]) -> bool {
-    matches!(
-        rest,
-        [
-            "Api",
-            "Authentication.php" | "OutsideAccounts.php" | "SignIn.php"
-        ] | ["Infrastructure", _]
     )
 }
