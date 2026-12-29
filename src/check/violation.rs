@@ -59,7 +59,7 @@ impl Violation {
             "S4",
             format!("a domain does not use the inside of another one, {name}"),
             format!(
-                "Ask through a Gateway of {domain}, read its table to show it, or listen to its event"
+                "Ask through a Gateway of {domain}, read its table to show it, or listen to its event by its name in a text, like 'OrderPlaced'"
             ),
         )
     }

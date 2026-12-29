@@ -12,6 +12,7 @@ fn refuses_a_file_that_has_no_place() {
         ("src/Orders/Application/Errors/Refused.php", "(S5)"),
         ("src/Orders/Domain/Errors/More/Refused.php", "(S5)"),
         ("src/Shared/Application/Share.php", "(S6)"),
+        ("src/Shared/Domain/Events/OrderPlaced.php", "(S6)"),
         ("src/Security/Domain/Account.php", "(S1)"),
         ("src/Security/Api/AccountRoutes.php", "(S1)"),
     ] {
@@ -51,6 +52,7 @@ fn refuses_code_outside_the_folders_of_a_project() {
         ("helpers.php", "helpers.php"),
         ("config/app.php", "config"),
         ("lib/tools/Tool.php", "lib"),
+        ("config/app.yaml", "config"),
     ] {
         let refusals = refusals(file, "<?php");
 
@@ -70,7 +72,12 @@ fn leaves_the_files_of_tools_and_packages_alone() {
         "vendor/orbel/framework/src/Any.php",
         "tests/Orders/CancelOrderTest.php",
         "migrations/2028_01_01_orders.php",
-        "docs/README.md",
+        "docs/example.php",
+        "deploy/deploy.php",
+        "data/files/a.php",
+        "node_modules/flatted/flatted.php",
+        "build/report.php",
+        "compose.yaml",
         "src/Orders/Domain/._Order.php",
     ] {
         shop.write(file, "<?php");
@@ -106,4 +113,14 @@ fn reads_a_folder_once_when_a_link_leads_back_to_it() {
 
     let refusals = check(&shop);
     assert_eq!(refusals.lines().count(), 1, "{refusals}");
+}
+
+#[test]
+fn accepts_the_files_that_the_kernel_reads_in_security() {
+    let shop = shop();
+    for file in ["Authentication", "OutsideAccounts", "SignIn"] {
+        shop.write(&format!("src/Security/Api/{file}.php"), "<?php");
+    }
+
+    assert_accepted(&shop);
 }

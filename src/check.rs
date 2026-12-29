@@ -1,12 +1,13 @@
+mod calls;
 mod class_declaration;
 mod clock;
-mod function_call;
 mod input_output;
 mod literals;
 mod name_scope;
 mod origin;
 mod parser;
 mod php_code;
+mod randomness;
 mod reference_collector;
 mod rules;
 mod source_file;

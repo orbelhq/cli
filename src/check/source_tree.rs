@@ -6,7 +6,19 @@ use crate::check::source_file::SourceFile;
 use crate::check::violation::{Diagnostic, Violation};
 use crate::failure::Failure;
 
-const KNOWN_FOLDERS: [&str; 4] = ["src", "tests", "migrations", "vendor"];
+/// The folders of a PHP project, then those that Git ignores.
+const KNOWN_FOLDERS: [&str; 10] = [
+    "src",
+    "tests",
+    "migrations",
+    "docs",
+    "deploy",
+    "data",
+    "vendor",
+    "node_modules",
+    "build",
+    "target",
+];
 
 pub(crate) struct SourceTree {
     pub(crate) files: Vec<SourceFile>,
@@ -34,29 +46,27 @@ impl SourceTree {
 }
 
 fn misplaced_at_the_root(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
-    let mut diagnostics = Vec::new();
+    let misplaced = entries(root)?
+        .into_iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            let is_unknown = path.is_dir() && !KNOWN_FOLDERS.contains(&name.as_str());
 
-    for path in entries(root)? {
-        let name = path
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
-
-        if !KNOWN_FOLDERS.contains(&name.as_str()) && !php_files(path)?.is_empty() {
-            let violation = Violation::new(
+            (is_unknown || is_php(&path)).then_some(name)
+        })
+        .map(|name| {
+            Violation::new(
                 "S9",
-                "the code of a project is in src/, tests/ and migrations/",
-                "Move it to the layer of a domain, like src/Orders/Domain/",
-            );
-            diagnostics.push(violation.at(&name, None));
-        }
-    }
+                "the root of a project holds only src/, tests/, migrations/, docs/ and deploy/",
+                "Move its code to the layer of a domain, like src/Orders/Domain/",
+            )
+            .at(&name, None)
+        });
 
-    Ok(diagnostics)
+    Ok(misplaced.collect())
 }
 
-/// The PHP files of a folder, or the file itself.
+/// The folder can be missing: a new project has no domain.
 fn php_files(start: PathBuf) -> Result<Vec<PathBuf>, Failure> {
     let mut files = Vec::new();
     let mut waiting = vec![start];

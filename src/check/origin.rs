@@ -1,4 +1,5 @@
 use crate::check::input_output;
+use crate::check::randomness;
 use crate::check::source_file::Layer;
 
 const DOMAIN_CLASSES: [&str; 9] = [
@@ -13,7 +14,7 @@ const DOMAIN_CLASSES: [&str; 9] = [
     "Orbel\\Number\\Number",
 ];
 
-const APPLICATION_CLASSES: [&str; 22] = [
+const APPLICATION_CLASSES: [&str; 24] = [
     "Orbel\\Action\\Caller",
     "Orbel\\Action\\Page",
     "Orbel\\Action\\UnitOfWork",
@@ -28,14 +29,16 @@ const APPLICATION_CLASSES: [&str; 22] = [
     "Orbel\\Security\\Accounts",
     "Orbel\\Security\\NewSession",
     "Orbel\\Security\\NextStep",
+    "Orbel\\Security\\SignInMethod",
     "Orbel\\Security\\SignIns",
-    "Orbel\\Security\\Way",
     "Orbel\\Validation\\Between",
     "Orbel\\Validation\\Example",
     "Orbel\\Validation\\File",
     "Orbel\\Validation\\Length",
     "Orbel\\Validation\\OneOf",
     "Orbel\\Validation\\Paging",
+    "Orbel\\Webhooks\\WebhookTarget",
+    "Orbel\\Webhooks\\Webhooks",
 ];
 
 const HTTP_CLIENT: &str = "Orbel\\Http\\Http";
@@ -80,7 +83,7 @@ impl<'name> Origin<'name> {
 
         match name {
             _ if name.starts_with("Orbel\\") => Self::Kernel,
-            _ if is_randomness(name) => Self::Randomness,
+            _ if randomness::is_random_class(name) => Self::Randomness,
             _ if input_output::is_input_output(name) => Self::InputOutput,
             _ if is_library(name) => Self::Library,
             _ => Self::Php,
@@ -112,10 +115,6 @@ pub(crate) fn is_http_client(name: &str) -> bool {
 
 fn application_classes() -> impl Iterator<Item = &'static str> {
     DOMAIN_CLASSES.into_iter().chain(APPLICATION_CLASSES)
-}
-
-fn is_randomness(name: &str) -> bool {
-    name.starts_with("Random\\Engine") || name == "Random\\Randomizer"
 }
 
 fn is_library(name: &str) -> bool {

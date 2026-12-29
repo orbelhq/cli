@@ -1,18 +1,17 @@
 use std::collections::HashSet;
 
-use crate::check::clock;
+use crate::check::input_output;
 use crate::check::literals;
 use crate::check::origin::{self, Origin};
 use crate::check::php_code::{Class, ClassIndex, PhpCode, ReferenceKind};
+use crate::check::randomness;
 use crate::check::source_file::{Layer, SourceFile};
 use crate::check::violation::{Diagnostic, Violation};
 
 /// What can write, so what a read cannot use.
-const WRITERS: [&str; 4] = [
-    "Orbel\\Action\\UnitOfWork",
+const WRITERS: [&str; 2] = [
     "Orbel\\Persistence\\Connection",
     "Orbel\\Persistence\\Database",
-    "PDO",
 ];
 
 pub(crate) fn check(
@@ -53,7 +52,7 @@ struct Checker<'check> {
 }
 
 impl Checker<'_> {
-    /// A file of `Api/` holds declarations, and no class.
+    /// The routes, listeners and schedules of `Api/` are instructions, without a class.
     fn missing_class(&self, code: &PhpCode) -> Option<Diagnostic> {
         (self.file.layer != Layer::Api && code.classes.is_empty()).then(|| {
             Violation::new(
@@ -92,7 +91,7 @@ impl Checker<'_> {
                 .dependency(name)
                 .or_else(|| self.writer_in_a_read(name)),
             ReferenceKind::ClassMember { class, member } => self.class_member(class, member),
-            ReferenceKind::Function(name) if clock::is_random(name) => {
+            ReferenceKind::Function(name) if randomness::is_random_function(name) => {
                 self.randomness(&format!("{name}()"))
             }
             ReferenceKind::Import(name) | ReferenceKind::Function(name) => self.dependency(name),
@@ -138,7 +137,7 @@ impl Checker<'_> {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 
-        let is_another_action = (self.file.layer == Layer::Application || self.file.is_queries())
+        let is_another_action = self.file.layer != Layer::Api
             && name != self.file.expected_class()
             && self.classes.is_action(name);
 
@@ -167,7 +166,9 @@ impl Checker<'_> {
 
     fn writer_in_a_read(&self, name: &str) -> Option<Violation> {
         let can_write = WRITERS.contains(&name)
+            || name.ends_with("UnitOfWork")
             || name.ends_with("Repository")
+            || input_output::is_database(name)
             || self.classes.is_aggregate(name);
 
         (self.file.is_queries() && can_write).then(|| {

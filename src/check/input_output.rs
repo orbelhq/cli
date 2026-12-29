@@ -1,60 +1,67 @@
-/// The functions and classes of PHP that begin so reach a file, the network, a database or another program.
-const PREFIXES: [&str; 62] = [
+/// The functions and classes of PHP that reach a file, the network, a request or another program.
+const NAMES: [&str; 70] = [
+    "checkdnsrr",
     "chmod",
     "copy",
-    "curl",
-    "dba_",
-    "directory",
-    "dns_",
+    "dir",
+    "directoryiterator",
     "error_log",
     "exec",
-    "file",
+    "filesystemiterator",
+    "filter_input",
+    "filter_input_array",
     "fopen",
     "fsockopen",
-    "ftp_",
     "get_headers",
     "getenv",
-    "gethostby",
+    "gethostbyaddr",
+    "gethostbyname",
+    "gethostbynamel",
+    "getimagesize",
+    "getmxrr",
     "glob",
+    "globiterator",
+    "gzfile",
+    "gzopen",
+    "hash_file",
+    "hash_hmac_file",
     "header",
     "http_response_code",
-    "ldap_",
+    "include",
+    "is_dir",
+    "is_executable",
+    "is_file",
+    "is_link",
+    "is_readable",
+    "is_writable",
+    "is_writeable",
+    "link",
+    "lstat",
     "mail",
     "mb_send_mail",
-    "memcache",
+    "md5_file",
     "mkdir",
-    "mongodb\\",
-    "mysqli",
-    "oci_",
-    "odbc_",
+    "move_uploaded_file",
     "opendir",
     "openlog",
     "parse_ini_file",
     "passthru",
-    "pdo",
-    "pfsockopen",
-    "pg_",
-    "pgsql\\",
     "popen",
-    "proc_open",
     "putenv",
     "readfile",
+    "readgzfile",
     "recursivedirectoryiterator",
-    "redis",
     "rename",
+    "request_parse_body",
     "rmdir",
     "scandir",
-    "session",
     "setcookie",
     "setrawcookie",
+    "sha1_file",
     "shell_exec",
     "simplexml_load_file",
     "soapclient",
-    "socket",
-    "splfile",
-    "sqlite3",
-    "stream_context",
-    "stream_socket",
+    "stat",
     "symlink",
     "syslog",
     "system",
@@ -62,6 +69,37 @@ const PREFIXES: [&str; 62] = [
     "tmpfile",
     "touch",
     "unlink",
+    "ziparchive",
+];
+
+/// Those of one extension share the beginning of their names.
+const EXTENSIONS: [&str; 15] = [
+    "curl_",
+    "dba_",
+    "dns_",
+    "file",
+    "ftp_",
+    "ldap_",
+    "memcache",
+    "pfsockopen",
+    "proc_",
+    "redis",
+    "session",
+    "socket",
+    "splfile",
+    "stream_context",
+    "stream_socket",
+];
+
+const DATABASE_EXTENSIONS: [&str; 8] = [
+    "mongodb\\",
+    "mysqli",
+    "oci_",
+    "odbc_",
+    "pdo",
+    "pg_",
+    "pgsql\\",
+    "sqlite3",
 ];
 
 const SUPERGLOBALS: [&str; 9] = [
@@ -71,7 +109,19 @@ const SUPERGLOBALS: [&str; 9] = [
 pub(crate) fn is_input_output(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
 
-    PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+    NAMES.contains(&name.as_str())
+        || EXTENSIONS
+            .iter()
+            .any(|extension| name.starts_with(extension))
+        || is_database(&name)
+}
+
+pub(crate) fn is_database(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+
+    DATABASE_EXTENSIONS
+        .iter()
+        .any(|extension| name.starts_with(extension))
 }
 
 pub(crate) fn is_superglobal(variable: &str) -> bool {

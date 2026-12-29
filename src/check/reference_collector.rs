@@ -4,14 +4,14 @@ use std::ops::ControlFlow;
 use php_ast::Span;
 use php_ast::owned::visitor::{OwnedVisitor, walk_owned_expr, walk_owned_stmt};
 use php_ast::owned::{
-    Arg, CallableCreateKind, ClassDecl, Expr, ExprKind, Ident, Name, NamespaceBody, NewExpr,
-    Program, Stmt, StmtKind, TraitAdaptation, UseDecl,
+    Arg, CallableCreateKind, ClassDecl, Expr, ExprKind, Ident, Name, NamespaceBody, Program, Stmt,
+    StmtKind, TraitAdaptation, UseDecl,
 };
 use php_rs_parser::source_map::SourceMap;
 
 use crate::check::name_scope::NameScope;
 use crate::check::php_code::{Class, PhpCode, Reference, ReferenceKind};
-use crate::check::{class_declaration, clock, function_call, input_output, literals, parser};
+use crate::check::{calls, class_declaration, input_output, literals, parser};
 
 pub(crate) fn collect(program: &Program, source_map: &SourceMap) -> PhpCode {
     let mut collector = ReferenceCollector {
@@ -68,13 +68,14 @@ impl OwnedVisitor for ReferenceCollector<'_> {
                 return self.class_member(&access.class, &access.member);
             }
             ExprKind::StaticMethodCall(call) => {
+                self.date(&call.class, Some(&call.method), &call.args);
                 self.class_member(&call.class, &call.method)?;
                 return call.args.iter().try_for_each(|arg| self.visit_arg(arg));
             }
             ExprKind::ShellExec(_) => self.php_function(expression.span, "shell_exec"),
-            ExprKind::Include(..) => self.php_function(expression.span, "file include"),
+            ExprKind::Include(..) => self.php_function(expression.span, "include"),
             ExprKind::Variable(name) => self.variable(expression.span, name),
-            ExprKind::New(new) => self.new_date(new),
+            ExprKind::New(new) => self.date(&new.class, None, &new.args),
             ExprKind::AnonymousClass(class) => self.parents(class)?,
             _ => self.literal(expression),
         }
@@ -143,7 +144,7 @@ impl ReferenceCollector<'_> {
         if let Some(kind) = self
             .scope
             .function(name)
-            .and_then(|function| function_call::reference(function, arguments))
+            .and_then(|function| calls::function_reference(function, arguments))
         {
             self.add(name.span, kind);
         }
@@ -199,18 +200,17 @@ impl ReferenceCollector<'_> {
         self.scope.class(name)
     }
 
-    fn new_date(&mut self, new: &NewExpr) {
-        let ExprKind::Name(name) = &new.class.kind else {
+    fn date(&mut self, class: &Expr, method: Option<&Expr>, arguments: &[Arg]) {
+        let ExprKind::Name(name) = &class.kind else {
             return;
         };
 
-        if let Some(class) = self.scope.class(name)
-            && clock::creates_the_current_date(&class, &new.args)
+        if let Some(kind) = self
+            .scope
+            .class(name)
+            .and_then(|class| calls::date_reference(&class, method, arguments))
         {
-            self.add(
-                name.span,
-                ReferenceKind::CurrentTime(format!("new {class}")),
-            );
+            self.add(name.span, kind);
         }
     }
 

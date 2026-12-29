@@ -10,8 +10,11 @@ fn keeps_input_and_output_out_of_the_business() {
         ("fopen('/tmp/a', 'r');", "fopen"),
         ("copy('a', 'b');", "copy"),
         ("new \\SplFileObject('a');", "SplFileObject"),
-        ("include 'other.php';", "file include"),
+        ("include 'other.php';", "cannot use include."),
         ("$files = `ls`;", "shell_exec"),
+        ("filter_input(INPUT_GET, 'name');", "filter_input"),
+        ("is_file('a');", "is_file"),
+        ("dir('a');", "dir"),
         ("getenv('HOME');", "getenv"),
         ("$name = $_GET['name'];", "$_GET"),
         ("$time = $_SERVER['REQUEST_TIME'];", "$_SERVER"),
@@ -42,6 +45,7 @@ fn accepts_what_stays_in_the_memory_of_the_program() {
         "$valid = filter_var('1', FILTER_VALIDATE_INT);",
         "try {} catch (\\Random\\RandomException) {}",
         "$price = new \\BcMath\\Number('1.5');",
+        "$folder = dirname('a/b'); $stay = basename('a/b');",
         "throw new \\Exception('a');",
     ] {
         shop.write(ACTION, &action("", code));

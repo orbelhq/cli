@@ -49,14 +49,16 @@ impl SourceFile {
                 "a file of src/ is in a domain",
                 "Move it to the layer of a domain, like src/Orders/Domain/",
             )),
-            ["Shared", rest @ ..] if rest.first() != Some(&"Domain") => Err(Violation::new(
-                "S6",
-                "src/Shared/ holds only Domain/, for a value that several domains share",
-                "Move the file to the domain that needs it",
-            )),
+            ["Shared", rest @ ..] if !matches!(rest, ["Domain", _] | ["Domain", "Errors", _]) => {
+                Err(Violation::new(
+                    "S6",
+                    "src/Shared/ holds only Domain/, for a value that several domains share",
+                    "Move the file to the domain that needs it",
+                ))
+            }
             ["Security", rest @ ..] if !is_in_security(rest) => Err(Violation::new(
                 "S1",
-                "src/Security/ belongs to the kernel, and holds only Api/Authentication.php, Api/SignIn.php and Infrastructure/",
+                "src/Security/ belongs to the kernel, and holds only Api/Authentication.php, Api/SignIn.php, Api/OutsideAccounts.php and Infrastructure/",
                 "Move the file to a domain with its own name, like src/Accounts/",
             )),
             [domain, layer, rest @ ..] => Self::in_layer(path, domain, (layer, rest)),
@@ -115,6 +117,9 @@ fn no_layer() -> Violation {
 fn is_in_security(rest: &[&str]) -> bool {
     matches!(
         rest,
-        ["Api", "Authentication.php" | "SignIn.php"] | ["Infrastructure", _]
+        [
+            "Api",
+            "Authentication.php" | "OutsideAccounts.php" | "SignIn.php"
+        ] | ["Infrastructure", _]
     )
 }

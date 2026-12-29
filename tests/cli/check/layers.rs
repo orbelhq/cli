@@ -88,7 +88,7 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
     let import = "use Orbel\\Action\\{Page, UnitOfWork, View};\nuse Orbel\\Files\\Files;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Number\\Number;\n\
-        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\Accounts;\nuse Orbel\\Validation\\Length;";
+        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\Accounts;\nuse Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
     shop.write(
         ACTION,
         &action(import, "Log::info('order.cancelled', 'Order cancelled');"),
@@ -100,8 +100,8 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
 #[test]
 fn lets_an_action_open_a_session_after_its_own_proof() {
     let shop = shop();
-    let import = "use Orbel\\Security\\{NewSession, NextStep, SignIns, Way};";
-    shop.write(ACTION, &action(import, "new Way('badge');"));
+    let import = "use Orbel\\Security\\{NewSession, NextStep, SignInMethod, SignIns};";
+    shop.write(ACTION, &action(import, "new SignInMethod('badge');"));
 
     assert_accepted(&shop);
 }

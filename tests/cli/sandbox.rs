@@ -30,7 +30,7 @@ impl Sandbox {
         );
         sandbox.write("vendor/orbel/framework/bin/console.php", script);
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
-        sandbox.write_program("bin/frankenphp", TOOL);
+        sandbox.write_program("vendor/bin/frankenphp", TOOL);
 
         sandbox
     }
@@ -79,7 +79,7 @@ impl Sandbox {
     pub(crate) fn orbel(&self, words: &[&str]) -> Command {
         let path = format!(
             "{}:{}",
-            self.path("bin").display(),
+            self.path("vendor/bin").display(),
             env::var("PATH").unwrap()
         );
         let mut command = Command::new(env!("CARGO_BIN_EXE_orbel"));

@@ -19,6 +19,13 @@ fn keeps_the_time_out_of_the_business() {
         "getdate();",
         "mktime(12);",
         "strtotime('tomorrow');",
+        "new \\DateTimeImmutable('now +1000 days');",
+        "new \\DateTimeImmutable('12:00:00.000000');",
+        "new \\DateTimeImmutable(\"+$days days\");",
+        "new \\DateTimeImmutable('+' . $days . ' days');",
+        "\\DateTimeImmutable::createFromFormat('Y-m-d', '2028-01-01');",
+        "\\DateTimeImmutable::createFromFormat('H:i', '10:00');",
+        "date_create_immutable_from_format('Y-m-d', '2028-01-01');",
     ] {
         assert_refused(ENTITY, &entity("", code), &["the time", "(C7)"]);
         assert_refused(ACTION, &action("", code), &["the time", "(C7)"]);
@@ -47,6 +54,14 @@ fn accepts_a_date_that_is_written_or_received() {
         "new \\DateTimeImmutable('01/31/2028');",
         "new \\DateTimeImmutable('@0');",
         "new \\DateTimeImmutable($now);",
+        "new \\DateTimeImmutable(\"$year-01-01\");",
+        "new \\DateTimeImmutable('01.12.2028');",
+        "new \\DateTimeImmutable('2028-01-01T10:00:00+00:00');",
+        "\\DateTimeImmutable::createFromFormat('!Y-m-d', '2028-01-01');",
+        "\\DateTimeImmutable::createFromFormat('Y-m-d H:i', '2028-01-01 10:00');",
+        "\\DateTimeImmutable::createFromFormat('U', '0');",
+        "\\DateTimeImmutable::createFromFormat(\\DATE_ATOM, $text);",
+        "date(...$parts);",
         "date('Y', $seconds);",
         "gmdate('c', 0);",
         "getdate($seconds);",
