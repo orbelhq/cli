@@ -68,7 +68,7 @@ impl Violation {
 
     pub(crate) fn not_a_guard(name: &str) -> Self {
         Self::new(
-            "S4",
+            "J53",
             format!("->guard() takes a guard, and {name} is not one"),
             "Give it a class of Application/ that implements Orbel\\Security\\Guard",
         )

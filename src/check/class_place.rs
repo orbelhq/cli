@@ -2,6 +2,13 @@ use crate::check::php_code::{Class, ClassIndex, PhpCode};
 use crate::check::source_file::SourceFile;
 use crate::check::violation::{Diagnostic, Violation};
 
+/// The parents of what the business refuses.
+const REFUSALS: [&str; 3] = [
+    "\\Domain\\Error\\Invalid",
+    "\\Domain\\Error\\Conflict",
+    "\\Domain\\Error\\Missing",
+];
+
 pub(crate) fn check_class(
     file: &SourceFile,
     class: &Class,
@@ -14,6 +21,18 @@ pub(crate) fn check_class(
             "N1",
             format!("this file holds {}", class.name),
             format!("By its place, it holds only {expected}: move or rename one of them"),
+        ));
+    }
+
+    let is_refusal = REFUSALS
+        .iter()
+        .any(|parent| classes.descends_from(&class.name, parent));
+
+    if is_refusal && !file.is_among_the_errors() {
+        return Some(Violation::new(
+            "S5",
+            "a refusal of the business stays in Domain/Errors/",
+            format!("Move the file to src/{}/Domain/Errors/", file.domain),
         ));
     }
 

@@ -1,4 +1,6 @@
-use crate::check::shop::{ACTION, ROUTES, action, assert_accepted, check, routes, shop};
+use crate::check::shop::{
+    ACTION, ROUTES, action, assert_accepted, assert_refused, check, routes, shop,
+};
 use crate::sandbox::Sandbox;
 
 const IMPORT: &str = "use App\\Users\\Application\\TeamOnly;";
@@ -37,16 +39,61 @@ fn lets_a_route_name_the_guard_of_another_domain() {
 }
 
 #[test]
-fn lets_a_guard_receive_its_interface_from_its_parent() {
+fn lets_a_guard_go_through_the_classes_and_interfaces_of_its_project() {
     let shop = shop_with_a_guard("Application", "extends RoleOnly");
-    shop.write(
-        "src/Users/Application/RoleOnly.php",
-        "<?php namespace App\\Users\\Application; use Orbel\\Security\\Guard; \
-         abstract class RoleOnly implements Guard {}",
-    );
+    for (file, declaration) in [
+        ("RoleOnly", "abstract class RoleOnly extends PersonOnly {}"),
+        (
+            "PersonOnly",
+            "abstract class PersonOnly implements PersonGuard {}",
+        ),
+        (
+            "PersonGuard",
+            "interface PersonGuard extends \\Orbel\\Security\\Guard {}",
+        ),
+    ] {
+        shop.write(
+            &format!("src/Users/Application/{file}.php"),
+            &format!("<?php namespace App\\Users\\Application; {declaration}"),
+        );
+    }
     shop.write(ROUTES, &guarded_route(IMPORT, "TeamOnly"));
 
     assert_accepted(&shop);
+}
+
+#[test]
+fn refuses_beside_a_guard_the_import_of_another_class() {
+    let shop = shop_with_a_guard("Application", "implements Guard");
+    let imports = format!("{IMPORT}\nuse App\\Products\\Application\\ListProducts;");
+    shop.write(ROUTES, &guarded_route(&imports, "TeamOnly"));
+
+    let refusals = check(&shop);
+    assert_eq!(refusals.matches("(S4)").count(), 1, "{refusals}");
+    assert!(refusals.contains("ListProducts"), "{refusals}");
+}
+
+#[test]
+fn keeps_the_rules_of_a_layer_for_what_a_guard_receives() {
+    for class in ["App\\Orders\\Infrastructure\\Login", "Doctrine\\Login"] {
+        assert_refused(
+            ROUTES,
+            &guarded_route(&format!("use {class};"), "Login"),
+            &[class, "(S3)"],
+        );
+    }
+}
+
+#[test]
+fn refuses_a_class_of_its_own_domain_that_is_not_a_guard() {
+    assert_refused(
+        ROUTES,
+        &guarded_route("", "CancelOrder"),
+        &[
+            "->guard() takes a guard, and App\\Orders\\Application\\CancelOrder is",
+            "(J53)",
+        ],
+    );
 }
 
 #[test]
@@ -67,7 +114,7 @@ fn says_once_that_an_imported_class_is_not_a_guard() {
     shop.write(ROUTES, &guarded_route(IMPORT, "TeamOnly"));
 
     let refusals = check(&shop);
-    assert_eq!(refusals.matches("(S4)").count(), 1, "{refusals}");
+    assert_eq!(refusals.matches("(J53)").count(), 1, "{refusals}");
     assert!(refusals.contains("->guard() takes a guard"), "{refusals}");
 }
 
@@ -81,7 +128,7 @@ fn refuses_in_a_guard_what_is_not_one() {
         let refusals = check(&shop);
         assert!(
             refusals.contains("->guard() takes a guard, and App\\Users")
-                && refusals.contains("(S4)"),
+                && refusals.contains("(J53)"),
             "{refusals}"
         );
     }

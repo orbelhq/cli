@@ -1,5 +1,4 @@
-use std::collections::HashMap;
-use std::iter;
+use std::collections::{HashMap, HashSet};
 
 use crate::check::origin::Origin;
 use crate::check::source_file::Layer;
@@ -30,7 +29,13 @@ impl PhpCode {
 pub(crate) struct Class {
     pub(crate) line: u32,
     pub(crate) name: String,
+    pub(crate) definition: Definition,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Definition {
     pub(crate) parent: Option<String>,
+    /// Those that a class implements, or that an interface extends.
     pub(crate) interfaces: Vec<String>,
     pub(crate) has_run_method: bool,
 }
@@ -84,7 +89,7 @@ impl<'code> ClassIndex<'code> {
             && self
                 .by_name
                 .get(name)
-                .is_some_and(|class| class.has_run_method)
+                .is_some_and(|class| class.definition.has_run_method)
     }
 
     pub(crate) fn is_identifier(&self, name: &str) -> bool {
@@ -97,35 +102,45 @@ impl<'code> ClassIndex<'code> {
 
     /// A provider of webhooks that signs in its own way.
     pub(crate) fn is_webhook_signature(&self, name: &str) -> bool {
-        self.implements(name, "\\WebhookSignature")
+        self.descends_from(name, "\\WebhookSignature")
     }
 
     pub(crate) fn is_guard(&self, name: &str) -> bool {
-        is_in_the_application(name) && self.implements(name, "\\Security\\Guard")
+        is_in_the_application(name) && self.descends_from(name, "\\Security\\Guard")
     }
 
-    fn implements(&self, name: &str, end_of_interface: &str) -> bool {
-        self.with_its_parents(name)
-            .flat_map(|class| &class.interfaces)
-            .any(|interface| {
-                interface.starts_with("Orbel\\") && interface.ends_with(end_of_interface)
-            })
-    }
-
-    fn with_its_parents(&self, name: &str) -> impl Iterator<Item = &'code Class> {
-        let class_named = |name: &str| self.by_name.get(name).copied();
-
-        iter::successors(class_named(name), move |class| {
-            class_named(class.parent.as_deref()?)
-        })
+    pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {
+        let mut pending = vec![name];
         // Two classes that extend each other would never end.
-        .take(self.by_name.len())
+        let mut visited = HashSet::new();
+
+        while let Some(name) = pending.pop() {
+            if name.starts_with("Orbel\\") && name.ends_with(end_of_name) {
+                return true;
+            }
+
+            if visited.insert(name) {
+                pending.extend(self.parents(name));
+            }
+        }
+
+        false
+    }
+
+    fn parents(&self, name: &str) -> impl Iterator<Item = &'code str> {
+        self.by_name.get(name).into_iter().flat_map(|class| {
+            let Definition {
+                parent, interfaces, ..
+            } = &class.definition;
+
+            parent.iter().chain(interfaces).map(String::as_str)
+        })
     }
 
     fn extends(&self, name: &str, parent: &str) -> bool {
         self.by_name
             .get(name)
-            .is_some_and(|class| class.parent.as_deref() == Some(parent))
+            .is_some_and(|class| class.definition.parent.as_deref() == Some(parent))
     }
 }
 

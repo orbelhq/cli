@@ -114,12 +114,16 @@ impl Checker<'_> {
     }
 
     fn check_guard(&self, name: &str) -> Option<Violation> {
-        match Origin::of(name) {
-            Origin::Project { domain, .. } if domain != self.file.domain => {
-                (!self.classes.is_guard(name)).then(|| Violation::not_a_guard(name))
-            }
-            _ => self.check_dependency(name),
-        }
+        let Origin::Project { domain, .. } = Origin::of(name) else {
+            return self.check_dependency(name);
+        };
+
+        // Only the guard of another domain has an exception to the rules of the layers.
+        let forbidden = (domain == self.file.domain)
+            .then(|| self.check_dependency(name))
+            .flatten();
+
+        forbidden.or_else(|| (!self.classes.is_guard(name)).then(|| Violation::not_a_guard(name)))
     }
 
     fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {

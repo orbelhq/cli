@@ -10,7 +10,7 @@ use php_ast::owned::{
 use php_rs_parser::source_map::SourceMap;
 
 use crate::check::name_scope::NameScope;
-use crate::check::php_code::{Class, PhpCode, Reference, ReferenceKind};
+use crate::check::php_code::{Class, Definition, PhpCode, Reference, ReferenceKind};
 use crate::check::{calls, class_declaration, input_output, literals, parser};
 
 mod class_names;
@@ -42,10 +42,16 @@ impl OwnedVisitor for ReferenceCollector<'_> {
 
         match &statement.kind {
             StmtKind::Use(imports) => self.import(imports),
-            StmtKind::Class(class) => self.declare(class.name.as_ref(), Some(class)),
-            StmtKind::Interface(interface) => self.declare(Some(&interface.name), None),
-            StmtKind::Trait(r#trait) => self.declare(Some(&r#trait.name), None),
-            StmtKind::Enum(r#enum) => self.declare(Some(&r#enum.name), None),
+            StmtKind::Class(class) => {
+                let definition = class_declaration::of_class(class, &self.scope);
+                self.declare(class.name.as_ref(), definition);
+            }
+            StmtKind::Interface(interface) => {
+                let definition = class_declaration::of_interface(interface, &self.scope);
+                self.declare(Some(&interface.name), definition);
+            }
+            StmtKind::Trait(r#trait) => self.declare(Some(&r#trait.name), Definition::default()),
+            StmtKind::Enum(r#enum) => self.declare(Some(&r#enum.name), Definition::default()),
             _ => {}
         }
 
@@ -106,7 +112,7 @@ impl ReferenceCollector<'_> {
         }
     }
 
-    fn declare(&mut self, name: Option<&Ident>, class: Option<&ClassDecl>) {
+    fn declare(&mut self, name: Option<&Ident>, definition: Definition) {
         let Some((name, complete)) =
             name.and_then(|name| Some((name, self.scope.qualified_name(name)?)))
         else {
@@ -116,11 +122,7 @@ impl ReferenceCollector<'_> {
         self.code.classes.push(Class {
             line: parser::line_of(name.span, self.source_map),
             name: complete,
-            parent: class.and_then(|class| class_declaration::parent(class, &self.scope)),
-            interfaces: class.map_or_else(Vec::new, |class| {
-                class_declaration::interfaces(class, &self.scope)
-            }),
-            has_run_method: class.is_some_and(class_declaration::has_run_method),
+            definition,
         });
     }
 

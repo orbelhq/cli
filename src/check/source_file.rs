@@ -97,6 +97,11 @@ impl SourceFile {
                 && self.path.ends_with("/Channels.php")
     }
 
+    pub(crate) fn is_among_the_errors(&self) -> bool {
+        self.path
+            .starts_with(&format!("src/{}/Domain/Errors/", self.domain))
+    }
+
     pub(crate) fn is_queries(&self) -> bool {
         self.layer == Layer::Infrastructure && self.path.ends_with("Queries.php")
     }
@@ -124,7 +129,7 @@ fn misplaced_errors_or_events(domain: &str, layer: Layer, rest: &[&str]) -> Opti
     Some(Violation::new(
         "S5",
         "Errors/ and Events/ stay directly in Domain/",
-        format!("Move the file to src/{domain}/Domain/{folder}/"),
+        format!("Move the file to src/{domain}/Domain/{folder}/, or rename the folder"),
     ))
 }
 
