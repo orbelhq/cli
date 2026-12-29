@@ -1,0 +1,193 @@
+use crate::check::shop::{
+    ACTION, ENTITY, QUERIES, ROUTES, action, assert_accepted, assert_refused, entity, queries,
+    refusals, routes, shop,
+};
+
+fn assert_keeps_out_of_the_domain(import: &str, code: &str, name: &str) {
+    let refusals = refusals(ENTITY, &entity(import, code));
+
+    assert!(
+        refusals.contains(name) && refusals.contains("(S3)"),
+        "no {name} in: {refusals}"
+    );
+}
+
+#[test]
+fn refuses_what_the_domain_imports() {
+    for (import, name) in [
+        ("use Orbel\\Http\\Http;", "Orbel\\Http\\Http"),
+        (
+            "use Orbel\\Observability\\Log;",
+            "Orbel\\Observability\\Log",
+        ),
+        (
+            "use Orbel\\{Persistence\\Reads as R, Domain\\ListOf};",
+            "Orbel\\Persistence\\Reads",
+        ),
+        ("use Orbel\\Domain\\Uuid7;", "Orbel\\Domain\\Uuid7"),
+        ("use Ramsey\\Uuid\\Uuid;", "Ramsey\\Uuid\\Uuid"),
+    ] {
+        assert_keeps_out_of_the_domain(import, "", name);
+    }
+}
+
+#[test]
+fn refuses_what_the_domain_names_without_importing_it() {
+    for (code, name) in [
+        (
+            "\\Orbel\\Observability\\Log::info('a', 'b');",
+            "Orbel\\Observability\\Log",
+        ),
+        (
+            "\\App\\Orders\\Infrastructure\\SqlOrderRepository::class;",
+            "SqlOrderRepository",
+        ),
+        (
+            "$class = 'App\\Orders\\Infrastructure\\SqlOrderRepository';",
+            "SqlOrderRepository",
+        ),
+        ("\\App\\Orders\\Application\\ShipOrder::class;", "ShipOrder"),
+        ("new class extends \\PDO {};", "PDO"),
+    ] {
+        assert_keeps_out_of_the_domain("", code, name);
+    }
+}
+
+#[test]
+fn keeps_http_sql_and_settings_out_of_the_application() {
+    for (import, code, name) in [
+        (
+            "use Orbel\\Http\\Http;",
+            "Http::get('https://a.b');",
+            "Orbel\\Http\\Http",
+        ),
+        ("", "\\Orbel\\Http\\Http::fake();", "Orbel\\Http\\Http"),
+        (
+            "use Orbel\\Persistence\\Database;",
+            "",
+            "Orbel\\Persistence\\Database",
+        ),
+        (
+            "use Orbel\\Config\\Settings;",
+            "",
+            "Orbel\\Config\\Settings",
+        ),
+        (
+            "use App\\Orders\\Infrastructure\\SqlOrderRepository;",
+            "",
+            "SqlOrderRepository",
+        ),
+        ("use Stripe\\StripeClient;", "", "Stripe\\StripeClient"),
+    ] {
+        assert_refused(ACTION, &action(import, code), &[name, "(S3)"]);
+    }
+}
+
+#[test]
+fn accepts_the_words_that_the_kernel_gives_to_an_action() {
+    let shop = shop();
+    let import = "use Orbel\\Action\\{Page, UnitOfWork, View};\nuse Orbel\\Files\\Files;\n\
+        use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Number\\Number;\n\
+        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\Accounts;\nuse Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
+    shop.write(
+        ACTION,
+        &action(import, "Log::info('order.cancelled', 'Order cancelled');"),
+    );
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn lets_an_action_open_a_session_after_its_own_proof() {
+    let shop = shop();
+    let import = "use Orbel\\Security\\{NewSession, NextStep, SignInMethod, SignIns};";
+    shop.write(ACTION, &action(import, "new SignInMethod('badge');"));
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn judges_an_imported_namespace_by_what_it_names() {
+    let shop = shop();
+    let import = "use Orbel\\Validation;";
+    shop.write(ACTION, &action(import, "new Validation\\Length(1);"));
+    assert_accepted(&shop);
+
+    assert_refused(
+        ACTION,
+        &action("use Orbel\\Persistence;", ""),
+        &["Orbel\\Persistence", "(S3)"],
+    );
+}
+
+#[test]
+fn keeps_the_http_client_in_the_infrastructure() {
+    assert_refused(
+        ROUTES,
+        &routes("use Orbel\\Http\\Http;"),
+        &["an HTTP call", "(C24)"],
+    );
+    assert_refused(
+        QUERIES,
+        &queries("\\Orbel\\Http\\Http::fake();"),
+        &["Http::fake()", "(C24)"],
+    );
+}
+
+#[test]
+fn keeps_the_infrastructure_out_of_the_api() {
+    for (import, name) in [
+        (
+            "use Orbel\\Persistence\\Reads;",
+            "Orbel\\Persistence\\Reads",
+        ),
+        (
+            "use App\\Orders\\Infrastructure\\SqlOrderQueries;",
+            "SqlOrderQueries",
+        ),
+        ("use Stripe\\StripeClient;", "Stripe\\StripeClient"),
+    ] {
+        assert_refused(ROUTES, &routes(import), &[name, "(S3)"]);
+    }
+}
+
+#[test]
+fn keeps_the_api_out_of_the_infrastructure() {
+    let content = queries("return \\App\\Orders\\Api\\OrderRoutes::class;");
+
+    assert_refused(
+        QUERIES,
+        &content,
+        &["App\\Orders\\Api\\OrderRoutes", "(S3)"],
+    );
+}
+
+#[test]
+fn lets_the_channels_name_their_providers() {
+    let shop = shop();
+    shop.write(
+        "src/Notifications/Infrastructure/OrangeSms.php",
+        "<?php namespace App\\Notifications\\Infrastructure; final class OrangeSms implements \\Orbel\\Notifications\\SmsProvider {}",
+    );
+    shop.write(
+        "src/Notifications/Api/Channels.php",
+        "<?php use App\\Notifications\\Infrastructure\\OrangeSms; Orbel\\Notifications\\Channel::sms(OrangeSms::class);",
+    );
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn lets_a_webhook_name_its_signature() {
+    let shop = shop();
+    shop.write(
+        "src/Orders/Infrastructure/BankSignature.php",
+        "<?php namespace App\\Orders\\Infrastructure; final class BankSignature implements \\Orbel\\Webhooks\\WebhookSignature {}",
+    );
+    shop.write(
+        ROUTES,
+        &routes("use App\\Orders\\Infrastructure\\BankSignature;\n$webhook->signedBy(BankSignature::class);"),
+    );
+
+    assert_accepted(&shop);
+}
