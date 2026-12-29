@@ -74,7 +74,9 @@ impl OwnedVisitor for ReferenceCollector<'_> {
                 return self.class_member(&access.class, &access.member);
             }
             ExprKind::StaticMethodCall(call) => return self.static_method_call(call),
-            ExprKind::MethodCall(call) => return self.method_call(call),
+            ExprKind::MethodCall(call) | ExprKind::NullsafeMethodCall(call) => {
+                return self.method_call(call);
+            }
             ExprKind::ShellExec(_) | ExprKind::Include(..) => self.language_construct(expression),
             ExprKind::Variable(name) => self.variable(expression.span, name),
             ExprKind::New(new) => self.date(&new.class, None, &new.args),
@@ -111,7 +113,7 @@ impl ReferenceCollector<'_> {
         DeclarationReader {
             scope: &self.scope,
             source_map: self.source_map,
-            name: name.and_then(|name| self.scope.qualified_name(name)),
+            class_name: name.and_then(|name| self.scope.qualified_name(name)),
         }
     }
 

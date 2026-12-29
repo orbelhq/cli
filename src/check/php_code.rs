@@ -4,6 +4,7 @@ use crate::check::origin::Origin;
 use crate::check::source_file::Layer;
 
 const IDENTIFIER: &str = "Orbel\\Domain\\Identifier";
+const VALUE: &str = "Orbel\\Domain\\ValueObject";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
 
 /// What the rules need to know of a PHP file.
@@ -52,7 +53,7 @@ pub(crate) struct NamedType {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Role {
     Field(String),
-    /// What the method `save` receives.
+    /// What the method `save` receives first.
     Saved,
     /// What the method `run` returns.
     Returned,
@@ -123,22 +124,30 @@ impl<'code> ClassIndex<'code> {
         self.descends_from(name, AGGREGATE)
     }
 
+    /// What a table keeps: an aggregate, its entities and its values.
+    pub(crate) fn is_stored(&self, name: &str) -> bool {
+        self.is_entity(name) || self.is_value(name)
+    }
+
     /// An aggregate, or what it holds with its own identifier, like `Line` and `LineId`.
     pub(crate) fn is_entity(&self, name: &str) -> bool {
-        self.is_aggregate(name) || self.has_its_own_identifier(name)
+        self.is_aggregate(name) || !self.is_value(name) && self.has_its_own_identifier(name)
+    }
+
+    fn is_value(&self, name: &str) -> bool {
+        self.descends_from(name, VALUE)
     }
 
     fn has_its_own_identifier(&self, name: &str) -> bool {
-        let identifier = format!("{name}Id");
+        let identifier = format!("{}Id", short_name(name));
 
-        self.is_identifier(&identifier)
-            && self.by_name.get(name).is_some_and(|class| {
-                class
-                    .definition
-                    .types
-                    .iter()
-                    .any(|named| matches!(named.role, Role::Field(_)) && named.name == identifier)
+        self.by_name.get(name).is_some_and(|class| {
+            class.definition.types.iter().any(|named| {
+                matches!(named.role, Role::Field(_))
+                    && short_name(&named.name) == identifier
+                    && self.is_identifier(&named.name)
             })
+        })
     }
 
     /// A provider of webhooks that signs in its own way.
@@ -177,6 +186,10 @@ impl<'code> ClassIndex<'code> {
             parent.iter().chain(interfaces).map(String::as_str)
         })
     }
+}
+
+pub(crate) fn short_name(name: &str) -> &str {
+    name.rsplit('\\').next().unwrap_or(name)
 }
 
 fn is_in_the_application(name: &str) -> bool {

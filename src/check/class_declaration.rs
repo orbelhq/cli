@@ -16,7 +16,7 @@ pub(crate) struct DeclarationReader<'file> {
     pub(crate) scope: &'file NameScope,
     pub(crate) source_map: &'file SourceMap,
     /// What `self` means.
-    pub(crate) name: Option<String>,
+    pub(crate) class_name: Option<String>,
 }
 
 impl DeclarationReader<'_> {
@@ -80,7 +80,7 @@ impl DeclarationReader<'_> {
     fn class_of(&self, hint: &TypeHint) -> Option<String> {
         match &hint.kind {
             TypeHintKind::Named(name) => self.scope.class(name),
-            TypeHintKind::Keyword(BuiltinType::Self_, _) => self.name.clone(),
+            TypeHintKind::Keyword(BuiltinType::Self_, _) => self.class_name.clone(),
             _ => None,
         }
     }
@@ -124,7 +124,6 @@ fn properties(members: &[ClassMember]) -> impl Iterator<Item = WrittenType<'_>> 
 }
 
 fn types_of_method(method: &MethodDecl) -> Vec<WrittenType<'_>> {
-    let is_save = method.name.as_str() == Some("save");
     let fields = method
         .params
         .iter()
@@ -132,8 +131,8 @@ fn types_of_method(method: &MethodDecl) -> Vec<WrittenType<'_>> {
         .map(|field| WrittenType::of_parameter(Role::Field(field.name.to_string()), field));
     let saved = method
         .params
-        .iter()
-        .filter(|_| is_save)
+        .first()
+        .filter(|_| method.name.as_str() == Some("save"))
         .map(|parameter| WrittenType::of_parameter(Role::Saved, parameter));
     let returned = is_run(method).then_some(WrittenType {
         role: Role::Returned,
@@ -159,7 +158,10 @@ fn is_run(method: &MethodDecl) -> bool {
 fn is_promoted(parameter: &Param) -> bool {
     let modifiers = &parameter.modifiers;
 
-    modifiers.visibility.is_some() || modifiers.set_visibility.is_some() || modifiers.is_readonly
+    modifiers.visibility.is_some()
+        || modifiers.set_visibility.is_some()
+        || modifiers.is_readonly
+        || modifiers.is_final
 }
 
 /// `?Order` and `Order|Invoice` name each class by itself.

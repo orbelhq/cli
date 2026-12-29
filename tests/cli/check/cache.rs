@@ -36,7 +36,10 @@ fn lets_a_read_keep_an_answer_that_a_repository_removes() {
 fn lets_other_objects_have_methods_of_the_same_name() {
     let shop = shop();
     for (name, code) in [
-        ("SqlSalesQueries", "$this->baskets->forget('best');"),
+        (
+            "SqlSalesQueries",
+            "$this->baskets->forget('best'); $basket->cache->forget('best');",
+        ),
         ("SqlSaleRepository", "$this->baskets->remember('best');"),
     ] {
         shop.write(&file(name), &class_with_a_cache(name, code));
@@ -68,11 +71,13 @@ fn answers_once_for_an_action_that_uses_the_cache() {
 #[test]
 fn refuses_a_repository_that_keeps_an_answer() {
     let name = "SqlSaleRepository";
-    assert_refused(
-        &file(name),
-        &class_with_a_cache(name, "$this->cache->remember('best', 60, $read);"),
-        &["only Queries keep an answer in the cache. Move remember() to them. (R4)"],
-    );
+    for call in ["->remember", "?->remember", "->Remember"] {
+        assert_refused(
+            &file(name),
+            &class_with_a_cache(name, &format!("$this->cache{call}('best', 60, $read);")),
+            &["only Queries keep an answer in the cache. Move remember() to them. (R4)"],
+        );
+    }
 }
 
 #[test]

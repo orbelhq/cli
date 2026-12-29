@@ -1,6 +1,6 @@
 use crate::check::origin::Origin;
-use crate::check::php_code::{Class, ClassIndex, NamedType, Role};
-use crate::check::source_file::{Layer, SourceFile};
+use crate::check::php_code::{Class, ClassIndex, NamedType, Role, short_name};
+use crate::check::source_file::SourceFile;
 use crate::check::violation::Violation;
 
 const VIEW: &str = "Orbel\\Application\\View";
@@ -11,18 +11,14 @@ pub(crate) fn check(
     class: &Class,
     classes: &ClassIndex<'_>,
 ) -> Vec<(u32, Violation)> {
-    let holder = Holder {
-        file,
-        class,
-        classes,
-    };
+    let rules = EntityRules { class, classes };
 
     class
         .definition
         .types
         .iter()
         .filter(|named| is_in_domain(&named.name, &file.domain))
-        .filter_map(|named| Some((named.line, holder.check(named)?)))
+        .filter_map(|named| Some((named.line, rules.check(named)?)))
         .collect()
 }
 
@@ -31,18 +27,17 @@ fn is_in_domain(name: &str, expected: &str) -> bool {
     matches!(Origin::of(name), Origin::Project { domain, .. } if domain == expected)
 }
 
-struct Holder<'check> {
-    file: &'check SourceFile,
+struct EntityRules<'check> {
     class: &'check Class,
     classes: &'check ClassIndex<'check>,
 }
 
-impl Holder<'_> {
+impl EntityRules<'_> {
     fn check(&self, NamedType { role, name, .. }: &NamedType) -> Option<Violation> {
         let is_aggregate = self.classes.is_aggregate(name);
 
         match role {
-            Role::Field(_) if self.file.layer == Layer::Domain => {
+            Role::Field(_) if self.classes.is_stored(&self.class.name) => {
                 is_aggregate.then(|| held_aggregate(name))
             }
             Role::Field(_) if self.classes.descends_from(&self.class.name, VIEW) => {
@@ -63,7 +58,7 @@ fn held_aggregate(name: &str) -> Violation {
     Violation::new(
         "C6",
         format!("another aggregate is held by its identifier, not as {name}"),
-        format!("Hold {} {}Id", article(short(name)), short(name)),
+        format!("Hold {} {}Id", article(short_name(name)), short_name(name)),
     )
 }
 
@@ -87,12 +82,8 @@ fn returned_entity(name: &str) -> Violation {
     Violation::new(
         "C12",
         format!("an action does not return an entity, {name}"),
-        format!("Return a view, like {}View", short(name)),
+        format!("Return a view, like {}View", short_name(name)),
     )
-}
-
-fn short(name: &str) -> &str {
-    name.rsplit('\\').next().unwrap_or(name)
 }
 
 fn article(name: &str) -> &'static str {

@@ -33,7 +33,7 @@ pub(crate) fn check_calls(file: &SourceFile, code: &PhpCode) -> Vec<(u32, Violat
 }
 
 fn check_call(file: &SourceFile, method: &str) -> Option<Violation> {
-    match method {
+    match method.to_ascii_lowercase().as_str() {
         "remember" if file.is_repository() => Some(Violation::new(
             "R4",
             "only Queries keep an answer in the cache",
