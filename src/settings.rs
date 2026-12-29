@@ -11,10 +11,22 @@ pub(crate) struct Settings {
 
 impl Settings {
     pub(crate) fn read(root: &Path) -> Result<Self, Failure> {
-        match fs::read_to_string(root.join(".env")) {
-            Ok(text) => Ok(Self::parse(&text)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Self::parse("")),
-            Err(error) => Err(Failure::during("Cannot read .env")(error)),
+        Ok(Self::read_file(root, ".env")?.unwrap_or_else(|| Self::parse("")))
+    }
+
+    /// Before the first start, only the example says what the project uses.
+    pub(crate) fn read_or_example(root: &Path) -> Result<Self, Failure> {
+        match Self::read_file(root, ".env")? {
+            Some(settings) => Ok(settings),
+            None => Ok(Self::read_file(root, ".env.example")?.unwrap_or_else(|| Self::parse(""))),
+        }
+    }
+
+    fn read_file(root: &Path, name: &str) -> Result<Option<Self>, Failure> {
+        match fs::read_to_string(root.join(name)) {
+            Ok(text) => Ok(Some(Self::parse(&text))),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(Failure::during(format!("Cannot read {name}"))(error)),
         }
     }
 

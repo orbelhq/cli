@@ -1,7 +1,7 @@
 use std::net::TcpListener;
 use std::process::Child;
 
-use crate::sandbox::{Sandbox, run, text, wait_until};
+use crate::sandbox::{Sandbox, run, wait_until};
 
 const WAITING_SCRIPT: &str = "echo \"$1 $PORT $METRICS_PORT $WORKER_METRICS_PORT\" >> launches\n\
     [ \"$1\" = migrate ] || exec sleep 60";
@@ -61,10 +61,9 @@ fn ends_when_the_first_start_fails() {
     let project = Sandbox::with_program("4.0.0", "echo 'PORT is missing.' >&2; exit 1");
     project.write(".env", "PORT=21200\n");
 
-    let output = project.orbel(&["start"]).output().unwrap();
+    let answer = project.failed_start();
 
-    assert_eq!(output.status.code(), Some(1));
-    assert!(text(&output.stderr).contains("orbel migrate stopped"));
+    assert!(answer.contains("orbel migrate stopped"));
     assert!(
         project
             .read(".orbel/start.log")
@@ -151,11 +150,10 @@ fn a_wrong_port_is_refused_before_anything_starts() {
     let project = Sandbox::with_program("4.0.0", WAITING_SCRIPT);
     project.write(".env", "PORT=http\n");
 
-    let output = project.orbel(&["start"]).output().unwrap();
+    let answer = project.failed_start();
 
-    assert_eq!(output.status.code(), Some(1));
     assert_eq!(
-        text(&output.stderr),
+        answer,
         "PORT is \"http\". Write a number from 1 to 65535.\n"
     );
     assert_eq!(project.read("launches"), "");

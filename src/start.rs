@@ -1,8 +1,10 @@
+mod docker_services;
 mod interruption;
 mod local_settings;
 mod log_line;
 mod ports;
 mod process_group;
+mod server_check;
 mod snapshot;
 mod start_log;
 
@@ -12,6 +14,7 @@ use std::sync::Arc;
 use std::thread::{self, sleep};
 use std::time::Duration;
 
+use docker_services::DockerServices;
 use interruption::Interruption;
 use ports::Ports;
 use process_group::ProcessGroup;
@@ -35,6 +38,7 @@ struct StartCommand<'project> {
     log: Arc<StartLog>,
     interruption: Interruption,
     ports: Option<Ports>,
+    docker_services: Option<DockerServices>,
     snapshot: Snapshot,
 }
 
@@ -44,11 +48,14 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
         log: Arc::new(StartLog::open(&project.root)?),
         interruption: Interruption::listen()?,
         ports: None,
+        docker_services: None,
         snapshot: Snapshot::take(&project.root),
     };
 
     start.check_for_an_update();
     let result = start.run_until_interrupted();
+    let stopped = start.stop_docker_services();
+    let result = result.and(stopped);
 
     if let Err(failure) = &result {
         start.log.write_failure(failure)?;
@@ -92,11 +99,51 @@ impl StartCommand<'_> {
         self.ports = Some(Ports::reserve(&settings, self.ports.take())?);
         // The settings that were just written are not a change.
         self.snapshot = Snapshot::take(&self.project.root);
+        let started = self.start_docker_services();
+
+        // Ctrl+C may also cut Docker, whose failure then says nothing.
+        if self.interruption.is_received() {
+            return Ok(StopReason::Interrupted);
+        }
+
+        started?;
+
+        server_check::refuse_a_silent_server(&settings)?;
 
         match self.migrate()? {
             Some(stop_reason) => Ok(stop_reason),
             None => self.serve(),
         }
+    }
+
+    fn start_docker_services(&mut self) -> Result<(), Failure> {
+        let root = &self.project.root;
+
+        if let Some(services) = &mut self.docker_services
+            && !services.are_current(root)?
+        {
+            self.stop_docker_services()?;
+        }
+
+        if self.docker_services.is_none() {
+            self.docker_services = DockerServices::start(root, &self.log)?;
+        }
+
+        self.docker_services.as_mut().map_or(Ok(()), |services| {
+            services.wait_until_ready(root, &self.interruption)
+        })
+    }
+
+    fn docker_failure(&mut self) -> Result<Option<Failure>, Failure> {
+        self.docker_services.as_mut().map_or(Ok(None), |services| {
+            services.failure_if_stopped(&self.project.root)
+        })
+    }
+
+    fn stop_docker_services(&mut self) -> Result<(), Failure> {
+        self.docker_services
+            .take()
+            .map_or(Ok(()), DockerServices::stop)
     }
 
     fn migrate(&self) -> Result<Option<StopReason>, Failure> {
@@ -113,7 +160,7 @@ impl StartCommand<'_> {
             sleep(POLL_INTERVAL);
         };
 
-        group.stop(&self.interruption)?;
+        group.stop(|| self.interruption.is_repeated())?;
 
         match exited {
             None => Ok(Some(StopReason::Interrupted)),
@@ -122,7 +169,7 @@ impl StartCommand<'_> {
         }
     }
 
-    fn serve(&self) -> Result<StopReason, Failure> {
+    fn serve(&mut self) -> Result<StopReason, Failure> {
         let commands = vec![
             ("serve", self.command("serve")?),
             ("worker", self.command("worker")?),
@@ -139,11 +186,15 @@ impl StartCommand<'_> {
                 break Ok(stop_reason);
             }
 
+            if let Some(failure) = self.docker_failure()? {
+                break Err(failure);
+            }
+
             is_shown = is_shown || self.show_address()?;
             sleep(POLL_INTERVAL);
         };
 
-        group.stop(&self.interruption)?;
+        group.stop(|| self.interruption.is_repeated())?;
 
         stop_reason
     }

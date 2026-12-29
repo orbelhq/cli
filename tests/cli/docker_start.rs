@@ -1,0 +1,193 @@
+use std::net::TcpListener;
+
+use crate::docker::{docker, project, project_that_uses_redis};
+use crate::sandbox::{Sandbox, run, text, wait_until};
+
+/// A port that answers as Redis would, with the project that uses it.
+fn project_with_redis(health: &str) -> (Sandbox, TcpListener) {
+    let project = project_that_uses_redis();
+    let settings = project.read(".env");
+    let port = settings.trim().rsplit(':').next().unwrap();
+    let server = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+    project.write("health_after_up", health);
+
+    (project, server)
+}
+
+fn start_then_stop(project: &Sandbox) {
+    let mut start = project.start("launches", 3);
+    run("kill", &["-TERM", &start.id().to_string()]);
+
+    assert!(start.wait().unwrap().success());
+}
+
+#[test]
+fn the_services_start_before_the_api_and_stop_after_it() {
+    let (project, _server) = project_with_redis("redis healthy\n");
+
+    start_then_stop(&project);
+
+    let calls = project.read("docker_calls");
+    assert!(calls.contains(" up --abort-on-container-exit redis\n"));
+    assert!(calls.ends_with("stopped\n"));
+}
+
+#[test]
+fn a_start_that_is_killed_leaves_no_service() {
+    let (project, _server) = project_with_redis("redis healthy\n");
+
+    let mut start = project.start("launches", 3);
+    start.kill().unwrap();
+    start.wait().unwrap();
+
+    wait_until("the services stop", || {
+        project.read("docker_calls").ends_with("stopped\n")
+    });
+}
+
+#[test]
+fn a_second_ctrl_c_still_lets_the_services_stop() {
+    let (project, _server) = project_with_redis("redis healthy\n");
+
+    let mut start = project.start("launches", 3);
+    let id = start.id().to_string();
+    run("kill", &["-INT", &id]);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    run("kill", &["-INT", &id]);
+    start.wait().unwrap();
+
+    assert!(project.read("docker_calls").ends_with("stopped\n"));
+}
+
+#[test]
+fn a_service_without_health_check_only_has_to_run() {
+    let (project, _server) = project_with_redis("redis \n");
+
+    start_then_stop(&project);
+}
+
+#[test]
+fn says_how_to_stop_the_services_when_docker_did_not() {
+    let (project, _server) = project_with_redis("redis healthy\n");
+    let start = project
+        .orbel(&["start"])
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    wait_until("the programs start", || {
+        project.read("launches").lines().count() == 3
+    });
+    project.write_program("vendor/bin/docker", "#!/bin/sh\nexit 1");
+
+    run("kill", &["-TERM", &start.id().to_string()]);
+    let output = start.wait_with_output().unwrap();
+
+    assert_eq!(output.status.code(), Some(1));
+    assert!(text(&output.stderr).contains("run: docker compose stop redis"));
+}
+
+#[test]
+fn a_service_that_does_not_answer_ends_the_start() {
+    let (project, _server) = project_with_redis("redis unhealthy\n");
+
+    let answer = project.failed_start();
+
+    assert!(answer.contains("redis does not answer."));
+    assert_eq!(project.read("launches"), "");
+}
+
+/// `docker compose up` says this, then ends.
+fn answer_of_a_failed_start(project: &Sandbox, reason: &str) -> String {
+    project.write_program(
+        "vendor/bin/docker",
+        &format!("#!/bin/sh\ncase \"$*\" in *' up '*) echo '{reason}'; exit 1 ;; esac\n"),
+    );
+
+    project.failed_start()
+}
+
+#[test]
+fn says_which_lines_to_change_when_a_port_is_taken() {
+    let (project, server) = project_with_redis("");
+    let port = server.local_addr().unwrap().port();
+
+    let answer = answer_of_a_failed_start(
+        &project,
+        &format!("cannot bind 127.0.0.1:{port}/tcp: address already in use"),
+    );
+
+    assert!(answer.contains(&format!("Another program uses the port {port}.")));
+    assert!(answer.contains("for redis in compose.yaml"));
+    assert!(answer.contains("in the line REDIS_URL of .env"));
+}
+
+#[test]
+fn says_where_the_reason_is_when_a_service_stops() {
+    let (project, _server) = project_with_redis("");
+
+    let answer = answer_of_a_failed_start(&project, "redis-1 exited with code 1");
+
+    assert!(answer.contains("The reason is at the end of .orbel/docker.log."));
+    assert!(project.read(".orbel/docker.log").contains("code 1"));
+}
+
+#[test]
+fn gives_the_settings_to_docker_but_never_the_lines_that_are_wrong() {
+    let (project, _server) = project_with_redis("redis healthy\n");
+    let settings = project.read(".env");
+    project.write(".env", &format!("{settings}MAIL_KEY=abc\n"));
+    project.write_program(
+        "vendor/bin/docker",
+        "#!/bin/sh\necho \"$MAIL_KEY $*\" > seen; exit 1",
+    );
+
+    project.failed_start();
+
+    assert!(
+        project
+            .read("seen")
+            .starts_with("abc compose --ansi never --env-file /dev/null")
+    );
+}
+
+#[test]
+fn a_file_written_by_hand_starts_nothing() {
+    let project = project("");
+    project.write("compose.yaml", "services:\n  redis:\n    image: redis\n");
+
+    start_then_stop(&project);
+
+    assert_eq!(project.read("docker_calls"), "");
+}
+
+#[test]
+fn says_which_line_to_correct_when_a_database_does_not_answer() {
+    let closed_port = TcpListener::bind("127.0.0.1:0")
+        .and_then(|server| server.local_addr())
+        .unwrap()
+        .port();
+    let project = project(&format!(
+        "DATABASE_URL=postgresql://app:secret@127.0.0.1:{closed_port}/shop\n"
+    ));
+
+    let answer = project.failed_start();
+
+    assert!(answer.contains(&format!("does not answer at 127.0.0.1:{closed_port}.")));
+    assert!(answer.contains("change the line DATABASE_URL in .env"));
+    assert!(!answer.contains("secret"));
+}
+
+#[test]
+fn a_service_removed_while_the_start_runs_is_stopped_too() {
+    let (project, _server) = project_with_redis("redis healthy\n");
+    let mut start = project.start("launches", 3);
+
+    project.write(".env", "");
+    docker(&project, &["remove", "redis", "--yes"]);
+    wait_until("the services stop", || {
+        project.read("docker_calls").contains("stopped\n")
+    });
+    run("kill", &["-TERM", &start.id().to_string()]);
+
+    assert!(start.wait().unwrap().success());
+}

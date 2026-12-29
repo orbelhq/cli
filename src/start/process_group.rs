@@ -5,7 +5,6 @@ use std::sync::Arc;
 use std::thread::{self, JoinHandle, sleep};
 use std::time::{Duration, Instant};
 
-use super::interruption::Interruption;
 use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::program::start_failure;
@@ -49,7 +48,7 @@ impl ProcessGroup {
         Ok(group)
     }
 
-    fn new(log: &Arc<StartLog>) -> Result<Self, Failure> {
+    pub(super) fn new(log: &Arc<StartLog>) -> Result<Self, Failure> {
         let mut watchdog = Command::new("sh")
             .args(["-c", WATCHDOG_SCRIPT])
             .process_group(0)
@@ -71,9 +70,8 @@ impl ProcessGroup {
         })
     }
 
-    fn add(&mut self, name: &'static str, mut command: Command) -> Result<(), Failure> {
-        let group_id = i32::try_from(self.watchdog.id())
-            .map_err(Failure::during("Cannot group the programs"))?;
+    pub(super) fn add(&mut self, name: &'static str, mut command: Command) -> Result<(), Failure> {
+        let group_id = self.id()?;
         let mut process = command
             .process_group(group_id)
             .stdin(Stdio::null())
@@ -98,6 +96,10 @@ impl ProcessGroup {
         });
 
         Ok(())
+    }
+
+    pub(super) fn id(&self) -> Result<i32, Failure> {
+        i32::try_from(self.watchdog.id()).map_err(Failure::during("Cannot group the programs"))
     }
 
     fn copy_to_the_log(
@@ -127,7 +129,11 @@ impl ProcessGroup {
         Ok(None)
     }
 
-    pub(super) fn stop(mut self, interruption: &Interruption) -> Result<(), Failure> {
+    /// Says how each program ended.
+    pub(super) fn stop(
+        mut self,
+        must_hurry: impl Fn() -> bool,
+    ) -> Result<Vec<ExitStatus>, Failure> {
         let deadline = Instant::now() + STOP_TIMEOUT;
 
         if let Err(failure) = self.send("stop\n") {
@@ -135,18 +141,22 @@ impl ProcessGroup {
             return Err(failure);
         }
 
-        while self.is_running()? && Instant::now() < deadline && !interruption.is_repeated() {
+        while self.is_running()? && Instant::now() < deadline && !must_hurry() {
             sleep(POLL_INTERVAL);
         }
 
         self.kill()
     }
 
-    fn kill(mut self) -> Result<(), Failure> {
+    fn kill(mut self) -> Result<Vec<ExitStatus>, Failure> {
         let sent = self.send("stop\nkill\n");
 
         // Somebody else may have killed the watchdog first.
-        self.programs.iter_mut().try_for_each(Program::kill)?;
+        let statuses = self
+            .programs
+            .iter_mut()
+            .map(Program::kill)
+            .collect::<Result<_, _>>()?;
         sent?;
         self.watchdog
             .wait()
@@ -154,7 +164,9 @@ impl ProcessGroup {
 
         self.programs
             .into_iter()
-            .try_for_each(Program::wait_for_readers)
+            .try_for_each(Program::wait_for_readers)?;
+
+        Ok(statuses)
     }
 
     fn send(&mut self, lines: &str) -> Result<(), Failure> {
@@ -192,11 +204,10 @@ impl ExitedProgram {
 }
 
 impl Program {
-    fn kill(&mut self) -> Result<(), Failure> {
+    fn kill(&mut self) -> Result<ExitStatus, Failure> {
         self.process
             .kill()
             .and_then(|()| self.process.wait())
-            .map(drop)
             .map_err(Failure::during("Cannot stop a program"))
     }
 

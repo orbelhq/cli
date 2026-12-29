@@ -3,6 +3,8 @@
 mod ai;
 mod check;
 mod commands;
+mod docker;
+mod docker_start;
 mod install;
 mod sandbox;
 mod start;

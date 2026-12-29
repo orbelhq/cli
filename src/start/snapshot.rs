@@ -2,7 +2,14 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io};
 
-const WATCHED_PATHS: [&str; 5] = ["src", "migrations", "composer.lock", ".env", ".env.example"];
+const WATCHED_PATHS: [&str; 6] = [
+    "src",
+    "migrations",
+    "composer.lock",
+    "compose.yaml",
+    ".env",
+    ".env.example",
+];
 
 #[derive(PartialEq, Eq)]
 pub(super) struct Snapshot {
