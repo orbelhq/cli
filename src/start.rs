@@ -1,5 +1,6 @@
 mod docker_services;
 mod interruption;
+mod linked_env;
 mod local_settings;
 mod log_line;
 mod ports;

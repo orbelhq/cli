@@ -1,16 +1,9 @@
 use std::net::TcpListener;
-use std::process::Child;
 
-use crate::sandbox::{Sandbox, run, wait_until};
+use crate::sandbox::{Sandbox, stop, wait_until};
 
 const WAITING_SCRIPT: &str = "echo \"$1 $PORT $METRICS_PORT $WORKER_METRICS_PORT\" >> launches\n\
     [ \"$1\" = migrate ] || exec sleep 60";
-
-fn stop(mut start: Child) {
-    run("kill", &["-TERM", &start.id().to_string()]);
-
-    assert!(start.wait().unwrap().success());
-}
 
 fn launches(project: &Sandbox, command: &str) -> Vec<String> {
     project

@@ -3,6 +3,7 @@ use std::io::{self, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
+use super::linked_env::{MissingLines, leaves_the_project};
 use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::project::Project;
@@ -16,20 +17,25 @@ pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Fai
     let file = project.root.join(".env");
     let example = read_if_present(&project.root.join(".env.example"))?.unwrap_or_default();
     let keys = random_keys()?;
+    let current = read_if_present(&file)?;
+    let completed = current.as_deref().map_or_else(
+        || new_env_file(&example, &keys),
+        |current| complete_env_file(current, &example, &keys),
+    );
 
-    match read_if_present(&file)? {
-        None => {
-            write(&file, &new_env_file(&example, &keys))?;
-            log.write_line("The settings of your machine are in .env.")?;
+    if current.as_ref() != Some(&completed) {
+        if leaves_the_project(&file, &project.root)? {
+            let missing = MissingLines::new(current.as_deref(), &completed);
+            missing.show()?;
+            return Err(missing.failure());
         }
-        Some(current) => {
-            let completed = complete_env_file(&current, &example, &keys);
 
-            if completed != current {
-                write(&file, &completed)?;
-                log.write_line("New settings were added to .env.")?;
-            }
-        }
+        write(&file, &completed)?;
+        log.write_line(if current.is_some() {
+            "New settings were added to .env."
+        } else {
+            "The settings of your machine are in .env."
+        })?;
     }
 
     let settings = project.settings()?;
@@ -63,10 +69,12 @@ fn complete_env_file(current: &str, example: &str, keys: &[(&str, String)]) -> S
     text
 }
 
+/// As for the program, an empty line does not hide another one.
 fn value_of<'text>(text: &'text str, name: &str) -> Option<&'text str> {
     text.lines()
         .filter_map(parse_setting)
-        .find(|(found, _)| *found == name)
+        .filter(|(found, _)| *found == name)
+        .max_by_key(|(_, value)| !value.is_empty())
         .map(|(_, value)| value)
 }
 
@@ -183,6 +191,13 @@ mod tests {
             complete_env_file("AUTH_KEY=\nENCRYPTION_KEY=\n", "", &keys("key")),
             "AUTH_KEY=key\nENCRYPTION_KEY=key\n"
         );
+    }
+
+    #[test]
+    fn a_key_written_after_its_empty_line_is_enough() {
+        let current = "AUTH_KEY=\nENCRYPTION_KEY=mine\nAUTH_KEY=mine\n";
+
+        assert_eq!(complete_env_file(current, "", &keys("key")), current);
     }
 
     #[test]

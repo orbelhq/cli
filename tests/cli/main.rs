@@ -5,6 +5,7 @@ mod check;
 mod commands;
 mod docker;
 mod docker_start;
+mod env_link;
 mod install;
 mod sandbox;
 mod start;

@@ -32,7 +32,11 @@ impl Snapshot {
 }
 
 fn files_in(path: &Path) -> io::Result<Vec<(PathBuf, SystemTime, u64)>> {
-    let metadata = fs::symlink_metadata(path)?;
+    // A link to a folder could lead back to it, and never end.
+    let metadata = match fs::metadata(path) {
+        Ok(metadata) if metadata.is_file() => metadata,
+        _ => fs::symlink_metadata(path)?,
+    };
 
     if !metadata.is_dir() {
         return Ok(vec![(
