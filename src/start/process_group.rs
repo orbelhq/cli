@@ -36,19 +36,29 @@ impl ProcessGroup {
         log: &Arc<StartLog>,
         commands: Vec<(&'static str, Command)>,
     ) -> Result<Self, Failure> {
+        Self::start_with(log, |group| {
+            commands
+                .into_iter()
+                .try_for_each(|(name, command)| group.add(name, command))
+        })
+    }
+
+    /// When one of the programs cannot start, none stays.
+    pub(super) fn start_with(
+        log: &Arc<StartLog>,
+        add_programs: impl FnOnce(&mut Self) -> Result<(), Failure>,
+    ) -> Result<Self, Failure> {
         let mut group = Self::new(log)?;
 
-        for (name, command) in commands {
-            if let Err(failure) = group.add(name, command) {
-                group.kill()?;
-                return Err(failure);
-            }
+        if let Err(failure) = add_programs(&mut group) {
+            group.kill()?;
+            return Err(failure);
         }
 
         Ok(group)
     }
 
-    pub(super) fn new(log: &Arc<StartLog>) -> Result<Self, Failure> {
+    fn new(log: &Arc<StartLog>) -> Result<Self, Failure> {
         let mut watchdog = Command::new("sh")
             .args(["-c", WATCHDOG_SCRIPT])
             .process_group(0)

@@ -33,14 +33,15 @@ impl DockerServices {
             return Ok(None);
         }
 
-        let mut group = ProcessGroup::new(log)?;
-        // Its failure is clearer than the one of `up`.
-        compose::run_in_group(root, group.id()?, &["ps"])?;
-        log.write_line(&format!(
-            "Starting {} in Docker. The first time, Docker downloads them.",
-            names.join(" and ")
-        ))?;
-        group.add("docker", compose::up_command(root, &names)?)?;
+        let group = ProcessGroup::start_with(log, |group| {
+            // Its failure is clearer than the one of `up`.
+            compose::run_in_group(root, group.id()?, &["ps"])?;
+            log.write_line(&format!(
+                "Starting {} in Docker. The first time, Docker downloads them.",
+                names.join(" and ")
+            ))?;
+            group.add("docker", compose::up_command(root, &names)?)
+        })?;
 
         Ok(Some(Self { group, file }))
     }

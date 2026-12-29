@@ -55,7 +55,12 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
     start.check_for_an_update();
     let result = start.run_until_interrupted();
     let stopped = start.stop_docker_services();
-    let result = result.and(stopped);
+    let result = match (result, stopped) {
+        (Err(failure), Err(stop_failure)) => {
+            Err(Failure::refused(format!("{failure}\n{stop_failure}")))
+        }
+        (result, stopped) => result.and(stopped),
+    };
 
     if let Err(failure) = &result {
         start.log.write_failure(failure)?;

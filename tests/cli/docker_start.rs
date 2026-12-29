@@ -46,6 +46,22 @@ fn a_start_that_is_killed_leaves_no_service() {
 }
 
 #[test]
+fn a_start_that_docker_refuses_leaves_no_program() {
+    let (project, _server) = project_with_redis("");
+    project.write_program(
+        "vendor/bin/docker",
+        "#!/bin/sh\nps -o pgid= -p $$ > group; exit 1",
+    );
+
+    project.failed_start();
+
+    let group = project.read("group");
+    let signal = format!("kill -0 -{}", group.trim());
+    assert_ne!(group, "");
+    assert!(!run("sh", &["-c", &signal]).status.success());
+}
+
+#[test]
 fn a_second_ctrl_c_still_lets_the_services_stop() {
     let (project, _server) = project_with_redis("redis healthy\n");
 
@@ -84,6 +100,19 @@ fn says_how_to_stop_the_services_when_docker_did_not() {
 
     assert_eq!(output.status.code(), Some(1));
     assert!(text(&output.stderr).contains("run: docker compose stop redis"));
+}
+
+#[test]
+fn says_how_to_stop_the_services_even_when_the_start_failed() {
+    let (project, _server) = project_with_redis("");
+    project.write_program(
+        "vendor/bin/docker",
+        "#!/bin/sh\ncase \"$*\" in *' ps'*) ;; *) exit 1 ;; esac\n",
+    );
+    let answer = project.failed_start();
+
+    assert!(answer.contains("A Docker service stopped."));
+    assert!(answer.contains("run: docker compose stop redis"));
 }
 
 #[test]
