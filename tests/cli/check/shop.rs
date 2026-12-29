@@ -3,7 +3,7 @@ use crate::sandbox::{Sandbox, text};
 pub(crate) const ACTION: &str = "src/Orders/Application/CancelOrder.php";
 pub(crate) const ENTITY: &str = "src/Orders/Domain/Order.php";
 pub(crate) const QUERIES: &str = "src/Orders/Infrastructure/SqlOrderQueries.php";
-const REPOSITORY: &str = "src/Orders/Infrastructure/SqlOrderRepository.php";
+pub(crate) const REPOSITORY: &str = "src/Orders/Infrastructure/SqlOrderRepository.php";
 pub(crate) const ROUTES: &str = "src/Orders/Api/OrderRoutes.php";
 
 pub(crate) fn shop() -> Sandbox {

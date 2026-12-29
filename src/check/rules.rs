@@ -1,130 +1,177 @@
 use std::collections::HashSet;
 
-use crate::check::code::{Class, Classes, Code, What};
-use crate::check::names::{self, Owner};
-use crate::check::place::{Layer, Place};
-use crate::check::refusal::{Fault, Refusal};
-use crate::check::{text, time};
+use crate::check::clock;
+use crate::check::literals;
+use crate::check::origin::{self, Origin};
+use crate::check::php_code::{Class, ClassIndex, PhpCode, ReferenceKind};
+use crate::check::source_file::{Layer, SourceFile};
+use crate::check::violation::{Diagnostic, Violation};
 
-const DATABASE: &str = "Orbel\\Persistence\\Database";
+/// What can write, so what a read cannot use.
+const WRITERS: [&str; 4] = [
+    "Orbel\\Action\\UnitOfWork",
+    "Orbel\\Persistence\\Connection",
+    "Orbel\\Persistence\\Database",
+    "PDO",
+];
 
-pub(crate) fn judge(place: &Place, code: &Code, classes: &Classes<'_>) -> Vec<Refusal> {
-    if !code.errors.is_empty() {
-        return unreadable(place, code);
+pub(crate) fn check(
+    file: &SourceFile,
+    code: &PhpCode,
+    classes: &ClassIndex<'_>,
+) -> Vec<Diagnostic> {
+    if !code.syntax_errors.is_empty() {
+        return code
+            .syntax_errors
+            .iter()
+            .map(|error| Violation::syntax_error(&error.message).at(&file.path, Some(error.line)))
+            .collect();
     }
 
-    let judge = Judge { place, classes };
-    let mut said = HashSet::new();
-    let misplaced = code
+    let checker = Checker { file, classes };
+    let mut reported = HashSet::new();
+    let declarations = code
         .classes
         .iter()
-        .filter_map(|class| Some((class.line, judge.misplaced(class)?)));
-    let mentions = code
-        .mentions
+        .filter_map(|class| Some((class.line, checker.class(class)?)));
+    let references = code
+        .references
         .iter()
-        .filter_map(|mention| Some((mention.line, judge.mention(&mention.what)?)));
+        .filter_map(|reference| Some((reference.line, checker.reference(&reference.kind)?)));
 
-    misplaced
-        .chain(mentions)
-        .filter(|(_, fault)| said.insert(fault.clone()))
-        .map(|(line, fault)| fault.at(&place.file, Some(line)))
+    declarations
+        .chain(references)
+        .filter(|(_, violation)| reported.insert(violation.clone()))
+        .map(|(line, violation)| violation.at(&file.path, Some(line)))
+        .chain(checker.missing_class(code))
         .collect()
 }
 
-fn unreadable(place: &Place, code: &Code) -> Vec<Refusal> {
-    code.errors
-        .iter()
-        .map(|error| {
-            let fault = Fault {
-                what: format!("PHP cannot read this file: {}", error.text),
-                how: "Correct it first".to_owned(),
-                rule: None,
-            };
+struct Checker<'check> {
+    file: &'check SourceFile,
+    classes: &'check ClassIndex<'check>,
+}
 
-            fault.at(&place.file, Some(error.line))
+impl Checker<'_> {
+    /// A file of `Api/` holds declarations, and no class.
+    fn missing_class(&self, code: &PhpCode) -> Option<Diagnostic> {
+        (self.file.layer != Layer::Api && code.classes.is_empty()).then(|| {
+            Violation::new(
+                "N1",
+                "this file holds no class",
+                format!("By its place, it holds {}", self.file.expected_class()),
+            )
+            .at(&self.file.path, None)
         })
-        .collect()
-}
+    }
 
-struct Judge<'check> {
-    place: &'check Place,
-    classes: &'check Classes<'check>,
-}
+    fn class(&self, class: &Class) -> Option<Violation> {
+        let expected = self.file.expected_class();
 
-impl Judge<'_> {
-    fn misplaced(&self, class: &Class) -> Option<Fault> {
-        let expected = self.place.class();
-
-        (class.name != expected).then(|| {
-            Fault::new(
+        if class.name != expected {
+            return Some(Violation::new(
                 "N1",
                 format!("this file holds {}", class.name),
                 format!("By its place, it holds only {expected}: move or rename one of them"),
+            ));
+        }
+
+        (self.file.domain == "Shared" && self.classes.is_aggregate(&class.name)).then(|| {
+            Violation::new(
+                "S6",
+                "an aggregate is not shared",
+                "Move it to the domain that owns it: only a value is shared",
             )
         })
     }
 
-    fn mention(&self, what: &What) -> Option<Fault> {
-        match what {
-            What::Import(name) => self.name(name),
-            What::Class(name) => self.name(name).or_else(|| self.read_through(name)),
-            What::StaticCall { class, method } => {
-                self.name(class).or_else(|| self.identifier(class, method))
+    fn reference(&self, kind: &ReferenceKind) -> Option<Violation> {
+        match kind {
+            ReferenceKind::Import(name) if origin::is_allowed_namespace(name) => None,
+            ReferenceKind::Class(name) => self
+                .dependency(name)
+                .or_else(|| self.writer_in_a_read(name)),
+            ReferenceKind::ClassMember { class, member } => self.class_member(class, member),
+            ReferenceKind::Function(name) if clock::is_random(name) => {
+                self.randomness(&format!("{name}()"))
             }
-            What::Function(name) => self.function(name),
-            What::CurrentTime(class) => self
+            ReferenceKind::Import(name) | ReferenceKind::Function(name) => self.dependency(name),
+            ReferenceKind::CurrentTime(name) => self
                 .is_business()
-                .then(|| self.time(&format!("new {class}"))),
-            What::Text(text) => self.sql(text),
+                .then(|| Violation::current_time(self.file.layer, name)),
+            ReferenceKind::Superglobal(name) => self.outside_the_infrastructure(name),
+            ReferenceKind::Text(text) if literals::is_sql(text) => {
+                self.outside_the_infrastructure("SQL")
+            }
+            ReferenceKind::Text(_) => None,
         }
     }
 
-    fn name(&self, name: &str) -> Option<Fault> {
-        match Owner::of(name) {
-            Owner::Php
-            | Owner::Project {
+    fn dependency(&self, name: &str) -> Option<Violation> {
+        match Origin::of(name) {
+            Origin::Php
+            | Origin::Project {
                 domain: "Shared", ..
             } => None,
-            Owner::Project { domain, .. } if domain != self.place.domain => Some(self.other(name)),
-            Owner::Project { layer, .. } => self.own(name, layer),
-            Owner::Kernel => (!names::gives(name, self.place.layer)).then(|| self.forbidden(name)),
-            Owner::Chance => self.is_business().then(|| self.time(name)),
-            Owner::Outside => self.outside(name),
+            Origin::Project { domain, .. } if domain != self.file.domain => {
+                Some(Violation::other_domain(&self.file.domain, name))
+            }
+            Origin::Project { layer, .. } => self.own_domain(name, layer),
+            Origin::Kernel => self.kernel(name),
+            Origin::Randomness => self.randomness(name),
+            Origin::InputOutput | Origin::Library => self.outside_the_infrastructure(name),
         }
     }
 
-    fn own(&self, name: &str, layer: Option<Layer>) -> Option<Fault> {
-        let is_known = match (self.place.layer, layer?) {
+    fn own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {
+        let is_allowed = match (self.file.layer, layer?) {
             (Layer::Domain, used) => used == Layer::Domain,
             (Layer::Application, used) => matches!(used, Layer::Domain | Layer::Application),
             (Layer::Infrastructure, used) => used != Layer::Api,
-            (Layer::Api, used) => used != Layer::Infrastructure || self.place.is_channels(),
+            (Layer::Api, Layer::Infrastructure) => {
+                self.file.is_channels() || self.classes.is_webhook_signature(name)
+            }
+            (Layer::Api, _) => true,
         };
 
-        if !is_known {
-            return Some(self.forbidden(name));
+        if !is_allowed {
+            return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 
-        let calls_an_action = self.place.layer == Layer::Application
-            && name != self.place.class()
+        let is_another_action = (self.file.layer == Layer::Application || self.file.is_queries())
+            && name != self.file.expected_class()
             && self.classes.is_action(name);
 
-        calls_an_action.then(|| {
-            Fault::new(
+        is_another_action.then(|| {
+            Violation::new(
                 "C10",
-                format!("an action does not use another one, {name}"),
-                "Put what they share in the entity, or let the second one listen to an event",
+                format!("only the api starts the action {name}"),
+                "Put what two actions share in the entity, or let the second one listen to an event",
             )
         })
     }
 
-    fn read_through(&self, name: &str) -> Option<Fault> {
-        if !self.place.is_queries() {
-            return None;
+    fn kernel(&self, name: &str) -> Option<Violation> {
+        if !origin::is_allowed_in(self.file.layer, name) {
+            return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 
-        (name == DATABASE || self.classes.is_aggregate(name)).then(|| {
-            Fault::new(
+        (self.file.layer == Layer::Api && origin::is_http_client(name)).then(|| {
+            Violation::new(
+                "C24",
+                "an HTTP call starts from the infrastructure only",
+                "Write it in a Gateway of Infrastructure/",
+            )
+        })
+    }
+
+    fn writer_in_a_read(&self, name: &str) -> Option<Violation> {
+        let can_write = WRITERS.contains(&name)
+            || name.ends_with("Repository")
+            || self.classes.is_aggregate(name);
+
+        (self.file.is_queries() && can_write).then(|| {
+            Violation::new(
                 "D2",
                 format!("a read does not go through {name}"),
                 "Read the table with Orbel\\Persistence\\Reads, and answer a view",
@@ -132,13 +179,25 @@ impl Judge<'_> {
         })
     }
 
-    fn identifier(&self, class: &str, method: &str) -> Option<Fault> {
-        let is_new = self.place.layer == Layer::Domain
-            && method.eq_ignore_ascii_case("new")
+    fn class_member(&self, class: &str, member: &str) -> Option<Violation> {
+        if let Some(violation) = self.dependency(class) {
+            return Some(violation);
+        }
+
+        if origin::is_http_client(class) && member.eq_ignore_ascii_case("fake") {
+            return Some(Violation::new(
+                "C24",
+                "Http::fake() is only for the tests",
+                "Remove it from src/",
+            ));
+        }
+
+        let is_new_identifier = self.file.layer == Layer::Domain
+            && member.eq_ignore_ascii_case("new")
             && self.classes.is_identifier(class);
 
-        is_new.then(|| {
-            Fault::new(
+        is_new_identifier.then(|| {
+            Violation::new(
                 "C7",
                 format!("the domain does not create an identifier with {class}::new()"),
                 "The action creates it, and gives it to the entity",
@@ -146,63 +205,17 @@ impl Judge<'_> {
         })
     }
 
-    fn function(&self, name: &str) -> Option<Fault> {
-        if time::is_clock_or_chance(name) {
-            return self.is_business().then(|| self.time(&format!("{name}()")));
-        }
-
-        self.name(name)
+    fn randomness(&self, name: &str) -> Option<Violation> {
+        self.is_business()
+            .then(|| Violation::randomness(self.file.layer, name))
     }
 
-    fn sql(&self, text: &str) -> Option<Fault> {
-        (self.place.layer != Layer::Infrastructure && text::is_sql(text))
-            .then(|| self.forbidden("SQL"))
-    }
-
-    fn outside(&self, name: &str) -> Option<Fault> {
-        (self.place.layer != Layer::Infrastructure).then(|| self.forbidden(name))
+    fn outside_the_infrastructure(&self, name: &str) -> Option<Violation> {
+        (self.file.layer != Layer::Infrastructure)
+            .then(|| Violation::forbidden_dependency(self.file.layer, name))
     }
 
     fn is_business(&self) -> bool {
-        matches!(self.place.layer, Layer::Domain | Layer::Application)
-    }
-
-    fn time(&self, name: &str) -> Fault {
-        Fault::new(
-            "C7",
-            format!(
-                "{} does not read the time or chance with {name}",
-                self.place.layer
-            ),
-            "The time is in $caller->now, and the action gives it to the entity",
-        )
-    }
-
-    fn other(&self, name: &str) -> Fault {
-        Fault::new(
-            "S4",
-            format!("a domain does not use the inside of another one, {name}"),
-            format!(
-                "Ask through a Gateway of {}, read its table to show it, or listen to its event",
-                self.place.domain
-            ),
-        )
-    }
-
-    fn forbidden(&self, name: &str) -> Fault {
-        Fault::new(
-            "S3",
-            format!("{} cannot use {name}", self.place.layer),
-            match self.place.layer {
-                Layer::Domain => {
-                    "It knows only PHP and the domain words of the kernel: receive the value as a parameter"
-                }
-                Layer::Application => {
-                    "Ask through an interface of Application/, and write its class in Infrastructure/"
-                }
-                Layer::Infrastructure => "Move what both need to Application/",
-                Layer::Api => "Call an action or a read of Application/",
-            },
-        )
+        matches!(self.file.layer, Layer::Domain | Layer::Application)
     }
 }

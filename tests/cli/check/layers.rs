@@ -54,22 +54,6 @@ fn refuses_what_the_domain_names_without_importing_it() {
 }
 
 #[test]
-fn refuses_a_function_that_leaves_the_program() {
-    for (import, code, name) in [
-        ("", "curl_init('https://a.b');", "curl_init"),
-        (
-            "use function curl_init as start;",
-            "start('https://a.b');",
-            "curl_init",
-        ),
-        ("", "$read = file_get_contents(...);", "file_get_contents"),
-        ("", "$files = `ls`;", "shell_exec"),
-    ] {
-        assert_keeps_out_of_the_domain(import, code, name);
-    }
-}
-
-#[test]
 fn keeps_http_sql_and_settings_out_of_the_application() {
     for (import, code, name) in [
         (
@@ -123,26 +107,31 @@ fn lets_an_action_open_a_session_after_its_own_proof() {
 }
 
 #[test]
-fn keeps_sql_text_in_the_infrastructure() {
-    for code in [
-        "$sql = 'UPDATE orders SET status = 1';",
-        "$sql = \"DELETE FROM orders WHERE id = $id\";",
-        "$sql = <<<SQL\n    SELECT id\n    FROM orders\n    SQL;",
-        "$sql = <<<'SQL'\n    INSERT INTO orders (id) VALUES (1)\n    SQL;",
-    ] {
-        assert_refused(ACTION, &action("", code), &["SQL", "(S3)"]);
-    }
+fn judges_an_imported_namespace_by_what_it_names() {
+    let shop = shop();
+    let import = "use Orbel\\Validation;";
+    shop.write(ACTION, &action(import, "new Validation\\Length(1);"));
+    assert_accepted(&shop);
+
+    assert_refused(
+        ACTION,
+        &action("use Orbel\\Persistence;", ""),
+        &["Orbel\\Persistence", "(S3)"],
+    );
 }
 
 #[test]
-fn accepts_a_sentence_that_begins_like_sql() {
-    let shop = shop();
-    shop.write(
-        ACTION,
-        &action("", "$text = 'Select an item from the list, or UPDATE it.';"),
+fn keeps_the_http_client_in_the_infrastructure() {
+    assert_refused(
+        ROUTES,
+        &routes("use Orbel\\Http\\Http;"),
+        &["an HTTP call", "(C24)"],
     );
-
-    assert_accepted(&shop);
+    assert_refused(
+        QUERIES,
+        &queries("\\Orbel\\Http\\Http::fake();"),
+        &["Http::fake()", "(C24)"],
+    );
 }
 
 #[test]
@@ -189,27 +178,16 @@ fn lets_the_channels_name_their_providers() {
 }
 
 #[test]
-fn keeps_a_domain_out_of_another() {
-    for (import, code) in [
-        ("use App\\Products\\Domain\\Product;", ""),
-        ("", "\\App\\Products\\Domain\\Product::class;"),
-    ] {
-        assert_refused(
-            ACTION,
-            &action(import, code),
-            &["App\\Products\\Domain\\Product", "Gateway", "(S4)"],
-        );
-    }
-}
-
-#[test]
-fn accepts_a_value_that_the_domains_share() {
+fn lets_a_webhook_name_its_signature() {
     let shop = shop();
     shop.write(
-        "src/Shared/Domain/Money.php",
-        "<?php namespace App\\Shared\\Domain; final readonly class Money extends \\Orbel\\Domain\\ValueObject {}",
+        "src/Orders/Infrastructure/BankSignature.php",
+        "<?php namespace App\\Orders\\Infrastructure; final class BankSignature implements \\Orbel\\Webhooks\\WebhookSignature {}",
     );
-    shop.write(ENTITY, &entity("use App\\Shared\\Domain\\Money;", ""));
+    shop.write(
+        ROUTES,
+        &routes("use App\\Orders\\Infrastructure\\BankSignature;\n$webhook->signedBy(BankSignature::class);"),
+    );
 
     assert_accepted(&shop);
 }

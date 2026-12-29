@@ -1,55 +1,61 @@
-mod code;
-mod layout;
-mod names;
-mod place;
-mod reader;
-mod refusal;
+mod class_declaration;
+mod clock;
+mod function_call;
+mod input_output;
+mod literals;
+mod name_scope;
+mod origin;
+mod parser;
+mod php_code;
+mod reference_collector;
 mod rules;
-mod text;
-mod time;
+mod source_file;
+mod source_tree;
+mod violation;
 
 use std::fs;
 use std::path::Path;
 
-use code::{Classes, Code};
-use layout::Layout;
-use place::Place;
-use refusal::Refusal;
+use php_code::{ClassIndex, PhpCode};
+use source_file::SourceFile;
+use source_tree::SourceTree;
+use violation::Diagnostic;
 
 use crate::failure::Failure;
 use crate::project::Project;
 
 pub(crate) fn check(project: &Project) -> Result<String, Failure> {
-    let layout = Layout::read(&project.root)?;
-    let mut refusals = layout.refusals;
-    let files = layout
-        .places
+    let tree = SourceTree::read(&project.root)?;
+    let mut diagnostics = tree.diagnostics;
+    let files = tree
+        .files
         .into_iter()
-        .map(|place| read(&project.root, &place).map(|code| (place, code)))
-        .collect::<Result<Vec<(Place, Code)>, Failure>>()?;
-    let classes = Classes::of(files.iter().map(|(_, code)| code));
+        .map(|file| parse(&project.root, &file).map(|code| (file, code)))
+        .collect::<Result<Vec<(SourceFile, PhpCode)>, Failure>>()?;
+    let classes = ClassIndex::new(files.iter().map(|(_, code)| code));
 
-    for (place, code) in &files {
-        refusals.extend(rules::judge(place, code, &classes));
+    for (file, code) in &files {
+        diagnostics.extend(rules::check(file, code, &classes));
     }
 
-    if refusals.is_empty() {
+    if diagnostics.is_empty() {
         return Ok("layers: OK\n".to_owned());
     }
 
-    Err(Failure::refused(list(refusals)))
+    Err(Failure::refused(report(diagnostics)))
 }
 
-fn read(root: &Path, place: &Place) -> Result<Code, Failure> {
-    let source = fs::read_to_string(root.join(&place.file))
-        .map_err(Failure::during(format!("Cannot read {}", place.file)))?;
+/// PHP runs a file in another encoding than UTF-8, so it is read too.
+fn parse(root: &Path, file: &SourceFile) -> Result<PhpCode, Failure> {
+    let source = fs::read(root.join(&file.path))
+        .map_err(Failure::during(format!("Cannot read {}", file.path)))?;
 
-    Ok(reader::read(&source))
+    Ok(parser::parse(&String::from_utf8_lossy(&source)))
 }
 
-fn list(mut refusals: Vec<Refusal>) -> String {
-    refusals.sort();
-    let lines: Vec<String> = refusals.iter().map(ToString::to_string).collect();
+fn report(mut diagnostics: Vec<Diagnostic>) -> String {
+    diagnostics.sort();
+    let lines: Vec<String> = diagnostics.iter().map(ToString::to_string).collect();
 
     lines.join("\n")
 }
