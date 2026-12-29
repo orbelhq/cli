@@ -3,7 +3,7 @@ use std::process::Child;
 
 use crate::sandbox::{Sandbox, run, text, wait_until};
 
-const WAITS: &str = "echo \"$1 $PORT $METRICS_PORT $WORKER_METRICS_PORT\" >> launches\n\
+const WAITING_SCRIPT: &str = "echo \"$1 $PORT $METRICS_PORT $WORKER_METRICS_PORT\" >> launches\n\
     [ \"$1\" = migrate ] || exec sleep 60";
 
 fn stop(mut start: Child) {
@@ -12,18 +12,18 @@ fn stop(mut start: Child) {
     assert!(start.wait().unwrap().success());
 }
 
-fn launches(project: &Sandbox, word: &str) -> Vec<String> {
+fn launches(project: &Sandbox, command: &str) -> Vec<String> {
     project
         .read("launches")
         .lines()
-        .filter(|line| line.starts_with(word))
+        .filter(|line| line.starts_with(command))
         .map(str::to_owned)
         .collect()
 }
 
 #[test]
 fn prepares_the_machine_then_starts_the_api_and_the_worker() {
-    let project = Sandbox::with_program("4.0.0", WAITS);
+    let project = Sandbox::with_program("4.0.0", WAITING_SCRIPT);
     project.write(
         ".env.example",
         "ENVIRONMENT=production\nDATABASE_URL=sqlite:data/app.db\nPORT=21000\n",
@@ -41,7 +41,7 @@ fn prepares_the_machine_then_starts_the_api_and_the_worker() {
 
 #[test]
 fn starts_again_after_a_change() {
-    let project = Sandbox::with_program("4.0.0", WAITS);
+    let project = Sandbox::with_program("4.0.0", WAITING_SCRIPT);
     project.write(".env", "PORT=21100\n");
 
     let start = project.start("launches", 3);
@@ -74,7 +74,7 @@ fn ends_when_the_first_start_fails() {
 
 #[test]
 fn waits_for_the_correction_of_a_mistake_made_while_it_runs() {
-    let script = format!("grep -q mistake src/Orders/Domain/Order.php && exit 1\n{WAITS}");
+    let script = format!("grep -q mistake src/Orders/Domain/Order.php && exit 1\n{WAITING_SCRIPT}");
     let project = Sandbox::with_program("4.0.0", &script);
     project.write(".env", "PORT=21300\n");
 
@@ -94,7 +94,8 @@ fn waits_for_the_correction_of_a_mistake_made_while_it_runs() {
 
 #[test]
 fn two_projects_share_no_port() {
-    let projects = [WAITS, WAITS].map(|script| Sandbox::with_program("4.0.0", script));
+    let projects =
+        [WAITING_SCRIPT, WAITING_SCRIPT].map(|script| Sandbox::with_program("4.0.0", script));
     let starts = projects.each_ref().map(|project| {
         project.write(
             ".env",
@@ -128,7 +129,7 @@ fn two_projects_share_no_port() {
 
 #[test]
 fn shows_the_address_once_the_api_answers_and_keeps_what_it_shows() {
-    let project = Sandbox::with_program("4.0.0", WAITS);
+    let project = Sandbox::with_program("4.0.0", WAITING_SCRIPT);
     project.write(".env", "PORT=21500\n");
 
     let start = project.start("launches", 3);
@@ -147,7 +148,7 @@ fn shows_the_address_once_the_api_answers_and_keeps_what_it_shows() {
 
 #[test]
 fn a_wrong_port_is_refused_before_anything_starts() {
-    let project = Sandbox::with_program("4.0.0", WAITS);
+    let project = Sandbox::with_program("4.0.0", WAITING_SCRIPT);
     project.write(".env", "PORT=http\n");
 
     let output = project.orbel(&["start"]).output().unwrap();

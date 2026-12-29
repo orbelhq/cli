@@ -11,7 +11,8 @@ pub(crate) fn check(version: &str) -> Result<(), Failure> {
 
     let Some((major, minor)) = major_and_minor(version) else {
         return Err(Failure::refused(format!(
-            "The lock file of this project gives Orbel the version \"{version}\", and orbel cannot read it."
+            "The lock file of this project gives Orbel the version \"{version}\", and orbel \
+             cannot read it."
         )));
     };
 
@@ -23,7 +24,8 @@ pub(crate) fn check(version: &str) -> Result<(), Failure> {
 
     if (major, minor) > (SUPPORTED_MAJOR, LATEST_SUPPORTED_MINOR) {
         return Err(Failure::refused(format!(
-            "This project uses Orbel {version}, newer than your orbel, which knows {SUPPORTED_MAJOR}.{LATEST_SUPPORTED_MINOR}. Run: orbel \
+            "This project uses Orbel {version}, newer than your orbel, which knows \
+             {SUPPORTED_MAJOR}.{LATEST_SUPPORTED_MINOR}. Run: orbel \
              self-update"
         )));
     }

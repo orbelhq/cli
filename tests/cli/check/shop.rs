@@ -15,19 +15,23 @@ pub(crate) fn shop() -> Sandbox {
     shop.write(ROUTES, &routes(""));
     shop.write(
         "src/Orders/Domain/OrderId.php",
-        "<?php namespace App\\Orders\\Domain; final readonly class OrderId extends \\Orbel\\Domain\\Identifier {}",
+        "<?php namespace App\\Orders\\Domain; final readonly class OrderId extends \
+         \\Orbel\\Domain\\Identifier {}",
     );
     shop.write(
         "src/Orders/Domain/Errors/OrderAlreadyShipped.php",
-        "<?php namespace App\\Orders\\Domain\\Errors; final class OrderAlreadyShipped extends \\Orbel\\Domain\\Error\\Conflict {}",
+        "<?php namespace App\\Orders\\Domain\\Errors; final class OrderAlreadyShipped extends \
+         \\Orbel\\Domain\\Error\\Conflict {}",
     );
     shop.write(
         "src/Orders/Application/ShipOrder.php",
-        "<?php namespace App\\Orders\\Application; final class ShipOrder { public function run(): void {} }",
+        "<?php namespace App\\Orders\\Application; final class ShipOrder { public function run(): \
+         void {} }",
     );
     shop.write(
         REPOSITORY,
-        "<?php namespace App\\Orders\\Infrastructure; use Orbel\\Persistence\\Database; final class SqlOrderRepository {}",
+        "<?php namespace App\\Orders\\Infrastructure; use Orbel\\Persistence\\Database; final \
+         class SqlOrderRepository {}",
     );
 
     shop
@@ -36,27 +40,41 @@ pub(crate) fn shop() -> Sandbox {
 pub(crate) fn entity(import: &str, code: &str) -> String {
     format!(
         "<?php\n\nnamespace App\\Orders\\Domain;\n\nuse Orbel\\Domain\\AggregateRoot;\n{import}\n\
-        final class Order extends AggregateRoot\n{{\n    public function cancel(\\DateTimeImmutable $now): void\n    {{\n        {code}\n    }}\n}}\n"
+        final class Order extends AggregateRoot\n{{\n\
+            public function cancel(\\DateTimeImmutable $now): void\n    {{\n        {code}\n\
+                }}\n}}\n"
     )
 }
 
 pub(crate) fn action(import: &str, code: &str) -> String {
     format!(
-        "<?php\n\nnamespace App\\Orders\\Application;\n\nuse App\\Orders\\Domain\\Order;\n{import}\n\
-        final readonly class CancelOrder\n{{\n    public function run(\\Orbel\\Action\\Caller $caller, Order $order): void\n    {{\n        {code}\n    }}\n}}\n"
+        "<?php\n\nnamespace App\\Orders\\Application;\n\nuse App\\Orders\\Domain\\Order;\n\
+         {import}\n\
+        final readonly class CancelOrder\n{{\n    public function run(\\Orbel\\Action\\Caller \
+        $caller, Order $order): void\n    {{\n        {code}\n    }}\n}}\n"
     )
 }
 
 pub(crate) fn queries(code: &str) -> String {
     format!(
-        "<?php\n\nnamespace App\\Orders\\Infrastructure;\n\nuse App\\Orders\\Domain\\Order;\nuse Orbel\\Persistence\\Reads;\n\
-        final class SqlOrderQueries\n{{\n    public function find(\\Orbel\\Action\\Caller $caller, Reads $reads)\n    {{\n        {code}\n    }}\n}}\n"
+        "<?php\n\nnamespace App\\Orders\\Infrastructure;\n\nuse App\\Orders\\Domain\\Order;\n\
+         use Orbel\\Persistence\\Reads;\n\
+        final class SqlOrderQueries\n{{\n    public function find(\\Orbel\\Action\\Caller \
+        $caller, Reads $reads)\n    {{\n        {code}\n    }}\n}}\n"
+    )
+}
+
+pub(crate) fn repository(code: &str) -> String {
+    format!(
+        "<?php namespace App\\Orders\\Infrastructure;\n\
+        final class SqlOrderRepository {{ public function save() {{ {code} }} }}"
     )
 }
 
 pub(crate) fn routes(import: &str) -> String {
     format!(
-        "<?php\n\nuse App\\Orders\\Application\\CancelOrder;\nuse Orbel\\Routing\\Route;\n{import}\n\
+        "<?php\n\nuse App\\Orders\\Application\\CancelOrder;\nuse Orbel\\Routing\\Route;\n\
+         {import}\n\
         Route::post('/v1/orders/{{orderId}}/cancel', CancelOrder::class);\n"
     )
 }
@@ -96,4 +114,11 @@ pub(crate) fn assert_accepted(project: &Sandbox) {
 
     assert_eq!(text(&output.stderr), "");
     assert_eq!(text(&output.stdout), "layers: OK\n");
+}
+
+pub(crate) fn assert_accepts(file: &str, content: &str) {
+    let shop = shop();
+    shop.write(file, content);
+
+    assert_accepted(&shop);
 }

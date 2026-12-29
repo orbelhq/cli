@@ -7,9 +7,9 @@ mod file;
 mod program;
 mod project;
 mod release;
+mod self_update;
 mod settings;
 mod start;
-mod update;
 mod version;
 
 use std::env;
@@ -57,19 +57,19 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
     match command.to_string_lossy().as_ref() {
         "" | "--help" | "-h" => print(HELP),
         "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
-        "start" => without_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
-        "ai" => without_arguments("ai", rest).and_then(|()| print(&ai::ai(&Project::find()?)?)),
+        "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
+        "ai" => refuse_arguments("ai", rest).and_then(|()| print(&ai::ai(&Project::find()?)?)),
         "check" => {
-            without_arguments("check", rest).and_then(|()| print(&check::check(&Project::find()?)?))
+            refuse_arguments("check", rest).and_then(|()| print(&check::check(&Project::find()?)?))
         }
         "self-update" => {
-            without_arguments("self-update", rest).and_then(|()| print(&update::update()?))
+            refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
         }
         "test" => Err(program::replace_process(program::phpunit(
             &Project::find()?,
             rest,
         ))),
-        // A package may add a word, so the program judges the unknown ones.
+        // A package may add a command, so the kernel judges the unknown ones.
         _ => Err(program::replace_process(program::kernel_command(
             &Project::find()?,
             arguments,
@@ -77,7 +77,7 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
     }
 }
 
-fn without_arguments(command: &str, rest: &[OsString]) -> Result<(), Failure> {
+fn refuse_arguments(command: &str, rest: &[OsString]) -> Result<(), Failure> {
     if rest.is_empty() {
         return Ok(());
     }

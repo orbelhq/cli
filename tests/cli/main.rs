@@ -2,8 +2,8 @@
 
 mod ai;
 mod check;
+mod commands;
 mod install;
 mod sandbox;
 mod start;
 mod stop;
-mod words;

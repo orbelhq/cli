@@ -15,16 +15,18 @@ pub(crate) struct Project {
 
 impl Project {
     pub(crate) fn find() -> Result<Self, Failure> {
-        let here = env::current_dir().map_err(Failure::during("Cannot read the current folder"))?;
+        let current_folder =
+            env::current_dir().map_err(Failure::during("Cannot read the current folder"))?;
 
-        for folder in here.ancestors() {
+        for folder in current_folder.ancestors() {
             if is_project(folder)? {
                 return Self::open(folder);
             }
         }
 
         Err(Failure::refused(
-            "This folder is not in an Orbel project. Go to the folder of a project, then try again.",
+            "This folder is not in an Orbel project. Go to the folder of a project, then try \
+             again.",
         ))
     }
 
@@ -60,7 +62,7 @@ fn is_project(folder: &Path) -> Result<bool, Failure> {
     Ok(manifest.is_file()
         && read(&manifest)?
             .pointer("/require")
-            .is_some_and(|all| all.get(KERNEL).is_some()))
+            .is_some_and(|requirements| requirements.get(KERNEL).is_some()))
 }
 
 fn kernel_version(root: &Path) -> Result<Option<String>, Failure> {
@@ -78,14 +80,14 @@ fn kernel_version(root: &Path) -> Result<Option<String>, Failure> {
         .flatten();
     let kernel = packages
         .into_iter()
-        .find(|package| text(package, "name") == Some(KERNEL));
+        .find(|package| string_field(package, "name") == Some(KERNEL));
 
     Ok(kernel
-        .and_then(|package| text(package, "version"))
+        .and_then(|package| string_field(package, "version"))
         .map(str::to_owned))
 }
 
-fn text<'json>(object: &'json Value, name: &str) -> Option<&'json str> {
+fn string_field<'json>(object: &'json Value, name: &str) -> Option<&'json str> {
     object.get(name).and_then(Value::as_str)
 }
 

@@ -20,7 +20,7 @@ const AGENTS_IMPORT: &str = "@AGENTS.md";
 pub(crate) fn ai(project: &Project) -> Result<String, Failure> {
     let kernel_files = KernelFiles::read(&project.kernel_folder())?;
     let folder = Folder::new(&project.root);
-    let mut update = Update {
+    let mut update = AiFilesUpdate {
         previous_lock: LockFile::read(&folder)?,
         new_lock: LockFile::default(),
         report: Report::default(),
@@ -31,7 +31,7 @@ pub(crate) fn ai(project: &Project) -> Result<String, Failure> {
         update.write_file(name, text)?;
     }
 
-    update.write_agents(&kernel_files.agents)?;
+    update.write_agents(&kernel_files.agents_section)?;
     update.import_agents_in_claude()?;
     update.delete_obsolete_files(&kernel_files)?;
     // Last, so that a command that was cut can run again.
@@ -40,22 +40,22 @@ pub(crate) fn ai(project: &Project) -> Result<String, Failure> {
     Ok(update.report.to_string())
 }
 
-struct Update<'project> {
+struct AiFilesUpdate<'project> {
     folder: Folder<'project>,
     previous_lock: LockFile,
     new_lock: LockFile,
     report: Report,
 }
 
-impl Update<'_> {
+impl AiFilesUpdate<'_> {
     fn write_file(&mut self, name: &str, text: &str) -> Result<(), Failure> {
-        if self.is_behind_a_link(name) {
+        if self.skip_behind_a_link(name) {
             return Ok(());
         }
 
         let found = self.folder.read(name)?;
 
-        if self.must_write(name, found.as_deref(), text) {
+        if self.record_change(name, found.as_deref(), text) {
             self.folder.write(name, text)?;
         }
 
@@ -63,14 +63,14 @@ impl Update<'_> {
     }
 
     fn write_agents(&mut self, section: &str) -> Result<(), Failure> {
-        if self.is_behind_a_link(AGENTS_FILE) {
+        if self.skip_behind_a_link(AGENTS_FILE) {
             return Ok(());
         }
 
         let text = self.folder.read(AGENTS_FILE)?.unwrap_or_default();
         let found = AgentsFile::read(&text);
 
-        if self.must_write(AGENTS_FILE, found.section, section) {
+        if self.record_change(AGENTS_FILE, found.section, section) {
             self.folder
                 .write(AGENTS_FILE, &found.with_section(section))?;
         }
@@ -79,7 +79,7 @@ impl Update<'_> {
     }
 
     fn import_agents_in_claude(&mut self) -> Result<(), Failure> {
-        if self.is_behind_a_link(CLAUDE_FILE) {
+        if self.skip_behind_a_link(CLAUDE_FILE) {
             return Ok(());
         }
 
@@ -120,13 +120,18 @@ impl Update<'_> {
         Ok(())
     }
 
-    fn must_write(&mut self, name: &str, found: Option<&str>, text: &str) -> bool {
+    fn record_change(&mut self, name: &str, found: Option<&str>, text: &str) -> bool {
         match found {
             Some(found) if found != text && !self.previous_lock.is_unchanged(name, found) => {
                 self.new_lock.keep_checksum_of(name, &self.previous_lock);
                 self.report.kept.push(format!(
-                    "{name}, that you changed. To take the text of Orbel again, delete {}, then run: orbel ai",
-                    if name == AGENTS_FILE { "its part, with its two marks" } else { "this file" }
+                    "{name}, that you changed. To take the text of Orbel again, delete {}, then \
+                     run: orbel ai",
+                    if name == AGENTS_FILE {
+                        "its part, with its two marks"
+                    } else {
+                        "this file"
+                    }
                 ));
 
                 return false;
@@ -140,16 +145,16 @@ impl Update<'_> {
         found != Some(text)
     }
 
-    fn is_behind_a_link(&mut self, name: &str) -> bool {
-        let is_behind = self.folder.may_lead_outside(name);
+    fn skip_behind_a_link(&mut self, name: &str) -> bool {
+        let is_behind_a_link = self.folder.may_lead_outside(name);
 
-        if is_behind {
+        if is_behind_a_link {
             self.new_lock.keep_checksum_of(name, &self.previous_lock);
             self.report.kept.push(format!(
                 "{name}, behind a link that could lead out of the project."
             ));
         }
 
-        is_behind
+        is_behind_a_link
     }
 }

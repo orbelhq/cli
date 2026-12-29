@@ -1,5 +1,5 @@
 use crate::check::shop::{
-    ACTION, ENTITY, REPOSITORY, action, assert_accepted, assert_refused, entity, shop,
+    ACTION, ENTITY, REPOSITORY, action, assert_accepts, assert_refused, entity, repository,
 };
 
 #[test]
@@ -46,7 +46,6 @@ fn keeps_chance_out_of_the_business() {
 
 #[test]
 fn accepts_a_date_that_is_written_or_received() {
-    let shop = shop();
     for code in [
         "new \\DateTimeImmutable('2028-01-01');",
         "new \\DateTimeImmutable('20280101');",
@@ -70,18 +69,14 @@ fn accepts_a_date_that_is_written_or_received() {
         "strtotime('+1 day', $seconds);",
         "date_create_immutable('2028-01-01');",
     ] {
-        shop.write(ENTITY, &entity("", code));
-        assert_accepted(&shop);
+        assert_accepts(ENTITY, &entity("", code));
     }
 }
 
 #[test]
 fn lets_the_infrastructure_read_the_time_and_use_chance() {
-    let shop = shop();
-    shop.write(
+    assert_accepts(
         REPOSITORY,
-        "<?php namespace App\\Orders\\Infrastructure; final class SqlOrderRepository { public function find() { return [time(), random_int(1, 6)]; } }",
+        &repository("return [time(), random_int(1, 6)];"),
     );
-
-    assert_accepted(&shop);
 }

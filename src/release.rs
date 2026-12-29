@@ -44,14 +44,15 @@ impl Release {
         let name = format!("orbel-{OS}-{ARCH}");
         let checksums = self.download(CHECKSUMS_FILE)?;
         let expected =
-            checksum_of(&String::from_utf8_lossy(&checksums), &name).ok_or_else(|| {
+            published_checksum(&String::from_utf8_lossy(&checksums), &name).ok_or_else(|| {
                 Failure::refused(format!("orbel {} has no program {name}.", self.version))
             })?;
         let program = self.download(&name)?;
 
         if checksum(&program) != expected {
             return Err(Failure::refused(format!(
-                "The file {name} that was received is not the one that was published. Nothing was installed. Try again."
+                "The file {name} that was received is not the one that was published. Nothing was \
+                 installed. Try again."
             )));
         }
 
@@ -67,7 +68,7 @@ impl Release {
 }
 
 /// Each line is `<checksum>  <name>`, as `sha256sum` writes it.
-fn checksum_of(lines: &str, name: &str) -> Option<String> {
+fn published_checksum(lines: &str, name: &str) -> Option<String> {
     lines
         .lines()
         .filter_map(|line| line.split_once("  "))
@@ -115,9 +116,9 @@ mod tests {
         let lines = "aa  orbel-linux-x86_64\nbb  orbel-linux-aarch64\n";
 
         assert_eq!(
-            checksum_of(lines, "orbel-linux-aarch64").as_deref(),
+            published_checksum(lines, "orbel-linux-aarch64").as_deref(),
             Some("bb")
         );
-        assert_eq!(checksum_of(lines, "orbel-linux"), None);
+        assert_eq!(published_checksum(lines, "orbel-linux"), None);
     }
 }

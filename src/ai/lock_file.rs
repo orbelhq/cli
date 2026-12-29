@@ -17,7 +17,8 @@ impl LockFile {
     pub(super) fn read(folder: &Folder<'_>) -> Result<Self, Failure> {
         if folder.may_lead_outside(LOCK_PATH) {
             return Err(Failure::refused(format!(
-                "{LOCK_PATH} is behind a link, which could lead out of the project. Put a real folder there, then run: \
+                "{LOCK_PATH} is behind a link, which could lead out of the project. Put a real \
+                 folder there, then run: \
                  orbel ai"
             )));
         }

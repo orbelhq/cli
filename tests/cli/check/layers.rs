@@ -88,7 +88,8 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
     let import = "use Orbel\\Action\\{Page, UnitOfWork, View};\nuse Orbel\\Files\\Files;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Number\\Number;\n\
-        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\Accounts;\nuse Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
+        use Orbel\\Observability\\Log;\nuse Orbel\\Security\\Accounts;\n\
+        use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
     shop.write(
         ACTION,
         &action(import, "Log::info('order.cancelled', 'Order cancelled');"),
@@ -167,11 +168,13 @@ fn lets_the_channels_name_their_providers() {
     let shop = shop();
     shop.write(
         "src/Notifications/Infrastructure/OrangeSms.php",
-        "<?php namespace App\\Notifications\\Infrastructure; final class OrangeSms implements \\Orbel\\Notifications\\SmsProvider {}",
+        "<?php namespace App\\Notifications\\Infrastructure; final class OrangeSms implements \
+         \\Orbel\\Notifications\\SmsProvider {}",
     );
     shop.write(
         "src/Notifications/Api/Channels.php",
-        "<?php use App\\Notifications\\Infrastructure\\OrangeSms; Orbel\\Notifications\\Channel::sms(OrangeSms::class);",
+        "<?php use App\\Notifications\\Infrastructure\\OrangeSms; \
+         Orbel\\Notifications\\Channel::sms(OrangeSms::class);",
     );
 
     assert_accepted(&shop);
@@ -182,11 +185,15 @@ fn lets_a_webhook_name_its_signature() {
     let shop = shop();
     shop.write(
         "src/Orders/Infrastructure/BankSignature.php",
-        "<?php namespace App\\Orders\\Infrastructure; final class BankSignature implements \\Orbel\\Webhooks\\WebhookSignature {}",
+        "<?php namespace App\\Orders\\Infrastructure; final class BankSignature implements \
+         \\Orbel\\Webhooks\\WebhookSignature {}",
     );
     shop.write(
         ROUTES,
-        &routes("use App\\Orders\\Infrastructure\\BankSignature;\n$webhook->signedBy(BankSignature::class);"),
+        &routes(
+            "use App\\Orders\\Infrastructure\\BankSignature;\n\
+        $webhook->signedBy(BankSignature::class);",
+        ),
     );
 
     assert_accepted(&shop);

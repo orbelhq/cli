@@ -1,4 +1,5 @@
-const START_MARKER: &str = "<!-- orbel: this part belongs to Orbel, and orbel ai replaces it. Write yours outside of it. -->\n";
+const START_MARKER: &str = "<!-- orbel: this part belongs to Orbel, and orbel ai replaces it. \
+    Write yours outside of it. -->\n";
 const END_MARKER: &str = "\n<!-- /orbel -->";
 
 /// Only the section between the two markers belongs to Orbel.

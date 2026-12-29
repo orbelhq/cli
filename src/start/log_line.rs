@@ -13,14 +13,20 @@ pub(super) fn readable(line: &str) -> String {
         _ => return format!("{line}\n"),
     };
 
-    let main = MAIN_FIELDS
+    let main_values = MAIN_FIELDS
         .iter()
-        .map(|name| fields.get(*name).map(unquoted).unwrap_or_default());
+        .map(|name| fields.get(*name).map(displayed_value).unwrap_or_default());
     let others = fields
         .iter()
         .filter(|(name, _)| !MAIN_FIELDS.contains(&name.as_str()) && *name != STACK_TRACE_FIELD)
-        .map(|(name, value)| format!("{}={}", escape_control_characters(name), unquoted(value)));
-    let line = main.chain(others).collect::<Vec<_>>().join(" ");
+        .map(|(name, value)| {
+            format!(
+                "{}={}",
+                escape_control_characters(name),
+                displayed_value(value)
+            )
+        });
+    let line = main_values.chain(others).collect::<Vec<_>>().join(" ");
     let stack_trace = stack_trace(&fields)
         .lines()
         .map(|line| format!("    {}", escape_control_characters(line)));
@@ -38,7 +44,7 @@ fn stack_trace(fields: &Map<String, Value>) -> &str {
         .unwrap_or_default()
 }
 
-fn unquoted(value: &Value) -> String {
+fn displayed_value(value: &Value) -> String {
     value
         .as_str()
         .map_or_else(|| value.to_string(), escape_control_characters)
@@ -62,7 +68,10 @@ mod tests {
 
     #[test]
     fn shows_the_same_fields_without_json() {
-        let line = r#"{"timestamp":"2026-12-27T23:39:18.317Z","level":"info","message":"HTTP request","http.route":"/v1/orders","duration_ms":12.4}"#;
+        let line = concat!(
+            r#"{"timestamp":"2026-12-27T23:39:18.317Z","level":"info","message":"HTTP request","#,
+            r#""http.route":"/v1/orders","duration_ms":12.4}"#
+        );
 
         assert_eq!(
             readable(line),
@@ -80,7 +89,10 @@ mod tests {
 
     #[test]
     fn a_value_cannot_make_a_line_nor_move_the_cursor() {
-        let line = r#"{"timestamp":"t","level":"info","message":"m","url.path":"/a\n2026 error \u001b[2J"}"#;
+        let line = concat!(
+            r#"{"timestamp":"t","level":"info","message":"m","#,
+            r#""url.path":"/a\n2026 error \u001b[2J"}"#
+        );
 
         assert_eq!(
             readable(line),

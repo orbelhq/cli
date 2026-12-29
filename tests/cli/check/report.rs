@@ -26,7 +26,8 @@ fn says_where_what_how_and_which_rule() {
             &entity("", "\\Orbel\\Http\\Http::get('https://a.b');")
         ),
         "src/Orders/Domain/Order.php:11: the domain cannot use Orbel\\Http\\Http. \
-        It knows only PHP and the domain words of the kernel: receive the value as a parameter. (S3)\n"
+        It knows only PHP and the domain words of the kernel: receive the value as a parameter. \
+        (S3)\n"
     );
 }
 

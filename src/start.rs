@@ -21,7 +21,7 @@ use start_log::StartLog;
 use crate::failure::Failure;
 use crate::program;
 use crate::project::Project;
-use crate::update;
+use crate::self_update;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(300);
 
@@ -48,13 +48,13 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
     };
 
     start.check_for_an_update();
-    let stop_reason = start.run_until_interrupted();
+    let result = start.run_until_interrupted();
 
-    if let Err(failure) = &stop_reason {
+    if let Err(failure) = &result {
         start.log.write_failure(failure)?;
     }
 
-    stop_reason
+    result
 }
 
 impl StartCommand<'_> {
@@ -63,7 +63,7 @@ impl StartCommand<'_> {
         let log = Arc::clone(&self.log);
 
         if log.is_terminal {
-            thread::spawn(move || match update::available_update() {
+            thread::spawn(move || match self_update::available_update() {
                 Ok(Some(text)) => log.write_line(&text),
                 Ok(None) | Err(_) => Ok(()),
             });
@@ -79,7 +79,7 @@ impl StartCommand<'_> {
             // After the first start, a mistake waits for its correction.
             stop_reason = match self.run() {
                 Ok(stop_reason) => stop_reason,
-                Err(failure) => self.wait_for_a_correction(&failure)?,
+                Err(failure) => self.wait_for_a_change(&failure)?,
             };
         }
 
@@ -150,7 +150,7 @@ impl StartCommand<'_> {
 
     fn command(&self, name: &str) -> Result<Command, Failure> {
         let mut command = program::kernel_command(self.project, &[name.into()])?;
-        command.envs(self.ports.iter().flat_map(Ports::settings));
+        command.envs(self.ports.iter().flat_map(Ports::environment_variables));
 
         Ok(command)
     }
@@ -164,7 +164,7 @@ impl StartCommand<'_> {
     }
 
     fn show_address(&self) -> Result<bool, Failure> {
-        let port = self.ports.as_ref().map_or(0, Ports::api);
+        let port = self.ports.as_ref().map_or(0, Ports::api_port);
         let is_open = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok();
 
         if is_open {
@@ -176,7 +176,7 @@ impl StartCommand<'_> {
         Ok(is_open)
     }
 
-    fn wait_for_a_correction(&self, failure: &Failure) -> Result<StopReason, Failure> {
+    fn wait_for_a_change(&self, failure: &Failure) -> Result<StopReason, Failure> {
         self.log
             .write_line(&format!("{failure} Waiting for a change."))?;
 

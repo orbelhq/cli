@@ -5,9 +5,9 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
-static NEXT: AtomicU32 = AtomicU32::new(0);
+static NEXT_NUMBER: AtomicU32 = AtomicU32::new(0);
 
-/// A false `frankenphp`, which runs the PHP file with `sh`.
+/// A fake `frankenphp`, which runs the PHP file with `sh`.
 const FAKE_FRANKENPHP: &str = "#!/bin/sh\nshift\nexec sh \"$@\"\n";
 
 pub(crate) struct Sandbox {
@@ -16,7 +16,7 @@ pub(crate) struct Sandbox {
 
 impl Sandbox {
     pub(crate) fn with_program(version: &str, script: &str) -> Self {
-        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let number = NEXT_NUMBER.fetch_add(1, Ordering::Relaxed);
         let root = env::temp_dir().join(format!("orbel-test-{}-{number}", std::process::id()));
         let sandbox = Self { root };
 
@@ -35,10 +35,10 @@ impl Sandbox {
         sandbox
     }
 
-    pub(crate) fn start(&self, notes: &str, lines: usize) -> Child {
+    pub(crate) fn start(&self, file: &str, lines: usize) -> Child {
         let start = self.orbel(&["start"]).spawn().unwrap();
         wait_until("the programs start", || {
-            self.read(notes).lines().count() == lines
+            self.read(file).lines().count() == lines
         });
 
         start
@@ -76,7 +76,7 @@ impl Sandbox {
         fs::read_to_string(self.path(name)).unwrap_or_default()
     }
 
-    pub(crate) fn orbel(&self, words: &[&str]) -> Command {
+    pub(crate) fn orbel(&self, arguments: &[&str]) -> Command {
         let path = format!(
             "{}:{}",
             self.path("vendor/bin").display(),
@@ -84,7 +84,7 @@ impl Sandbox {
         );
         let mut command = Command::new(env!("CARGO_BIN_EXE_orbel"));
         command
-            .args(words)
+            .args(arguments)
             .current_dir(&self.root)
             .env("PATH", path);
 
@@ -98,8 +98,8 @@ impl Drop for Sandbox {
     }
 }
 
-pub(crate) fn run(program: &str, words: &[&str]) -> Output {
-    Command::new(program).args(words).output().unwrap()
+pub(crate) fn run(program: &str, arguments: &[&str]) -> Output {
+    Command::new(program).args(arguments).output().unwrap()
 }
 
 pub(crate) fn wait_until(what: &str, is_done: impl Fn() -> bool) {

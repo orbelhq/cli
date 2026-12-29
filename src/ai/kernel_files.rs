@@ -7,8 +7,8 @@ use crate::failure::Failure;
 pub(super) const SKILLS_FOLDER: &str = ".agents/skills/";
 
 pub(super) struct KernelFiles {
-    pub(super) agents: String,
-    /// Each text, by its place in the project.
+    pub(super) agents_section: String,
+    /// Each text, by its path in the project.
     pub(super) files: BTreeMap<String, String>,
 }
 
@@ -18,7 +18,8 @@ impl KernelFiles {
 
         if !folder.is_dir() {
             return Err(Failure::refused(format!(
-                "The Orbel of this project brings no files for AI tools: {} is missing. Run: composer install",
+                "The Orbel of this project brings no files for AI tools: {} is missing. Run: \
+                 composer install",
                 folder.display()
             )));
         }
@@ -36,7 +37,7 @@ impl KernelFiles {
         add_skills(&folder.join("skills"), SKILLS_FOLDER, &mut files)?;
 
         Ok(Self {
-            agents: read(&folder.join("AGENTS.md"))?.trim().to_owned(),
+            agents_section: read(&folder.join("AGENTS.md"))?.trim().to_owned(),
             files,
         })
     }

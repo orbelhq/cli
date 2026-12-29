@@ -6,7 +6,7 @@ use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, TcpListener};
 use crate::failure::Failure;
 use crate::settings::Settings;
 
-const PORT_SETTINGS: [(&str, u16); 3] = [
+const DEFAULT_PORTS: [(&str, u16); 3] = [
     ("PORT", 8000),
     ("METRICS_PORT", 9464),
     ("WORKER_METRICS_PORT", 9465),
@@ -42,20 +42,20 @@ impl Ports {
         })
     }
 
-    pub(super) fn settings(&self) -> impl Iterator<Item = (&'static str, String)> {
-        PORT_SETTINGS
+    pub(super) fn environment_variables(&self) -> impl Iterator<Item = (&'static str, String)> {
+        DEFAULT_PORTS
             .iter()
             .zip(&self.reserved)
             .map(|((name, _), port)| (*name, port.number.to_string()))
     }
 
-    pub(super) fn api(&self) -> u16 {
+    pub(super) fn api_port(&self) -> u16 {
         self.reserved.first().map_or(0, |port| port.number)
     }
 }
 
 fn requested(settings: &Settings) -> Result<Vec<u16>, Failure> {
-    PORT_SETTINGS
+    DEFAULT_PORTS
         .iter()
         .map(|(name, default)| read(settings.value(name), name, *default))
         .collect()

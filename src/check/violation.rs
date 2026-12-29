@@ -42,7 +42,8 @@ impl Violation {
     pub(crate) fn forbidden_dependency(layer: Layer, name: &str) -> Self {
         let hint = match layer {
             Layer::Domain => {
-                "It knows only PHP and the domain words of the kernel: receive the value as a parameter"
+                "It knows only PHP and the domain words of the kernel: receive the value as a \
+                 parameter"
             }
             Layer::Application => {
                 "Ask through an interface of Application/, and write its class in Infrastructure/"
@@ -59,7 +60,8 @@ impl Violation {
             "S4",
             format!("a domain does not use the inside of another one, {name}"),
             format!(
-                "Ask through a Gateway of {domain}, read its table to show it, or listen to its event by its name in a text, like 'OrderPlaced'"
+                "Ask through a Gateway of {domain}, read its table to show it, or listen to its \
+                 event by its name in a text, like 'OrderPlaced'"
             ),
         )
     }
@@ -76,7 +78,8 @@ impl Violation {
         Self::new(
             "C7",
             format!("{layer} does not use chance with {name}"),
-            "Receive the value as a parameter. Only a new identifier uses chance, and the action creates it",
+            "Receive the value as a parameter. Only a new identifier uses chance, and the action \
+             creates it",
         )
     }
 

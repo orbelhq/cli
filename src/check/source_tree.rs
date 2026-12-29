@@ -69,15 +69,15 @@ fn misplaced_at_the_root(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
 /// The folder can be missing: a new project has no domain.
 fn php_files(start: PathBuf) -> Result<Vec<PathBuf>, Failure> {
     let mut files = Vec::new();
-    let mut waiting = vec![start];
+    let mut pending = vec![start];
     // A link can lead back to a folder that contains it.
     let mut visited = HashSet::new();
 
-    while let Some(path) = waiting.pop() {
+    while let Some(path) = pending.pop() {
         if path.is_file() && is_php(&path) {
             files.push(path);
         } else if path.is_dir() && visited.insert(real_path(&path)?) {
-            waiting.extend(entries(&path)?);
+            pending.extend(entries(&path)?);
         }
     }
 

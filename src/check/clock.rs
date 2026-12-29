@@ -52,8 +52,8 @@ pub(crate) fn is_relative_date(arguments: &[Arg]) -> bool {
     }
 }
 
-/// `createFromFormat()` takes from the clock each part of the date that its format does not name, but not
-/// the hour once the format names a part of it.
+/// `createFromFormat()` takes from the clock each part that its format does not name, but not the
+/// hour once the format names a part of it.
 pub(crate) fn leaves_the_time_to_the_clock(arguments: &[Arg]) -> bool {
     let format = arguments.first().and_then(Arg::value).and_then(first_text);
     let Some(format) = format else {

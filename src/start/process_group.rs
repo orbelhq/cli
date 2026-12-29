@@ -14,14 +14,14 @@ const POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// A program has 25 seconds to finish its work, and 5 more to leave.
 const STOP_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// It outlives this command when somebody kills it. A line, or the end of its input, stops the group;
-/// a second line, or the delay, kills it.
-const SUPERVISOR_SCRIPT: &str =
+/// It outlives this command when somebody kills it. A line, or the end of its input, stops the
+/// group; a second line, or the delay, kills it.
+const WATCHDOG_SCRIPT: &str =
     "trap '' TERM HUP INT; read -r line; kill -TERM 0; read -r line || sleep 30; kill -KILL 0";
 
 pub(super) struct ProcessGroup {
-    supervisor: Child,
-    supervisor_input: ChildStdin,
+    watchdog: Child,
+    watchdog_input: ChildStdin,
     programs: Vec<Program>,
     log: Arc<StartLog>,
 }
@@ -50,29 +50,29 @@ impl ProcessGroup {
     }
 
     fn new(log: &Arc<StartLog>) -> Result<Self, Failure> {
-        let mut supervisor = Command::new("sh")
-            .args(["-c", SUPERVISOR_SCRIPT])
+        let mut watchdog = Command::new("sh")
+            .args(["-c", WATCHDOG_SCRIPT])
             .process_group(0)
             .stdin(Stdio::piped())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
             .map_err(Failure::during("Cannot start sh, which stops the programs"))?;
-        let supervisor_input = supervisor
+        let watchdog_input = watchdog
             .stdin
             .take()
             .ok_or_else(|| Failure::refused("Cannot give orders to sh."))?;
 
         Ok(Self {
-            supervisor,
-            supervisor_input,
+            watchdog,
+            watchdog_input,
             programs: Vec::new(),
             log: Arc::clone(log),
         })
     }
 
     fn add(&mut self, name: &'static str, mut command: Command) -> Result<(), Failure> {
-        let group_id = i32::try_from(self.supervisor.id())
+        let group_id = i32::try_from(self.watchdog.id())
             .map_err(Failure::during("Cannot group the programs"))?;
         let mut process = command
             .process_group(group_id)
@@ -145,10 +145,10 @@ impl ProcessGroup {
     fn kill(mut self) -> Result<(), Failure> {
         let sent = self.send("stop\nkill\n");
 
-        // Somebody else may have killed the supervisor first.
+        // Somebody else may have killed the watchdog first.
         self.programs.iter_mut().try_for_each(Program::kill)?;
         sent?;
-        self.supervisor
+        self.watchdog
             .wait()
             .map_err(Failure::during("Cannot stop the programs"))?;
 
@@ -158,7 +158,7 @@ impl ProcessGroup {
     }
 
     fn send(&mut self, lines: &str) -> Result<(), Failure> {
-        self.supervisor_input
+        self.watchdog_input
             .write_all(lines.as_bytes())
             .map_err(Failure::during("Cannot stop the programs"))
     }

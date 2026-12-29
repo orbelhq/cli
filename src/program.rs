@@ -45,8 +45,10 @@ pub(crate) fn replace_process(mut command: Command) -> Failure {
 pub(crate) fn start_failure(error: &io::Error) -> Failure {
     if error.kind() == ErrorKind::NotFound {
         return Failure::refused(
-            "FrankenPHP is missing. This project needs version 1.14 or later, with PHP 8.5 or later. Find it at \
-             https://github.com/php/frankenphp/releases, name it frankenphp, and put it in a folder of your PATH.",
+            "FrankenPHP is missing. This project needs version 1.14 or later, with PHP 8.5 or \
+             later. Find it at \
+             https://github.com/php/frankenphp/releases, name it frankenphp, and put it in a \
+             folder of your PATH.",
         );
     }
 
