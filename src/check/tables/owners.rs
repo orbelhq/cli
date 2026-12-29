@@ -47,7 +47,7 @@ impl<'project> TableOwners<'project> {
 
     pub(crate) fn of(&self, table: &str) -> BTreeSet<&'project str> {
         self.schema
-            .tables_behind(&table.to_lowercase())
+            .tables_behind(table)
             .into_iter()
             .filter_map(|table| self.domains.get(table))
             .flatten()

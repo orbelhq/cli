@@ -194,3 +194,29 @@ fn reads_the_comments_and_the_texts_of_mysql() {
         }
     }
 }
+
+#[test]
+fn follows_a_name_that_two_databases_change_in_their_own_file() {
+    assert_refused(
+        &[
+            (
+                "1.sql",
+                "CREATE TABLE old_lines (product_id INT REFERENCES products (id));",
+            ),
+            ("2.mysql.sql", "RENAME TABLE old_lines TO order_gift_lines;"),
+            (
+                "2.postgresql.sql",
+                "ALTER TABLE old_lines RENAME TO order_gift_lines;",
+            ),
+        ],
+        "1.sql:1",
+    );
+    assert_refused(
+        &[(
+            "1.mysql.sql",
+            "ALTER TABLE old_lines RENAME TO order_gift_lines, \
+             ADD FOREIGN KEY (product_id) REFERENCES products (id);",
+        )],
+        "1.mysql.sql:1",
+    );
+}

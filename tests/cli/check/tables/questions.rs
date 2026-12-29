@@ -18,7 +18,7 @@ fn answer(domain: &str, circle: &str) -> String {
 #[test]
 fn refuses_two_domains_that_ask_each_other() {
     let shop = three_domains();
-    ask(&shop, "Orders", "FROM products WHERE id IN (?)");
+    ask(&shop, "Orders", "FROM `products` WHERE id IN (?)");
     ask(
         &shop,
         "Products",

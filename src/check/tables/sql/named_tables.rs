@@ -11,7 +11,6 @@ type VisitResult = ControlFlow<Infallible>;
 #[derive(Default)]
 pub(super) struct NamedTables {
     pub(super) named: Vec<String>,
-    /// Those that it inserts in, updates or empties.
     pub(super) changed: Vec<String>,
     open_queries: Vec<OpenQuery>,
 }

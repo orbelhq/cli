@@ -45,6 +45,7 @@ fn refuses_a_change_in_the_table_of_another_domain() {
         "INSERT INTO products (id) VALUES (?)",
         "DELETE FROM products WHERE id = ?",
         "TRUNCATE TABLE products",
+        "TRUNCATE `products`",
         "WITH old AS (SELECT id FROM orders) DELETE FROM products WHERE id IN (SELECT id FROM old)",
     ] {
         let shop = three_domains();
@@ -62,20 +63,35 @@ fn refuses_a_change_in_the_table_of_another_domain() {
 
 #[test]
 fn refuses_a_change_through_the_view_of_another_domain() {
-    let shop = three_domains();
-    shop.write(
-        "migrations/1_create_product_catalog.sql",
-        "CREATE VIEW product_catalog AS SELECT id, name FROM products;",
-    );
-    write_class(
-        &shop,
-        &path("Orders", "SqlSaleRepository"),
-        "$this->connection->execute('UPDATE product_catalog SET name = ?', $name);",
-    );
-    let file = path("Orders", "SqlSaleRepository");
-    let answer = "a domain does not change the table of another one, product_catalog of Products.";
+    for views in [
+        "CREATE VIEW catalog AS SELECT id, name FROM products;",
+        "CREATE VIEW catalog AS SELECT id FROM articles; ALTER TABLE articles RENAME TO products;",
+        "CREATE VIEW articles AS SELECT id FROM products; ALTER TABLE articles RENAME TO catalog;",
+    ] {
+        let shop = three_domains();
+        shop.write("migrations/1.sql", views);
+        let file = path("Orders", "SqlSaleRepository");
+        let change = "$this->connection->execute('UPDATE catalog SET name = ?', $name);";
+        write_class(&shop, &file, change);
+        let answer = "a domain does not change the table of another one, catalog of Products.";
 
-    assert_answers(&shop, &[format!("{file}:2: {answer} {EVENT}")]);
+        assert_answers(&shop, &[format!("{file}:2: {answer} {EVENT}")]);
+    }
+}
+
+#[test]
+fn lets_a_table_take_the_name_of_a_view_that_is_gone() {
+    for kind in ["VIEW", "MATERIALIZED VIEW"] {
+        let shop = three_domains();
+        shop.write(
+            "migrations/1.sql",
+            &format!("CREATE {kind} totals AS SELECT id FROM products; DROP {kind} totals;"),
+        );
+        let file = path("Orders", "SqlTotalRepository");
+        write_class(&shop, &file, "$this->database->save('totals', $total);");
+
+        assert_accepted(&shop);
+    }
 }
 
 #[test]
