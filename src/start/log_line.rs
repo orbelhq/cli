@@ -2,50 +2,60 @@ use std::iter;
 
 use serde_json::{Map, Value};
 
-const FIRST: [&str; 3] = ["timestamp", "level", "message"];
-const STACK: &str = "exception.stacktrace";
+const MAIN_FIELDS: [&str; 3] = ["timestamp", "level", "message"];
+const STACK_TRACE_FIELD: &str = "exception.stacktrace";
 
 pub(super) fn readable(line: &str) -> String {
     let fields = match serde_json::from_str(line) {
-        Ok(Value::Object(fields)) if FIRST.iter().all(|name| fields.contains_key(*name)) => fields,
+        Ok(Value::Object(fields)) if MAIN_FIELDS.iter().all(|name| fields.contains_key(*name)) => {
+            fields
+        }
         _ => return format!("{line}\n"),
     };
 
-    let first = FIRST
+    let main_values = MAIN_FIELDS
         .iter()
-        .map(|name| fields.get(*name).map(plain).unwrap_or_default());
+        .map(|name| fields.get(*name).map(displayed_value).unwrap_or_default());
     let others = fields
         .iter()
-        .filter(|(name, _)| !FIRST.contains(&name.as_str()) && *name != STACK)
-        .map(|(name, value)| format!("{}={}", harmless(name), plain(value)));
-    let line = first.chain(others).collect::<Vec<_>>().join(" ");
-    let stack = stack(&fields)
+        .filter(|(name, _)| !MAIN_FIELDS.contains(&name.as_str()) && *name != STACK_TRACE_FIELD)
+        .map(|(name, value)| {
+            format!(
+                "{}={}",
+                escape_control_characters(name),
+                displayed_value(value)
+            )
+        });
+    let line = main_values.chain(others).collect::<Vec<_>>().join(" ");
+    let stack_trace = stack_trace(&fields)
         .lines()
-        .map(|line| format!("    {}", harmless(line)));
+        .map(|line| format!("    {}", escape_control_characters(line)));
 
     iter::once(line)
-        .chain(stack)
+        .chain(stack_trace)
         .flat_map(|line| [line, "\n".to_owned()])
         .collect()
 }
 
-fn stack(fields: &Map<String, Value>) -> &str {
+fn stack_trace(fields: &Map<String, Value>) -> &str {
     fields
-        .get(STACK)
+        .get(STACK_TRACE_FIELD)
         .and_then(Value::as_str)
         .unwrap_or_default()
 }
 
-fn plain(value: &Value) -> String {
-    value.as_str().map_or_else(|| value.to_string(), harmless)
+fn displayed_value(value: &Value) -> String {
+    value
+        .as_str()
+        .map_or_else(|| value.to_string(), escape_control_characters)
 }
 
 /// A value may come from a client: it must not forge a line or control the terminal.
-fn harmless(text: &str) -> String {
+fn escape_control_characters(text: &str) -> String {
     text.chars()
-        .flat_map(|one| {
-            let escaped = one.is_control().then(|| one.escape_default());
-            let kept = escaped.is_none().then_some(one);
+        .flat_map(|character| {
+            let escaped = character.is_control().then(|| character.escape_default());
+            let kept = escaped.is_none().then_some(character);
 
             escaped.into_iter().flatten().chain(kept)
         })
@@ -58,7 +68,10 @@ mod tests {
 
     #[test]
     fn shows_the_same_fields_without_json() {
-        let line = r#"{"timestamp":"2026-12-27T23:39:18.317Z","level":"info","message":"HTTP request","http.route":"/v1/orders","duration_ms":12.4}"#;
+        let line = concat!(
+            r#"{"timestamp":"2026-12-27T23:39:18.317Z","level":"info","message":"HTTP request","#,
+            r#""http.route":"/v1/orders","duration_ms":12.4}"#
+        );
 
         assert_eq!(
             readable(line),
@@ -76,7 +89,10 @@ mod tests {
 
     #[test]
     fn a_value_cannot_make_a_line_nor_move_the_cursor() {
-        let line = r#"{"timestamp":"t","level":"info","message":"m","url.path":"/a\n2026 error \u001b[2J"}"#;
+        let line = concat!(
+            r#"{"timestamp":"t","level":"info","message":"m","#,
+            r#""url.path":"/a\n2026 error \u001b[2J"}"#
+        );
 
         assert_eq!(
             readable(line),

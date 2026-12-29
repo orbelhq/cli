@@ -4,15 +4,15 @@ use std::process::{Command, Output};
 
 use crate::sandbox::{Sandbox, run, text};
 
-/// A false `curl`, which reads the folder `published`.
-const CURL: &str = r#"#!/bin/sh
+/// A fake `curl`, which reads the folder `published`.
+const FAKE_CURL: &str = r#"#!/bin/sh
 for address; do :; done
 while [ $# -gt 1 ]; do
     [ "$1" = --output ] && output=$2
     shift
 done
 case "$address" in
-    */latest) printf 'https://github.com/orbelhq/cli/releases/tag/v%s' "$(cat published/version)"; exit ;;
+    */latest) printf '%s/tag/v%s' "${address%/latest}" "$(cat published/version)"; exit ;;
 esac
 file=published/$(basename "$address")
 echo "$address" >> published/asked
@@ -20,7 +20,7 @@ echo "$address" >> published/asked
 cat "$file" > "${output:-/dev/stdout}"
 "#;
 
-const NEW: &str = "#!/bin/sh\necho the new orbel\n";
+const NEW_PROGRAM: &str = "#!/bin/sh\necho the new orbel\n";
 
 struct Machine {
     sandbox: Sandbox,
@@ -30,7 +30,7 @@ impl Machine {
     fn with_published(version: &str, content: &str) -> Self {
         let sandbox = Sandbox::with_program("4.0.0", "exit 0");
         let name = published_name();
-        sandbox.write_program("bin/curl", CURL);
+        sandbox.write_program("bin/curl", FAKE_CURL);
         sandbox.write("published/version", version);
         sandbox.write(&format!("published/{name}"), content);
         let sums = Command::new("sh")
@@ -48,12 +48,12 @@ impl Machine {
         Self { sandbox }
     }
 
-    fn spoil(&self) {
+    fn corrupt_program(&self) {
         self.sandbox
             .write(&format!("published/{}", published_name()), "something else");
     }
 
-    fn command(&self, program: PathBuf, word: &str) -> Command {
+    fn command(&self, program: PathBuf, argument: &str) -> Command {
         let mut command = Command::new(program);
         let path = format!(
             "{}:{}",
@@ -61,7 +61,7 @@ impl Machine {
             std::env::var("PATH").unwrap()
         );
         command
-            .arg(word)
+            .arg(argument)
             .current_dir(&self.sandbox.root)
             .env("PATH", path);
 
@@ -93,7 +93,7 @@ fn published_name() -> String {
 
 #[test]
 fn self_update_installs_a_newer_version() {
-    let machine = Machine::with_published("99.0.0", NEW);
+    let machine = Machine::with_published("99.0.0", NEW_PROGRAM);
 
     let output = machine.update();
 
@@ -104,10 +104,10 @@ fn self_update_installs_a_newer_version() {
 
 #[test]
 fn self_update_refuses_a_file_that_is_not_the_published_one() {
-    let machine = Machine::with_published("99.0.0", NEW);
+    let machine = Machine::with_published("99.0.0", NEW_PROGRAM);
     let before = fs::read(machine.sandbox.path("bin/orbel")).unwrap();
     let files = machine.files_in("bin");
-    machine.spoil();
+    machine.corrupt_program();
 
     let output = machine.update();
 
@@ -119,7 +119,7 @@ fn self_update_refuses_a_file_that_is_not_the_published_one() {
 
 #[test]
 fn self_update_never_goes_back() {
-    let machine = Machine::with_published("0.5.1", NEW);
+    let machine = Machine::with_published("0.5.1", NEW_PROGRAM);
 
     let output = machine.update();
 
@@ -130,14 +130,14 @@ fn self_update_never_goes_back() {
 
 #[test]
 fn self_update_leaves_homebrew_alone() {
-    let machine = Machine::with_published("99.0.0", NEW);
-    let place = "Cellar/orbel/1.0.0/bin/orbel";
+    let machine = Machine::with_published("99.0.0", NEW_PROGRAM);
+    let path = "Cellar/orbel/1.0.0/bin/orbel";
     machine
         .sandbox
-        .install(Path::new(env!("CARGO_BIN_EXE_orbel")), place);
+        .install(Path::new(env!("CARGO_BIN_EXE_orbel")), path);
 
     let output = machine
-        .command(machine.sandbox.path(place), "self-update")
+        .command(machine.sandbox.path(path), "self-update")
         .output()
         .unwrap();
 
@@ -147,7 +147,7 @@ fn self_update_leaves_homebrew_alone() {
 
 #[test]
 fn the_script_installs_the_published_program() {
-    let machine = Machine::with_published("1.0.0", NEW);
+    let machine = Machine::with_published("1.0.0", NEW_PROGRAM);
 
     let output = machine.installer().output().unwrap();
 
@@ -162,7 +162,7 @@ fn the_script_installs_the_published_program() {
 
 #[test]
 fn the_script_goes_back_to_a_chosen_version() {
-    let machine = Machine::with_published("1.0.0", NEW);
+    let machine = Machine::with_published("1.0.0", NEW_PROGRAM);
 
     assert!(
         machine
@@ -182,17 +182,17 @@ fn the_script_goes_back_to_a_chosen_version() {
 }
 
 #[test]
-fn the_script_installs_nothing_without_the_right_fingerprint() {
-    let spoiled = Machine::with_published("1.0.0", NEW);
-    spoiled.spoil();
-    let bare = Machine::with_published("1.0.0", NEW);
+fn the_script_installs_nothing_without_the_right_checksum() {
+    let corrupted = Machine::with_published("1.0.0", NEW_PROGRAM);
+    corrupted.corrupt_program();
+    let bare = Machine::with_published("1.0.0", NEW_PROGRAM);
     fs::remove_file(bare.sandbox.path("published/SHA256SUMS")).unwrap();
-    let unknown = Machine::with_published("1.0.0", NEW);
+    let unknown = Machine::with_published("1.0.0", NEW_PROGRAM);
     unknown
         .sandbox
         .write("published/SHA256SUMS", "aa  orbel-other\n");
 
-    for machine in [spoiled, bare, unknown] {
+    for machine in [corrupted, bare, unknown] {
         let output = machine.installer().output().unwrap();
 
         assert_eq!(output.status.code(), Some(1));

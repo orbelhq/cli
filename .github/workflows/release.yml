@@ -41,7 +41,7 @@ jobs:
     name: Rust
     permissions:
       contents: read
-    uses: orbelhq/.github/.github/workflows/rust.yml@2766288e3d46e5af5ce0006d6316bdb93a340ce3
+    uses: orbelhq/.github/.github/workflows/rust.yml@fb1e2227e4eefee8531f71cfd4b2e0bf54d01257
 
   program:
     name: ${{ matrix.name }}
@@ -106,7 +106,7 @@ jobs:
       - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
         with:
           tool: cargo-cyclonedx@0.5.10
-      - name: List the components and the fingerprints
+      - name: List the components and the checksums
         run: |
           rustup toolchain install "$TOOLCHAIN" --profile minimal
           cargo "+$TOOLCHAIN" cyclonedx --format json --target all --spec-version 1.5 --override-filename orbel.cdx

@@ -8,24 +8,24 @@ use sha2::{Digest, Sha256};
 
 /// A reader never sees the file half written.
 pub(crate) fn replace(path: &Path, content: &[u8], mode: u32) -> io::Result<()> {
-    let new = path.with_file_name(format!(".orbel-{}", process::id()));
+    let temporary = path.with_file_name(format!(".orbel-{}", process::id()));
 
     let replaced = OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(mode)
-        .open(&new)
+        .open(&temporary)
         .and_then(|mut file| file.write_all(content).and_then(|()| file.sync_all()))
-        .and_then(|()| fs::rename(&new, path));
+        .and_then(|()| fs::rename(&temporary, path));
 
-    if replaced.is_err() && new.exists() {
-        fs::remove_file(&new)?;
+    if replaced.is_err() && temporary.exists() {
+        fs::remove_file(&temporary)?;
     }
 
     replaced
 }
 
-pub(crate) fn fingerprint(content: &[u8]) -> String {
+pub(crate) fn checksum(content: &[u8]) -> String {
     Sha256::digest(content)
         .iter()
         .flat_map(|byte| [byte >> 4, byte & 15])
@@ -38,9 +38,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn makes_the_fingerprint_that_the_standard_gives_for_abc() {
+    fn makes_the_checksum_that_the_standard_gives_for_abc() {
         assert_eq!(
-            fingerprint(b"abc"),
+            checksum(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
     }

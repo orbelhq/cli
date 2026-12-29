@@ -7,9 +7,9 @@ mod file;
 mod program;
 mod project;
 mod release;
+mod self_update;
 mod settings;
 mod start;
-mod update;
 mod version;
 
 use std::env;
@@ -36,9 +36,9 @@ orbel self-update    Bring this command itself up to date.
 ";
 
 fn main() -> ExitCode {
-    let words: Vec<OsString> = env::args_os().skip(1).collect();
+    let arguments: Vec<OsString> = env::args_os().skip(1).collect();
 
-    match run(&words) {
+    match run(&arguments) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
             // With a closed terminal, only the exit code is left.
@@ -47,36 +47,45 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(words: &[OsString]) -> Result<(), Failure> {
-    let (word, rest) = words
+fn run(arguments: &[OsString]) -> Result<(), Failure> {
+    let (command, rest) = arguments
         .split_first()
-        .map_or((OsStr::new(""), words), |(word, rest)| (word, rest));
+        .map_or((OsStr::new(""), arguments), |(command, rest)| {
+            (command, rest)
+        });
 
-    match word.to_string_lossy().as_ref() {
-        "" | "--help" | "-h" => say(HELP),
-        "--version" | "-V" => say(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
-        "start" => only("start", rest).and_then(|()| start::start(&Project::find()?)),
-        "ai" => only("ai", rest).and_then(|()| say(&ai::ai(&Project::find()?)?)),
-        "check" => only("check", rest).and_then(|()| say(&check::check(&Project::find()?)?)),
-        "self-update" => only("self-update", rest).and_then(|()| say(&update::update()?)),
-        "test" => Err(program::hand_over(program::tests(&Project::find()?, rest))),
-        // A package may add a word, so the program judges the unknown ones.
-        _ => Err(program::hand_over(program::asked(
+    match command.to_string_lossy().as_ref() {
+        "" | "--help" | "-h" => print(HELP),
+        "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
+        "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
+        "ai" => refuse_arguments("ai", rest).and_then(|()| print(&ai::ai(&Project::find()?)?)),
+        "check" => {
+            refuse_arguments("check", rest).and_then(|()| print(&check::check(&Project::find()?)?))
+        }
+        "self-update" => {
+            refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
+        }
+        "test" => Err(program::replace_process(program::phpunit(
             &Project::find()?,
-            words,
+            rest,
+        ))),
+        // A package may add a command, so the kernel judges the unknown ones.
+        _ => Err(program::replace_process(program::kernel_command(
+            &Project::find()?,
+            arguments,
         )?)),
     }
 }
 
-fn only(word: &str, rest: &[OsString]) -> Result<(), Failure> {
+fn refuse_arguments(command: &str, rest: &[OsString]) -> Result<(), Failure> {
     if rest.is_empty() {
         return Ok(());
     }
 
-    Err(Failure::Misused(format!("Write only: orbel {word}")))
+    Err(Failure::WrongUsage(format!("Write only: orbel {command}")))
 }
 
-fn say(text: &str) -> Result<(), Failure> {
+fn print(text: &str) -> Result<(), Failure> {
     io::stdout()
         .write_all(text.as_bytes())
         .map_err(Failure::during("Cannot write the answer"))

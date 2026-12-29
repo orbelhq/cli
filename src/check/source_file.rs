@@ -58,7 +58,8 @@ impl SourceFile {
             }
             ["Security", rest @ ..] if !is_in_security(rest) => Err(Violation::new(
                 "S1",
-                "src/Security/ belongs to the kernel, and holds only Api/Authentication.php, Api/SignIn.php, Api/OutsideAccounts.php and Infrastructure/",
+                "src/Security/ belongs to the kernel, and holds only Api/Authentication.php, \
+                 Api/SignIn.php, Api/OutsideAccounts.php and Infrastructure/",
                 "Move the file to a domain with its own name, like src/Accounts/",
             )),
             [domain, layer, rest @ ..] => Self::in_layer(path, domain, (layer, rest)),

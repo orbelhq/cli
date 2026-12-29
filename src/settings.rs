@@ -6,7 +6,7 @@ use crate::failure::Failure;
 
 /// The lines of `.env`. What the machine gives wins.
 pub(crate) struct Settings {
-    file: BTreeMap<String, String>,
+    values: BTreeMap<String, String>,
 }
 
 impl Settings {
@@ -20,9 +20,9 @@ impl Settings {
 
     fn parse(text: &str) -> Self {
         Self {
-            file: text
+            values: text
                 .lines()
-                .filter_map(setting)
+                .filter_map(parse_setting)
                 .filter(|(_, value)| !value.is_empty())
                 .map(|(name, value)| (name.to_owned(), value.to_owned()))
                 .collect(),
@@ -30,22 +30,24 @@ impl Settings {
     }
 
     pub(crate) fn value(&self, name: &str) -> Option<String> {
-        env::var(name).ok().or_else(|| self.file.get(name).cloned())
+        env::var(name)
+            .ok()
+            .or_else(|| self.values.get(name).cloned())
     }
 
-    pub(crate) fn to_give(&self) -> impl Iterator<Item = (&String, &String)> {
-        self.file
+    pub(crate) fn missing_from_the_environment(&self) -> impl Iterator<Item = (&String, &String)> {
+        self.values
             .iter()
             .filter(|(name, _)| env::var_os(name).is_none())
     }
 }
 
-pub(crate) fn setting(line: &str) -> Option<(&str, &str)> {
+pub(crate) fn parse_setting(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.split_once('=')?;
     let is_name = name.starts_with(|first: char| first.is_ascii_uppercase())
-        && name
-            .chars()
-            .all(|one| one.is_ascii_uppercase() || one.is_ascii_digit() || one == '_');
+        && name.chars().all(|character| {
+            character.is_ascii_uppercase() || character.is_ascii_digit() || character == '_'
+        });
 
     is_name.then_some((name, value.trim()))
 }
@@ -65,7 +67,7 @@ mod tests {
             settings.value("URL_OF_TEST").as_deref(),
             Some("mysql://a:b@c/d?e=f")
         );
-        assert_eq!(settings.file.len(), 2);
+        assert_eq!(settings.values.len(), 2);
     }
 
     #[test]
@@ -81,6 +83,6 @@ mod tests {
         let settings = Settings::parse("PATH=/from/the/file");
 
         assert_ne!(settings.value("PATH").as_deref(), Some("/from/the/file"));
-        assert_eq!(settings.to_give().count(), 0);
+        assert_eq!(settings.missing_from_the_environment().count(), 0);
     }
 }

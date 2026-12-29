@@ -4,21 +4,22 @@ use std::path::Path;
 
 use crate::failure::Failure;
 
-pub(super) const SKILLS: &str = ".agents/skills/";
+pub(super) const SKILLS_FOLDER: &str = ".agents/skills/";
 
-pub(super) struct Given {
-    pub(super) agents: String,
-    /// Each text, by its place in the project.
+pub(super) struct KernelFiles {
+    pub(super) agents_section: String,
+    /// Each text, by its path in the project.
     pub(super) files: BTreeMap<String, String>,
 }
 
-impl Given {
+impl KernelFiles {
     pub(super) fn read(kernel: &Path) -> Result<Self, Failure> {
         let folder = kernel.join("ai");
 
         if !folder.is_dir() {
             return Err(Failure::refused(format!(
-                "The Orbel of this project brings no files for AI tools: {} is missing. Run: composer install",
+                "The Orbel of this project brings no files for AI tools: {} is missing. Run: \
+                 composer install",
                 folder.display()
             )));
         }
@@ -33,10 +34,10 @@ impl Given {
                 read(&folder.join("reviewer.md"))?,
             ),
         ]);
-        add_skills(&folder.join("skills"), SKILLS, &mut files)?;
+        add_skills(&folder.join("skills"), SKILLS_FOLDER, &mut files)?;
 
         Ok(Self {
-            agents: read(&folder.join("AGENTS.md"))?.trim().to_owned(),
+            agents_section: read(&folder.join("AGENTS.md"))?.trim().to_owned(),
             files,
         })
     }
@@ -44,19 +45,19 @@ impl Given {
 
 fn add_skills(
     folder: &Path,
-    place: &str,
+    path: &str,
     files: &mut BTreeMap<String, String>,
 ) -> Result<(), Failure> {
-    let failed = || Failure::during(format!("Cannot read {}", folder.display()));
+    let read_failure = || Failure::during(format!("Cannot read {}", folder.display()));
 
-    for entry in fs::read_dir(folder).map_err(failed())? {
-        let entry = entry.map_err(failed())?;
-        let place = format!("{place}{}", entry.file_name().to_string_lossy());
+    for entry in fs::read_dir(folder).map_err(read_failure())? {
+        let entry = entry.map_err(read_failure())?;
+        let path = format!("{path}{}", entry.file_name().to_string_lossy());
 
         if entry.path().is_dir() {
-            add_skills(&entry.path(), &format!("{place}/"), files)?;
+            add_skills(&entry.path(), &format!("{path}/"), files)?;
         } else {
-            files.insert(place, read(&entry.path())?);
+            files.insert(path, read(&entry.path())?);
         }
     }
 

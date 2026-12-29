@@ -10,17 +10,17 @@ pub(super) struct Folder<'project> {
 }
 
 impl<'project> Folder<'project> {
-    pub(super) fn of(root: &'project Path) -> Self {
+    pub(super) fn new(root: &'project Path) -> Self {
         Self { root }
     }
 
     /// A link or `..` could lead out of the project.
-    pub(super) fn may_leave(&self, name: &str) -> bool {
-        let mut place = PathBuf::from(self.root);
+    pub(super) fn may_lead_outside(&self, name: &str) -> bool {
+        let mut current = PathBuf::from(self.root);
 
-        Path::new(name).components().any(|part| {
-            place.push(part);
-            !matches!(part, Component::Normal(_)) || place.is_symlink()
+        Path::new(name).components().any(|component| {
+            current.push(component);
+            !matches!(component, Component::Normal(_)) || current.is_symlink()
         })
     }
 
@@ -43,12 +43,12 @@ impl<'project> Folder<'project> {
 
     pub(super) fn delete(&self, name: &str) -> Result<(), Failure> {
         let path = self.root.join(name);
-        let failed = || Failure::during(format!("Cannot delete {name}"));
-        fs::remove_file(&path).map_err(failed())?;
+        let delete_failure = || Failure::during(format!("Cannot delete {name}"));
+        fs::remove_file(&path).map_err(delete_failure())?;
 
         match path.parent().map(fs::remove_dir) {
             Some(Err(error)) if error.kind() != ErrorKind::DirectoryNotEmpty => {
-                Err(failed()(error))
+                Err(delete_failure()(error))
             }
             _ => Ok(()),
         }

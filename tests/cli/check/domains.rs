@@ -19,11 +19,13 @@ fn accepts_a_value_that_the_domains_share() {
     let shop = shop();
     shop.write(
         "src/Shared/Domain/Money.php",
-        "<?php namespace App\\Shared\\Domain; final readonly class Money extends \\Orbel\\Domain\\ValueObject {}",
+        "<?php namespace App\\Shared\\Domain; final readonly class Money extends \
+         \\Orbel\\Domain\\ValueObject {}",
     );
     shop.write(
         "src/Shared/Domain/Errors/CurrencyUnknown.php",
-        "<?php namespace App\\Shared\\Domain\\Errors; final class CurrencyUnknown extends \\Orbel\\Domain\\Error\\Invalid {}",
+        "<?php namespace App\\Shared\\Domain\\Errors; final class CurrencyUnknown extends \
+         \\Orbel\\Domain\\Error\\Invalid {}",
     );
     shop.write(ENTITY, &entity("use App\\Shared\\Domain\\Money;", ""));
 
@@ -34,7 +36,8 @@ fn accepts_a_value_that_the_domains_share() {
 fn refuses_an_aggregate_that_the_domains_share() {
     assert_refused(
         "src/Shared/Domain/Customer.php",
-        "<?php namespace App\\Shared\\Domain; final class Customer extends \\Orbel\\Domain\\AggregateRoot {}",
+        "<?php namespace App\\Shared\\Domain; final class Customer extends \
+         \\Orbel\\Domain\\AggregateRoot {}",
         &["aggregate", "(S6)"],
     );
 }

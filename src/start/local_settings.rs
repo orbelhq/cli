@@ -3,29 +3,29 @@ use std::io::{self, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 
-use super::journal::Journal;
+use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::project::Project;
-use crate::settings::{Settings, setting};
+use crate::settings::{Settings, parse_setting};
 
-const KEY: &str = "AUTH_KEY";
-const PLACE: &str = "ENVIRONMENT";
+const AUTH_KEY: &str = "AUTH_KEY";
+const ENVIRONMENT: &str = "ENVIRONMENT";
 
-pub(super) fn prepare(project: &Project, journal: &Journal) -> Result<Settings, Failure> {
+pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Failure> {
     let file = project.root.join(".env");
-    let example = existing(&project.root.join(".env.example"))?.unwrap_or_default();
+    let example = read_if_present(&project.root.join(".env.example"))?.unwrap_or_default();
 
-    match existing(&file)? {
+    match read_if_present(&file)? {
         None => {
-            write(&file, &first(&example, &random_key()?))?;
-            journal.say("The settings of your machine are in .env.")?;
+            write(&file, &new_env_file(&example, &random_key()?))?;
+            log.write_line("The settings of your machine are in .env.")?;
         }
         Some(current) => {
-            let completed = completed(&current, &example, &random_key()?);
+            let completed = complete_env_file(&current, &example, &random_key()?);
 
             if completed != current {
                 write(&file, &completed)?;
-                journal.say("New settings were added to .env.")?;
+                log.write_line("New settings were added to .env.")?;
             }
         }
     }
@@ -36,21 +36,21 @@ pub(super) fn prepare(project: &Project, journal: &Journal) -> Result<Settings, 
     Ok(settings)
 }
 
-fn first(example: &str, key: &str) -> String {
-    with_setting(&with_setting(example, PLACE, "local"), KEY, key)
+fn new_env_file(example: &str, key: &str) -> String {
+    with_setting(&with_setting(example, ENVIRONMENT, "local"), AUTH_KEY, key)
 }
 
-fn completed(current: &str, example: &str, key: &str) -> String {
+fn complete_env_file(current: &str, example: &str, key: &str) -> String {
     let mut text = current.to_owned();
 
-    for (name, value) in example.lines().filter_map(setting) {
+    for (name, value) in example.lines().filter_map(parse_setting) {
         if value_of(&text, name).is_none() {
             text = with_setting(&text, name, value);
         }
     }
 
-    if value_of(&text, KEY).is_none_or(str::is_empty) {
-        text = with_setting(&text, KEY, key);
+    if value_of(&text, AUTH_KEY).is_none_or(str::is_empty) {
+        text = with_setting(&text, AUTH_KEY, key);
     }
 
     text
@@ -58,7 +58,7 @@ fn completed(current: &str, example: &str, key: &str) -> String {
 
 fn value_of<'text>(text: &'text str, name: &str) -> Option<&'text str> {
     text.lines()
-        .filter_map(setting)
+        .filter_map(parse_setting)
         .find(|(found, _)| *found == name)
         .map(|(_, value)| value)
 }
@@ -66,7 +66,7 @@ fn value_of<'text>(text: &'text str, name: &str) -> Option<&'text str> {
 fn with_setting(text: &str, name: &str, value: &str) -> String {
     let line = format!("{name}={value}");
     let is_written = value_of(text, name).is_some();
-    let lines = text.lines().map(|old| match setting(old) {
+    let lines = text.lines().map(|old| match parse_setting(old) {
         Some((found, _)) if found == name => line.as_str(),
         _ => old,
     });
@@ -76,19 +76,19 @@ fn with_setting(text: &str, name: &str, value: &str) -> String {
 }
 
 fn random_key() -> Result<String, Failure> {
-    let half = || random().map_err(Failure::during("Cannot make a random key"));
+    let half = || random_number().map_err(Failure::during("Cannot make a random key"));
 
     Ok(format!("{:032x}{:032x}", half()?, half()?))
 }
 
-fn random() -> io::Result<u128> {
+fn random_number() -> io::Result<u128> {
     let mut bytes = [0_u8; 16];
     File::open("/dev/urandom")?.read_exact(&mut bytes)?;
 
     Ok(u128::from_ne_bytes(bytes))
 }
 
-fn existing(path: &Path) -> Result<Option<String>, Failure> {
+fn read_if_present(path: &Path) -> Result<Option<String>, Failure> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -140,34 +140,37 @@ mod tests {
     #[test]
     fn the_first_file_is_the_example_on_a_local_machine() {
         assert_eq!(
-            first(EXAMPLE, "key"),
+            new_env_file(EXAMPLE, "key"),
             "# Your machine.\nENVIRONMENT=local\nPORT=8000\nAUTH_KEY=key\n# REDIS_URL=\n"
         );
     }
 
     #[test]
     fn a_project_without_example_gets_what_a_machine_needs() {
-        assert_eq!(first("", "key"), "ENVIRONMENT=local\nAUTH_KEY=key\n");
+        assert_eq!(new_env_file("", "key"), "ENVIRONMENT=local\nAUTH_KEY=key\n");
     }
 
     #[test]
     fn a_new_setting_is_added_and_the_others_stay() {
         assert_eq!(
-            completed("PORT=9000\nAUTH_KEY=mine", EXAMPLE, "key"),
+            complete_env_file("PORT=9000\nAUTH_KEY=mine", EXAMPLE, "key"),
             "PORT=9000\nAUTH_KEY=mine\nENVIRONMENT=production\n"
         );
     }
 
     #[test]
     fn a_complete_file_does_not_change() {
-        let current = first(EXAMPLE, "key");
+        let current = new_env_file(EXAMPLE, "key");
 
-        assert_eq!(completed(&current, EXAMPLE, "other"), current);
+        assert_eq!(complete_env_file(&current, EXAMPLE, "other"), current);
     }
 
     #[test]
     fn an_empty_key_is_filled() {
-        assert_eq!(completed("AUTH_KEY=\n", "", "key"), "AUTH_KEY=key\n");
+        assert_eq!(
+            complete_env_file("AUTH_KEY=\n", "", "key"),
+            "AUTH_KEY=key\n"
+        );
     }
 
     #[test]

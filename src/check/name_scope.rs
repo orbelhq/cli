@@ -13,11 +13,11 @@ impl NameScope {
         }
     }
 
-    pub(crate) fn enter(&mut self, statement: &Stmt) {
+    pub(crate) fn observe(&mut self, statement: &Stmt) {
         self.resolver.observe_owned_stmt(statement);
     }
 
-    pub(crate) fn declared(&self, name: &Ident) -> Option<String> {
+    pub(crate) fn qualified_name(&self, name: &Ident) -> Option<String> {
         let name = name.as_str()?;
 
         Some(

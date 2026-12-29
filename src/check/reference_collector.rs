@@ -30,13 +30,13 @@ struct ReferenceCollector<'file> {
     code: PhpCode,
 }
 
-type Next = ControlFlow<Infallible>;
+type VisitResult = ControlFlow<Infallible>;
 
 impl OwnedVisitor for ReferenceCollector<'_> {
     type Break = Infallible;
 
-    fn visit_stmt(&mut self, statement: &Stmt) -> Next {
-        self.scope.enter(statement);
+    fn visit_stmt(&mut self, statement: &Stmt) -> VisitResult {
+        self.scope.observe(statement);
 
         match &statement.kind {
             StmtKind::Use(imports) => self.import(imports),
@@ -57,7 +57,7 @@ impl OwnedVisitor for ReferenceCollector<'_> {
         }
     }
 
-    fn visit_expr(&mut self, expression: &Expr) -> Next {
+    fn visit_expr(&mut self, expression: &Expr) -> VisitResult {
         match &expression.kind {
             ExprKind::FunctionCall(call) => {
                 self.function(&call.name, Some(&call.args))?;
@@ -76,14 +76,14 @@ impl OwnedVisitor for ReferenceCollector<'_> {
             ExprKind::Include(..) => self.php_function(expression.span, "include"),
             ExprKind::Variable(name) => self.variable(expression.span, name),
             ExprKind::New(new) => self.date(&new.class, None, &new.args),
-            ExprKind::AnonymousClass(class) => self.parents(class)?,
+            ExprKind::AnonymousClass(class) => self.visit_parents(class)?,
             _ => self.literal(expression),
         }
 
         walk_owned_expr(self, expression)
     }
 
-    fn visit_name(&mut self, name: &Name) -> Next {
+    fn visit_name(&mut self, name: &Name) -> VisitResult {
         if let Some(class) = self.scope.class(name) {
             self.add(name.span, ReferenceKind::Class(class));
         }
@@ -92,14 +92,14 @@ impl OwnedVisitor for ReferenceCollector<'_> {
     }
 
     /// The name of an argument is not the name of a class.
-    fn visit_arg(&mut self, argument: &Arg) -> Next {
+    fn visit_arg(&mut self, argument: &Arg) -> VisitResult {
         argument
             .value()
             .map_or(ControlFlow::Continue(()), |value| self.visit_expr(value))
     }
 
     /// Its classes are already in the list of the `use` that it adapts.
-    fn visit_trait_adaptation(&mut self, _adaptation: &TraitAdaptation) -> Next {
+    fn visit_trait_adaptation(&mut self, _adaptation: &TraitAdaptation) -> VisitResult {
         ControlFlow::Continue(())
     }
 }
@@ -112,7 +112,8 @@ impl ReferenceCollector<'_> {
     }
 
     fn declare(&mut self, name: Option<&Ident>, class: Option<&ClassDecl>) {
-        let Some((name, complete)) = name.and_then(|name| Some((name, self.scope.declared(name)?)))
+        let Some((name, complete)) =
+            name.and_then(|name| Some((name, self.scope.qualified_name(name)?)))
         else {
             return;
         };
@@ -128,7 +129,7 @@ impl ReferenceCollector<'_> {
         });
     }
 
-    fn parents(&mut self, class: &ClassDecl) -> Next {
+    fn visit_parents(&mut self, class: &ClassDecl) -> VisitResult {
         class
             .extends
             .iter()
@@ -136,7 +137,7 @@ impl ReferenceCollector<'_> {
             .try_for_each(|parent| self.visit_name(parent))
     }
 
-    fn function(&mut self, function: &Expr, arguments: Option<&[Arg]>) -> Next {
+    fn function(&mut self, function: &Expr, arguments: Option<&[Arg]>) -> VisitResult {
         let ExprKind::Name(name) = &function.kind else {
             return self.visit_expr(function);
         };
@@ -152,7 +153,7 @@ impl ReferenceCollector<'_> {
         ControlFlow::Continue(())
     }
 
-    fn callable(&mut self, callable: &CallableCreateKind) -> Next {
+    fn callable(&mut self, callable: &CallableCreateKind) -> VisitResult {
         match callable {
             CallableCreateKind::Function(name) => self.function(name, None),
             CallableCreateKind::StaticMethod { class, method } => self.class_member(class, method),
@@ -172,7 +173,7 @@ impl ReferenceCollector<'_> {
         }
     }
 
-    fn class_member(&mut self, class: &Expr, member: &Expr) -> Next {
+    fn class_member(&mut self, class: &Expr, member: &Expr) -> VisitResult {
         let (ExprKind::Name(name), ExprKind::Identifier(member)) = (&class.kind, &member.kind)
         else {
             self.visit_expr(class)?;

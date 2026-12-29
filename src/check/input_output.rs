@@ -1,5 +1,5 @@
 /// The functions and classes of PHP that reach a file, the network, a request or another program.
-const NAMES: [&str; 70] = [
+const INPUT_OUTPUT_NAMES: [&str; 70] = [
     "checkdnsrr",
     "chmod",
     "copy",
@@ -72,8 +72,7 @@ const NAMES: [&str; 70] = [
     "ziparchive",
 ];
 
-/// Those of one extension share the beginning of their names.
-const EXTENSIONS: [&str; 15] = [
+const NAME_PREFIXES: [&str; 15] = [
     "curl_",
     "dba_",
     "dns_",
@@ -91,7 +90,7 @@ const EXTENSIONS: [&str; 15] = [
     "stream_socket",
 ];
 
-const DATABASE_EXTENSIONS: [&str; 8] = [
+const DATABASE_PREFIXES: [&str; 8] = [
     "mongodb\\",
     "mysqli",
     "oci_",
@@ -109,19 +108,17 @@ const SUPERGLOBALS: [&str; 9] = [
 pub(crate) fn is_input_output(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
 
-    NAMES.contains(&name.as_str())
-        || EXTENSIONS
-            .iter()
-            .any(|extension| name.starts_with(extension))
+    INPUT_OUTPUT_NAMES.contains(&name.as_str())
+        || NAME_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
         || is_database(&name)
 }
 
 pub(crate) fn is_database(name: &str) -> bool {
     let name = name.to_ascii_lowercase();
 
-    DATABASE_EXTENSIONS
+    DATABASE_PREFIXES
         .iter()
-        .any(|extension| name.starts_with(extension))
+        .any(|prefix| name.starts_with(prefix))
 }
 
 pub(crate) fn is_superglobal(variable: &str) -> bool {

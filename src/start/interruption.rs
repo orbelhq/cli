@@ -9,7 +9,7 @@ use crate::failure::Failure;
 
 pub(super) struct Interruption {
     signal: Arc<AtomicBool>,
-    is_asked: Cell<bool>,
+    is_received: Cell<bool>,
 }
 
 impl Interruption {
@@ -23,20 +23,20 @@ impl Interruption {
 
         Ok(Self {
             signal,
-            is_asked: Cell::new(false),
+            is_received: Cell::new(false),
         })
     }
 
-    pub(super) fn is_asked(&self) -> bool {
-        let is_asked = self.is_asked.get() || self.signal.swap(false, Ordering::Relaxed);
-        self.is_asked.set(is_asked);
+    pub(super) fn is_received(&self) -> bool {
+        let is_received = self.is_received.get() || self.signal.swap(false, Ordering::Relaxed);
+        self.is_received.set(is_received);
 
-        is_asked
+        is_received
     }
 
-    pub(super) fn is_insisted(&self) -> bool {
-        let was_asked = self.is_asked.get();
+    pub(super) fn is_repeated(&self) -> bool {
+        let was_received = self.is_received.get();
 
-        was_asked && self.signal.load(Ordering::Relaxed)
+        was_received && self.signal.load(Ordering::Relaxed)
     }
 }

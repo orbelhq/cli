@@ -5,10 +5,10 @@ use std::process::Command;
 use semver::Version;
 
 use crate::failure::Failure;
-use crate::file::fingerprint;
+use crate::file::checksum;
 
-const PAGE: &str = "https://github.com/orbelhq/cli/releases";
-const FINGERPRINTS: &str = "SHA256SUMS";
+const RELEASES_URL: &str = "https://github.com/orbelhq/cli/releases";
+const CHECKSUMS_FILE: &str = "SHA256SUMS";
 
 pub(crate) struct Release {
     pub(crate) version: Version,
@@ -30,26 +30,29 @@ impl Release {
         )?;
         let page = String::from_utf8_lossy(&page);
 
-        page.strip_prefix(&format!("{PAGE}/tag/v"))
+        page.strip_prefix(&format!("{RELEASES_URL}/tag/v"))
             .and_then(|version| Version::parse(version.trim()).ok())
             .map(|version| Self { version })
             .ok_or_else(|| {
-                Failure::refused(format!("There is no published version of orbel at {PAGE}."))
+                Failure::refused(format!(
+                    "There is no published version of orbel at {RELEASES_URL}."
+                ))
             })
     }
 
-    pub(crate) fn program(&self) -> Result<Vec<u8>, Failure> {
+    pub(crate) fn download_program(&self) -> Result<Vec<u8>, Failure> {
         let name = format!("orbel-{OS}-{ARCH}");
-        let fingerprints = self.download(FINGERPRINTS)?;
+        let checksums = self.download(CHECKSUMS_FILE)?;
         let expected =
-            published(&String::from_utf8_lossy(&fingerprints), &name).ok_or_else(|| {
+            published_checksum(&String::from_utf8_lossy(&checksums), &name).ok_or_else(|| {
                 Failure::refused(format!("orbel {} has no program {name}.", self.version))
             })?;
         let program = self.download(&name)?;
 
-        if fingerprint(&program) != expected {
+        if checksum(&program) != expected {
             return Err(Failure::refused(format!(
-                "The file {name} that was received is not the one that was published. Nothing was installed. Try again."
+                "The file {name} that was received is not the one that was published. Nothing was \
+                 installed. Try again."
             )));
         }
 
@@ -64,17 +67,17 @@ impl Release {
     }
 }
 
-/// Each line is `<fingerprint>  <name>`, as `sha256sum` writes it.
-fn published(lines: &str, name: &str) -> Option<String> {
+/// Each line is `<checksum>  <name>`, as `sha256sum` writes it.
+fn published_checksum(lines: &str, name: &str) -> Option<String> {
     lines
         .lines()
         .filter_map(|line| line.split_once("  "))
         .find(|(_, found)| *found == name)
-        .map(|(fingerprint, _)| fingerprint.to_owned())
+        .map(|(checksum, _)| checksum.to_owned())
 }
 
-fn curl(options: &[&str], place: &str) -> Result<Vec<u8>, Failure> {
-    let address = format!("{PAGE}/{place}");
+fn curl(options: &[&str], path: &str) -> Result<Vec<u8>, Failure> {
+    let url = format!("{RELEASES_URL}/{path}");
     let output = Command::new("curl")
         .args([
             "--fail",
@@ -85,7 +88,7 @@ fn curl(options: &[&str], place: &str) -> Result<Vec<u8>, Failure> {
             "=https",
         ])
         .args(options)
-        .arg(&address)
+        .arg(&url)
         .output()
         .map_err(|error| match error.kind() {
             ErrorKind::NotFound => Failure::refused("curl is missing. Install it, then try again."),
@@ -99,7 +102,7 @@ fn curl(options: &[&str], place: &str) -> Result<Vec<u8>, Failure> {
     let reason = String::from_utf8_lossy(&output.stderr);
 
     Err(Failure::refused(format!(
-        "Cannot read {address}: {}",
+        "Cannot read {url}: {}",
         reason.trim()
     )))
 }
@@ -109,13 +112,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_the_fingerprint_of_one_program() {
+    fn reads_the_checksum_of_one_program() {
         let lines = "aa  orbel-linux-x86_64\nbb  orbel-linux-aarch64\n";
 
         assert_eq!(
-            published(lines, "orbel-linux-aarch64").as_deref(),
+            published_checksum(lines, "orbel-linux-aarch64").as_deref(),
             Some("bb")
         );
-        assert_eq!(published(lines, "orbel-linux"), None);
+        assert_eq!(published_checksum(lines, "orbel-linux"), None);
     }
 }

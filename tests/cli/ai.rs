@@ -10,16 +10,16 @@ const LOCK: &str = ".agents/orbel.lock";
 
 fn project() -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "exit 9");
-    give(&project, "AGENTS.md", "How to work here.\n");
-    give(&project, "kernel.md", "What the kernel gives.\n");
-    give(&project, "reviewer.md", "You review.\n");
-    give(&project, "skills/review/SKILL.md", "Review.\n");
-    give(&project, "skills/explain/SKILL.md", "Explain.\n");
+    write_kernel_file(&project, "AGENTS.md", "How to work here.\n");
+    write_kernel_file(&project, "kernel.md", "What the kernel gives.\n");
+    write_kernel_file(&project, "reviewer.md", "You review.\n");
+    write_kernel_file(&project, "skills/review/SKILL.md", "Review.\n");
+    write_kernel_file(&project, "skills/explain/SKILL.md", "Explain.\n");
 
     project
 }
 
-fn give(project: &Sandbox, name: &str, text: &str) {
+fn write_kernel_file(project: &Sandbox, name: &str, text: &str) {
     project.write(&format!("{KERNEL}/{name}"), text);
 }
 
@@ -82,8 +82,8 @@ fn ai_changes_nothing_the_second_time() {
 fn ai_follows_the_kernel_and_repairs_what_is_missing() {
     let project = project();
     ai(&project);
-    give(&project, "AGENTS.md", "How to work now.\n");
-    give(&project, "skills/review/SKILL.md", "Review better.\n");
+    write_kernel_file(&project, "AGENTS.md", "How to work now.\n");
+    write_kernel_file(&project, "skills/review/SKILL.md", "Review better.\n");
     fs::remove_file(project.path(EXPLAIN)).unwrap();
 
     assert!(ai(&project).contains("1 added, 2 updated, 0 deleted"));
@@ -98,7 +98,7 @@ fn ai_keeps_what_a_person_changed_and_says_it() {
     let project = project();
     ai(&project);
     project.write(REVIEW, "My review.\n");
-    give(&project, "skills/review/SKILL.md", "Review better.\n");
+    write_kernel_file(&project, "skills/review/SKILL.md", "Review better.\n");
 
     for _ in 0..2 {
         assert!(ai(&project).contains(&format!("Not touched: {REVIEW}, that you changed.")));
@@ -187,7 +187,7 @@ fn ai_writes_nothing_outside_of_the_project() {
 fn ai_deletes_nothing_outside_of_the_project() {
     let project = project();
     ai(&project);
-    // The fingerprint is right: only the place protects this file.
+    // The checksum is right: only the place protects this file.
     project.write("notes.md", "Review.\n");
     let review = project.read(LOCK);
     let review = review.lines().find(|line| line.ends_with(REVIEW)).unwrap();

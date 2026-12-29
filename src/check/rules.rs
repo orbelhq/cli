@@ -32,17 +32,17 @@ pub(crate) fn check(
     let declarations = code
         .classes
         .iter()
-        .filter_map(|class| Some((class.line, checker.class(class)?)));
+        .filter_map(|class| Some((class.line, checker.check_class(class)?)));
     let references = code
         .references
         .iter()
-        .filter_map(|reference| Some((reference.line, checker.reference(&reference.kind)?)));
+        .filter_map(|reference| Some((reference.line, checker.check_reference(&reference.kind)?)));
 
     declarations
         .chain(references)
         .filter(|(_, violation)| reported.insert(violation.clone()))
         .map(|(line, violation)| violation.at(&file.path, Some(line)))
-        .chain(checker.missing_class(code))
+        .chain(checker.check_missing_class(code))
         .collect()
 }
 
@@ -53,7 +53,7 @@ struct Checker<'check> {
 
 impl Checker<'_> {
     /// The routes, listeners and schedules of `Api/` are instructions, without a class.
-    fn missing_class(&self, code: &PhpCode) -> Option<Diagnostic> {
+    fn check_missing_class(&self, code: &PhpCode) -> Option<Diagnostic> {
         (self.file.layer != Layer::Api && code.classes.is_empty()).then(|| {
             Violation::new(
                 "N1",
@@ -64,7 +64,7 @@ impl Checker<'_> {
         })
     }
 
-    fn class(&self, class: &Class) -> Option<Violation> {
+    fn check_class(&self, class: &Class) -> Option<Violation> {
         let expected = self.file.expected_class();
 
         if class.name != expected {
@@ -84,29 +84,31 @@ impl Checker<'_> {
         })
     }
 
-    fn reference(&self, kind: &ReferenceKind) -> Option<Violation> {
+    fn check_reference(&self, kind: &ReferenceKind) -> Option<Violation> {
         match kind {
             ReferenceKind::Import(name) if origin::is_allowed_namespace(name) => None,
             ReferenceKind::Class(name) => self
-                .dependency(name)
-                .or_else(|| self.writer_in_a_read(name)),
-            ReferenceKind::ClassMember { class, member } => self.class_member(class, member),
+                .check_dependency(name)
+                .or_else(|| self.check_writer_in_a_read(name)),
+            ReferenceKind::ClassMember { class, member } => self.check_class_member(class, member),
             ReferenceKind::Function(name) if randomness::is_random_function(name) => {
-                self.randomness(&format!("{name}()"))
+                self.check_randomness(&format!("{name}()"))
             }
-            ReferenceKind::Import(name) | ReferenceKind::Function(name) => self.dependency(name),
+            ReferenceKind::Import(name) | ReferenceKind::Function(name) => {
+                self.check_dependency(name)
+            }
             ReferenceKind::CurrentTime(name) => self
                 .is_business()
                 .then(|| Violation::current_time(self.file.layer, name)),
-            ReferenceKind::Superglobal(name) => self.outside_the_infrastructure(name),
+            ReferenceKind::Superglobal(name) => self.check_outside_the_infrastructure(name),
             ReferenceKind::Text(text) if literals::is_sql(text) => {
-                self.outside_the_infrastructure("SQL")
+                self.check_outside_the_infrastructure("SQL")
             }
             ReferenceKind::Text(_) => None,
         }
     }
 
-    fn dependency(&self, name: &str) -> Option<Violation> {
+    fn check_dependency(&self, name: &str) -> Option<Violation> {
         match Origin::of(name) {
             Origin::Php
             | Origin::Project {
@@ -115,14 +117,14 @@ impl Checker<'_> {
             Origin::Project { domain, .. } if domain != self.file.domain => {
                 Some(Violation::other_domain(&self.file.domain, name))
             }
-            Origin::Project { layer, .. } => self.own_domain(name, layer),
-            Origin::Kernel => self.kernel(name),
-            Origin::Randomness => self.randomness(name),
-            Origin::InputOutput | Origin::Library => self.outside_the_infrastructure(name),
+            Origin::Project { layer, .. } => self.check_own_domain(name, layer),
+            Origin::Kernel => self.check_kernel_class(name),
+            Origin::Randomness => self.check_randomness(name),
+            Origin::InputOutput | Origin::Library => self.check_outside_the_infrastructure(name),
         }
     }
 
-    fn own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {
+    fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {
         let is_allowed = match (self.file.layer, layer?) {
             (Layer::Domain, used) => used == Layer::Domain,
             (Layer::Application, used) => matches!(used, Layer::Domain | Layer::Application),
@@ -145,12 +147,13 @@ impl Checker<'_> {
             Violation::new(
                 "C10",
                 format!("only the api starts the action {name}"),
-                "Put what two actions share in the entity, or let the second one listen to an event",
+                "Put what two actions share in the entity, or let the second one listen to an \
+                 event",
             )
         })
     }
 
-    fn kernel(&self, name: &str) -> Option<Violation> {
+    fn check_kernel_class(&self, name: &str) -> Option<Violation> {
         if !origin::is_allowed_in(self.file.layer, name) {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
@@ -164,7 +167,7 @@ impl Checker<'_> {
         })
     }
 
-    fn writer_in_a_read(&self, name: &str) -> Option<Violation> {
+    fn check_writer_in_a_read(&self, name: &str) -> Option<Violation> {
         let can_write = WRITERS.contains(&name)
             || name.ends_with("UnitOfWork")
             || name.ends_with("Repository")
@@ -180,8 +183,8 @@ impl Checker<'_> {
         })
     }
 
-    fn class_member(&self, class: &str, member: &str) -> Option<Violation> {
-        if let Some(violation) = self.dependency(class) {
+    fn check_class_member(&self, class: &str, member: &str) -> Option<Violation> {
+        if let Some(violation) = self.check_dependency(class) {
             return Some(violation);
         }
 
@@ -206,12 +209,12 @@ impl Checker<'_> {
         })
     }
 
-    fn randomness(&self, name: &str) -> Option<Violation> {
+    fn check_randomness(&self, name: &str) -> Option<Violation> {
         self.is_business()
             .then(|| Violation::randomness(self.file.layer, name))
     }
 
-    fn outside_the_infrastructure(&self, name: &str) -> Option<Violation> {
+    fn check_outside_the_infrastructure(&self, name: &str) -> Option<Violation> {
         (self.file.layer != Layer::Infrastructure)
             .then(|| Violation::forbidden_dependency(self.file.layer, name))
     }

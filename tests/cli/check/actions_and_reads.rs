@@ -1,6 +1,6 @@
 use crate::check::shop::{
     ACTION, ENTITY, QUERIES, REPOSITORY, action, assert_accepted, assert_refused, entity, queries,
-    shop,
+    repository, shop,
 };
 
 #[test]
@@ -70,7 +70,7 @@ fn refuses_a_read_that_uses_what_can_write() {
 fn refuses_an_infrastructure_that_calls_an_action() {
     assert_refused(
         REPOSITORY,
-        "<?php namespace App\\Orders\\Infrastructure; final class SqlOrderRepository { public function save() { new \\App\\Orders\\Application\\ShipOrder()->run(); } }",
+        &repository("new \\App\\Orders\\Application\\ShipOrder()->run();"),
         &["App\\Orders\\Application\\ShipOrder", "(C10)"],
     );
     assert_refused(

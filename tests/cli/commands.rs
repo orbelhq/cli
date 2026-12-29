@@ -6,7 +6,7 @@ const SHOWS_WHAT_IT_RECEIVES: &str =
     "echo \"$@\"; echo \"$DATABASE_URL $PORT\"; echo wrong >&2; exit 3";
 
 #[test]
-fn the_program_receives_the_words_and_the_settings() {
+fn the_program_receives_the_arguments_and_the_settings() {
     let project = Sandbox::with_program("4.0.0", SHOWS_WHAT_IT_RECEIVES);
     project.write(".env", "DATABASE_URL=sqlite:data/app.db\nPORT=8000\n");
 

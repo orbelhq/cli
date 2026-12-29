@@ -1,5 +1,5 @@
 use crate::check::shop::{
-    ACTION, ENTITY, REPOSITORY, action, assert_accepted, assert_refused, entity, shop,
+    ACTION, ENTITY, REPOSITORY, action, assert_accepts, assert_refused, entity, repository,
 };
 
 #[test]
@@ -38,7 +38,6 @@ fn finds_a_function_behind_its_alias() {
 
 #[test]
 fn accepts_what_stays_in_the_memory_of_the_program() {
-    let shop = shop();
     for code in [
         "$csv = fopen('php://temp', 'w+'); fputcsv($csv, ['a']); rewind($csv);",
         "$lines = array_filter(explode(',', 'a,b'));",
@@ -48,20 +47,16 @@ fn accepts_what_stays_in_the_memory_of_the_program() {
         "$folder = dirname('a/b'); $stay = basename('a/b');",
         "throw new \\Exception('a');",
     ] {
-        shop.write(ACTION, &action("", code));
-        assert_accepted(&shop);
+        assert_accepts(ACTION, &action("", code));
     }
 }
 
 #[test]
 fn lets_the_infrastructure_reach_the_outside() {
-    let shop = shop();
-    shop.write(
+    assert_accepts(
         REPOSITORY,
-        "<?php namespace App\\Orders\\Infrastructure; final class SqlOrderRepository { public function find() { return [file_get_contents('a'), new \\PDO('sqlite:a')]; } }",
+        &repository("return [file_get_contents('a'), new \\PDO('sqlite:a')];"),
     );
-
-    assert_accepted(&shop);
 }
 
 #[test]
@@ -83,14 +78,12 @@ fn keeps_sql_in_the_infrastructure() {
 
 #[test]
 fn accepts_a_sentence_that_begins_like_sql() {
-    let shop = shop();
     for text in [
         "Select an item from the list, or UPDATE it.",
         "SELECT ONE ITEM FROM THE LIST",
         "DELETE the order, then try again.",
         "FROM Paris to Dakar",
     ] {
-        shop.write(ACTION, &action("", &format!("$text = '{text}';")));
-        assert_accepted(&shop);
+        assert_accepts(ACTION, &action("", &format!("$text = '{text}';")));
     }
 }

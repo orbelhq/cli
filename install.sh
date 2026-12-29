@@ -17,7 +17,7 @@ fetch() {
         stop "Cannot read $page/$2. Nothing was installed."
 }
 
-fingerprint() {
+checksum() {
     if command -v sha256sum > /dev/null; then
         sha256sum "$1"
     else
@@ -54,7 +54,7 @@ install() {
 
     expected=$(sed -n "s/  $name\$//p" "$received/SHA256SUMS")
     [ -n "$expected" ] || stop "This version has no $name. Nothing was installed."
-    [ "$(fingerprint "$received/orbel")" = "$expected" ] ||
+    [ "$(checksum "$received/orbel")" = "$expected" ] ||
         stop "The file $name that was received is not the one that was published. Nothing was installed. Try again."
 
     chmod 755 "$received/orbel"

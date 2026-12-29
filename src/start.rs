@@ -1,10 +1,10 @@
-mod code;
-mod group;
 mod interruption;
-mod journal;
-mod local;
+mod local_settings;
 mod log_line;
 mod ports;
+mod process_group;
+mod snapshot;
+mod start_log;
 
 use std::net::{Ipv4Addr, TcpStream};
 use std::process::Command;
@@ -12,162 +12,163 @@ use std::sync::Arc;
 use std::thread::{self, sleep};
 use std::time::Duration;
 
-use code::Code;
-use group::Group;
 use interruption::Interruption;
-use journal::Journal;
 use ports::Ports;
+use process_group::ProcessGroup;
+use snapshot::Snapshot;
+use start_log::StartLog;
 
 use crate::failure::Failure;
 use crate::program;
 use crate::project::Project;
-use crate::update;
+use crate::self_update;
 
-const PAUSE: Duration = Duration::from_millis(300);
+const POLL_INTERVAL: Duration = Duration::from_millis(300);
 
-enum End {
+enum StopReason {
     Interrupted,
-    Changed,
+    FilesChanged,
 }
 
-struct Start<'project> {
+struct StartCommand<'project> {
     project: &'project Project,
-    journal: Arc<Journal>,
+    log: Arc<StartLog>,
     interruption: Interruption,
     ports: Option<Ports>,
-    code: Code,
+    snapshot: Snapshot,
 }
 
 pub(crate) fn start(project: &Project) -> Result<(), Failure> {
-    let mut start = Start {
+    let mut start = StartCommand {
         project,
-        journal: Arc::new(Journal::open(&project.root)?),
+        log: Arc::new(StartLog::open(&project.root)?),
         interruption: Interruption::listen()?,
         ports: None,
-        code: Code::of(&project.root),
+        snapshot: Snapshot::take(&project.root),
     };
 
-    start.look_for_news();
-    let end = start.until_somebody_stops_it();
+    start.check_for_an_update();
+    let result = start.run_until_interrupted();
 
-    if let Err(failure) = &end {
-        start.journal.keep(failure)?;
+    if let Err(failure) = &result {
+        start.log.write_failure(failure)?;
     }
 
-    end
+    result
 }
 
-impl Start<'_> {
+impl StartCommand<'_> {
     /// Runs on the side: without network, the start must not wait.
-    fn look_for_news(&self) {
-        let journal = Arc::clone(&self.journal);
+    fn check_for_an_update(&self) {
+        let log = Arc::clone(&self.log);
 
-        if journal.is_read_by_a_person {
-            thread::spawn(move || match update::news() {
-                Ok(Some(text)) => journal.say(&text),
+        if log.is_terminal {
+            thread::spawn(move || match self_update::available_update() {
+                Ok(Some(text)) => log.write_line(&text),
                 Ok(None) | Err(_) => Ok(()),
             });
         }
     }
 
-    fn until_somebody_stops_it(&mut self) -> Result<(), Failure> {
-        let mut end = self.run()?;
+    fn run_until_interrupted(&mut self) -> Result<(), Failure> {
+        let mut stop_reason = self.run()?;
 
-        while let End::Changed = end {
-            self.journal.say("A file changed: starting again.")?;
+        while let StopReason::FilesChanged = stop_reason {
+            self.log.write_line("A file changed: starting again.")?;
 
             // After the first start, a mistake waits for its correction.
-            end = match self.run() {
-                Ok(end) => end,
-                Err(failure) => self.wait_after(&failure)?,
+            stop_reason = match self.run() {
+                Ok(stop_reason) => stop_reason,
+                Err(failure) => self.wait_for_a_change(&failure)?,
             };
         }
 
         Ok(())
     }
 
-    fn run(&mut self) -> Result<End, Failure> {
-        self.code = Code::of(&self.project.root);
-        let settings = local::prepare(self.project, &self.journal)?;
-        self.ports = Some(Ports::take(&settings, self.ports.take())?);
+    fn run(&mut self) -> Result<StopReason, Failure> {
+        self.snapshot = Snapshot::take(&self.project.root);
+        let settings = local_settings::prepare(self.project, &self.log)?;
+        self.ports = Some(Ports::reserve(&settings, self.ports.take())?);
         // The settings that were just written are not a change.
-        self.code = Code::of(&self.project.root);
+        self.snapshot = Snapshot::take(&self.project.root);
 
         match self.migrate()? {
-            Some(end) => Ok(end),
+            Some(stop_reason) => Ok(stop_reason),
             None => self.serve(),
         }
     }
 
-    fn migrate(&self) -> Result<Option<End>, Failure> {
-        let mut group = Group::start(&self.journal, vec![("migrate", self.program("migrate")?)])?;
+    fn migrate(&self) -> Result<Option<StopReason>, Failure> {
+        let mut group =
+            ProcessGroup::start(&self.log, vec![("migrate", self.command("migrate")?)])?;
 
-        let ended = loop {
-            let ended = group.first_ended()?;
+        let exited = loop {
+            let exited = group.exited_program()?;
 
-            if ended.is_some() || self.interruption.is_asked() {
-                break ended;
+            if exited.is_some() || self.interruption.is_received() {
+                break exited;
             }
 
-            sleep(PAUSE);
+            sleep(POLL_INTERVAL);
         };
 
         group.stop(&self.interruption)?;
 
-        match ended {
-            None => Ok(Some(End::Interrupted)),
-            Some(ended) if ended.status.success() => Ok(None),
-            Some(ended) => Err(ended.failure()),
+        match exited {
+            None => Ok(Some(StopReason::Interrupted)),
+            Some(exited) if exited.status.success() => Ok(None),
+            Some(exited) => Err(exited.failure()),
         }
     }
 
-    fn serve(&self) -> Result<End, Failure> {
+    fn serve(&self) -> Result<StopReason, Failure> {
         let commands = vec![
-            ("serve", self.program("serve")?),
-            ("worker", self.program("worker")?),
+            ("serve", self.command("serve")?),
+            ("worker", self.command("worker")?),
         ];
-        let mut group = Group::start(&self.journal, commands)?;
+        let mut group = ProcessGroup::start(&self.log, commands)?;
         let mut is_shown = false;
 
-        let end = loop {
-            if let Some(ended) = group.first_ended()? {
-                break Err(ended.failure());
+        let stop_reason = loop {
+            if let Some(exited) = group.exited_program()? {
+                break Err(exited.failure());
             }
 
-            if let Some(end) = self.end() {
-                break Ok(end);
+            if let Some(stop_reason) = self.stop_reason() {
+                break Ok(stop_reason);
             }
 
             is_shown = is_shown || self.show_address()?;
-            sleep(PAUSE);
+            sleep(POLL_INTERVAL);
         };
 
         group.stop(&self.interruption)?;
 
-        end
+        stop_reason
     }
 
-    fn program(&self, word: &str) -> Result<Command, Failure> {
-        let mut command = program::asked(self.project, &[word.into()])?;
-        command.envs(self.ports.iter().flat_map(Ports::to_give));
+    fn command(&self, name: &str) -> Result<Command, Failure> {
+        let mut command = program::kernel_command(self.project, &[name.into()])?;
+        command.envs(self.ports.iter().flat_map(Ports::environment_variables));
 
         Ok(command)
     }
 
-    fn end(&self) -> Option<End> {
-        if self.interruption.is_asked() {
-            return Some(End::Interrupted);
+    fn stop_reason(&self) -> Option<StopReason> {
+        if self.interruption.is_received() {
+            return Some(StopReason::Interrupted);
         }
 
-        (Code::of(&self.project.root) != self.code).then_some(End::Changed)
+        (Snapshot::take(&self.project.root) != self.snapshot).then_some(StopReason::FilesChanged)
     }
 
     fn show_address(&self) -> Result<bool, Failure> {
-        let port = self.ports.as_ref().map_or(0, Ports::api);
+        let port = self.ports.as_ref().map_or(0, Ports::api_port);
         let is_open = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok();
 
         if is_open {
-            self.journal.say(&format!(
+            self.log.write_line(&format!(
                 "Your API is at http://localhost:{port}. Ctrl+C stops it."
             ))?;
         }
@@ -175,16 +176,16 @@ impl Start<'_> {
         Ok(is_open)
     }
 
-    fn wait_after(&self, failure: &Failure) -> Result<End, Failure> {
-        self.journal
-            .say(&format!("{failure} Waiting for a change."))?;
+    fn wait_for_a_change(&self, failure: &Failure) -> Result<StopReason, Failure> {
+        self.log
+            .write_line(&format!("{failure} Waiting for a change."))?;
 
         loop {
-            if let Some(end) = self.end() {
-                return Ok(end);
+            if let Some(stop_reason) = self.stop_reason() {
+                return Ok(stop_reason);
             }
 
-            sleep(PAUSE);
+            sleep(POLL_INTERVAL);
         }
     }
 }
