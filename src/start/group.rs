@@ -14,12 +14,11 @@ const PAUSE: Duration = Duration::from_millis(50);
 /// A program has 25 seconds to finish its work, and 5 more to leave.
 const PATIENCE: Duration = Duration::from_secs(30);
 
-/// Leads the group of the programs, and outlives this command when it is killed: its input then closes. It asks the
-/// group to stop at the first line or at the end of its input, then kills it at the second line, or after a delay.
+/// It outlives this command when somebody kills it. A line, or the end of its input, stops the group;
+/// a second line, or the delay, kills it.
 const GUARD: &str =
     "trap '' TERM HUP INT; read -r line; kill -TERM 0; read -r line || sleep 30; kill -KILL 0";
 
-/// Programs that start together and stop together, with everything that they started.
 pub(super) struct Group {
     guard: Child,
     orders: ChildStdin,
@@ -34,7 +33,6 @@ struct Program {
 }
 
 impl Group {
-    /// Starts every program, or none when one of them cannot start.
     pub(super) fn start(
         journal: &Arc<Journal>,
         commands: Vec<(&'static str, Command)>,
@@ -102,8 +100,7 @@ impl Group {
         thread::spawn(move || journal.follow(output))
     }
 
-    /// The first program that ended by itself.
-    pub(super) fn ended(&mut self) -> Result<Option<Ended>, Failure> {
+    pub(super) fn first_ended(&mut self) -> Result<Option<Ended>, Failure> {
         for program in &mut self.programs {
             let status = program
                 .process
@@ -121,7 +118,6 @@ impl Group {
         Ok(None)
     }
 
-    /// Lets the programs finish their work. A second Ctrl+C stops them at once.
     pub(super) fn stop(mut self, interruption: &Interruption) -> Result<(), Failure> {
         let end = Instant::now() + PATIENCE;
 
@@ -137,11 +133,10 @@ impl Group {
         self.kill()
     }
 
-    /// Kills what is left of the group, the guard included, then reads the last lines.
     fn kill(mut self) -> Result<(), Failure> {
         let ordered = self.order("stop\nkill\n");
 
-        // Also one by one: the guard may have been killed first, by somebody else.
+        // Somebody else may have killed the guard first.
         self.programs.iter_mut().try_for_each(Program::kill)?;
         ordered?;
         self.guard
@@ -171,7 +166,6 @@ impl Group {
     }
 }
 
-/// A program that ended by itself.
 pub(super) struct Ended {
     name: &'static str,
     pub(super) status: ExitStatus,
@@ -195,7 +189,6 @@ impl Program {
             .map_err(Failure::during("Cannot stop a program"))
     }
 
-    /// Reads its last lines. They end here, because nothing of its group is left.
     fn finish(self) -> Result<(), Failure> {
         for reader in self.readers {
             reader

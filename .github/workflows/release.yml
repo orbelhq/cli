@@ -1,5 +1,4 @@
-# A tag such as v1.0.0 prepares a release: four programs, their fingerprints, their components and the proof of where
-# they come from. It stays a draft until a person publishes it, because a published release never changes.
+# A published release never changes, so a tag only prepares a draft, and a person publishes it.
 name: Release
 
 on:

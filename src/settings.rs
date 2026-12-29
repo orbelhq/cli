@@ -4,7 +4,7 @@ use std::{env, fs, io};
 
 use crate::failure::Failure;
 
-/// The settings of this machine: the lines of `.env`, and what the machine gives, which wins.
+/// The lines of `.env`. What the machine gives wins.
 pub(crate) struct Settings {
     file: BTreeMap<String, String>,
 }
@@ -33,7 +33,6 @@ impl Settings {
         env::var(name).ok().or_else(|| self.file.get(name).cloned())
     }
 
-    /// What a program must receive on top of what the machine already gives it.
     pub(crate) fn to_give(&self) -> impl Iterator<Item = (&String, &String)> {
         self.file
             .iter()
@@ -41,7 +40,6 @@ impl Settings {
     }
 }
 
-/// Reads `NAME=value`. A comment, an empty line or a name in lower case is not a setting.
 pub(crate) fn setting(line: &str) -> Option<(&str, &str)> {
     let (name, value) = line.split_once('=')?;
     let is_name = name.starts_with(|first: char| first.is_ascii_uppercase())

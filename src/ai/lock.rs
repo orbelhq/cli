@@ -7,7 +7,7 @@ use crate::file::fingerprint;
 
 const NAME: &str = ".agents/orbel.lock";
 
-/// The fingerprint of each text of Orbel as it was written, to see later what a person changed.
+/// The fingerprint of each text, as Orbel wrote it.
 #[derive(Default)]
 pub(super) struct Lock {
     fingerprints: BTreeMap<String, String>,
@@ -53,7 +53,7 @@ impl Lock {
             .insert(name.to_owned(), fingerprint(text.as_bytes()));
     }
 
-    /// Keeps the fingerprint of a file that a person changed, to know it again if they undo their change.
+    /// A person may undo their change: the old fingerprint then recognizes the file.
     pub(super) fn keep(&mut self, name: &str, old: &Self) {
         if let Some(fingerprint) = old.fingerprints.get(name) {
             self.fingerprints
@@ -61,8 +61,7 @@ impl Lock {
         }
     }
 
-    /// Whether this text is still the one that Orbel wrote.
-    pub(super) fn knows(&self, name: &str, text: &str) -> bool {
+    pub(super) fn is_unchanged(&self, name: &str, text: &str) -> bool {
         self.fingerprints.get(name) == Some(&fingerprint(text.as_bytes()))
     }
 

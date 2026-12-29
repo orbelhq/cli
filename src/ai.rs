@@ -17,9 +17,8 @@ const AGENTS: &str = "AGENTS.md";
 const CLAUDE: &str = "CLAUDE.md";
 const IMPORT: &str = "@AGENTS.md";
 
-/// Writes the files for AI tools, repairs them, or brings them up to date, and says what was done.
 pub(crate) fn ai(project: &Project) -> Result<String, Failure> {
-    let given = Given::read(&project.kernel())?;
+    let given = Given::read(&project.kernel_folder())?;
     let folder = Folder::of(&project.root);
     let mut update = Update {
         old: Lock::read(&folder)?,
@@ -33,9 +32,9 @@ pub(crate) fn ai(project: &Project) -> Result<String, Failure> {
     }
 
     update.agents(&given.agents)?;
-    update.claude()?;
+    update.import_in_claude()?;
     update.delete_all_but(&given)?;
-    // Last, so that a command that was cut starts again from what the files really are.
+    // Last, so that a command that was cut can run again.
     update.new.write(&update.folder)?;
 
     Ok(update.report.to_string())
@@ -78,8 +77,7 @@ impl Update<'_> {
         Ok(())
     }
 
-    /// This file belongs to the person. It only needs the line that sends to `AGENTS.md`.
-    fn claude(&mut self) -> Result<(), Failure> {
+    fn import_in_claude(&mut self) -> Result<(), Failure> {
         if self.is_behind_a_link(CLAUDE) {
             return Ok(());
         }
@@ -96,9 +94,8 @@ impl Update<'_> {
         self.folder.write(CLAUDE, &format!("{text}{gap}{IMPORT}\n"))
     }
 
-    /// Deletes the skills that Orbel wrote and no longer gives.
     fn delete_all_but(&mut self, given: &Given) -> Result<(), Failure> {
-        // A person can write in the lock file too, so its names are not trusted.
+        // Anybody can edit the lock file, so its names are not trusted.
         let gone = self.old.names().filter(|name| {
             name.starts_with(SKILLS)
                 && !given.files.contains_key(*name)
@@ -107,7 +104,7 @@ impl Update<'_> {
 
         for name in gone {
             match self.folder.read(name)? {
-                Some(text) if self.old.knows(name, &text) => {
+                Some(text) if self.old.is_unchanged(name, &text) => {
                     self.folder.delete(name)?;
                     self.report.deleted += 1;
                 }
@@ -121,10 +118,9 @@ impl Update<'_> {
         Ok(())
     }
 
-    /// Whether the text of Orbel must be written there: never over what a person wrote.
     fn takes(&mut self, name: &str, found: Option<&str>, text: &str) -> bool {
         match found {
-            Some(found) if found != text && !self.old.knows(name, found) => {
+            Some(found) if found != text && !self.old.is_unchanged(name, found) => {
                 self.new.keep(name, &self.old);
                 self.report.kept.push(format!(
                     "{name}, that you changed. To take the text of Orbel again, delete {}, then run: orbel ai",

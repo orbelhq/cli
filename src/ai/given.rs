@@ -4,14 +4,11 @@ use std::path::Path;
 
 use crate::failure::Failure;
 
-/// Where the skills go in a project. The person adds others there, under other names.
 pub(super) const SKILLS: &str = ".agents/skills/";
 
-/// The texts for AI tools that the installed kernel brings, so they always match its version.
 pub(super) struct Given {
-    /// The part of `AGENTS.md` that belongs to Orbel.
     pub(super) agents: String,
-    /// The files that belong to Orbel as a whole, by their place in the project.
+    /// Each text, by its place in the project.
     pub(super) files: BTreeMap<String, String>,
 }
 

@@ -6,7 +6,7 @@ use std::process;
 
 use sha2::{Digest, Sha256};
 
-/// The new file takes the place of the old one at once, so nobody ever sees it half written.
+/// A reader never sees the file half written.
 pub(crate) fn replace(path: &Path, content: &[u8], mode: u32) -> io::Result<()> {
     let new = path.with_file_name(format!(".orbel-{}", process::id()));
 
@@ -25,7 +25,6 @@ pub(crate) fn replace(path: &Path, content: &[u8], mode: u32) -> io::Result<()> 
     replaced
 }
 
-/// The SHA-256 of a file, in hexadecimal.
 pub(crate) fn fingerprint(content: &[u8]) -> String {
     Sha256::digest(content)
         .iter()

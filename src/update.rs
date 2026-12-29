@@ -6,13 +6,11 @@ use crate::failure::Failure;
 use crate::file;
 use crate::release::Release;
 
-/// Replaces this command with its latest version, and says what was done.
 pub(crate) fn update() -> Result<String, Failure> {
     let program = env::current_exe()
         .and_then(fs::canonicalize)
         .map_err(Failure::during("Cannot find where orbel is installed"))?;
 
-    // Homebrew keeps its own list of what it installed.
     if program.iter().any(|folder| folder == "Cellar") {
         return Err(Failure::refused(
             "Homebrew installed orbel. Run: brew upgrade orbel",
@@ -34,7 +32,6 @@ pub(crate) fn update() -> Result<String, Failure> {
     Ok(format!("orbel {} replaces {current}.\n", latest.version))
 }
 
-/// Says that a newer version exists. Only the person decides to install it.
 pub(crate) fn news() -> Result<Option<String>, Failure> {
     Ok(announcement(&current()?, &Release::latest()?.version))
 }

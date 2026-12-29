@@ -1,12 +1,11 @@
 use std::fmt::{self, Display};
 use std::process::ExitCode;
 
-/// Why a command stops, in a sentence that says what to do.
 #[derive(Debug)]
 pub(crate) enum Failure {
-    /// The command is well written, and cannot be done.
+    /// Well written, but it cannot be done.
     Refused(String),
-    /// The command is not written as it should be.
+    /// Not written as it should be.
     Misused(String),
 }
 
@@ -15,7 +14,6 @@ impl Failure {
         Self::Refused(text.into())
     }
 
-    /// Adds what was being done to an error that does not say it.
     pub(crate) fn during<E: Display>(what: impl Display) -> impl FnOnce(E) -> Self {
         move |error| Self::Refused(format!("{what}: {error}"))
     }

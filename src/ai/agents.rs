@@ -1,7 +1,7 @@
 const OPEN: &str = "<!-- orbel: this part belongs to Orbel, and orbel ai replaces it. Write yours outside of it. -->\n";
 const CLOSE: &str = "\n<!-- /orbel -->";
 
-/// What `AGENTS.md` contains. Only the part between the two marks belongs to Orbel.
+/// Only the part between the two marks belongs to Orbel.
 pub(super) struct Agents<'text> {
     before: &'text str,
     pub(super) part: Option<&'text str>,
@@ -20,7 +20,7 @@ impl<'text> Agents<'text> {
             };
         }
 
-        // With one mark only, nobody can say where the part ends: it counts as changed, so it is never added twice.
+        // With one mark only, the end of the part is unknown: it counts as changed.
         if text.contains(OPEN) || text.contains(CLOSE) {
             return Self {
                 before: "",
@@ -36,7 +36,6 @@ impl<'text> Agents<'text> {
         }
     }
 
-    /// The same file with this part. A file without the marks receives it at its end.
     pub(super) fn with(&self, part: &str) -> String {
         let Self { before, after, .. } = self;
 

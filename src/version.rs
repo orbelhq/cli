@@ -1,10 +1,9 @@
 use crate::failure::Failure;
 
 const MAJOR: u32 = 4;
-/// The newest minor version that this command was tested with.
+/// The newest one that the tests cover.
 const NEWEST_MINOR: u32 = 0;
 
-/// Refuses a kernel that this command does not know, from the version that the lock file gives.
 pub(crate) fn check(version: &str) -> Result<(), Failure> {
     if is_in_development(version) {
         return Ok(());
@@ -32,7 +31,7 @@ pub(crate) fn check(version: &str) -> Result<(), Failure> {
     Ok(())
 }
 
-/// A branch, as Composer writes it: `dev-main` or `4.x-dev`.
+/// Composer writes a branch `dev-main` or `4.x-dev`.
 fn is_in_development(version: &str) -> bool {
     version.starts_with("dev-") || version.ends_with("-dev")
 }

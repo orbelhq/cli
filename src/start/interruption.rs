@@ -7,7 +7,6 @@ use signal_hook::flag;
 
 use crate::failure::Failure;
 
-/// Remembers that somebody asked to stop: Ctrl+C, a closed terminal, or another program.
 pub(super) struct Interruption {
     signal: Arc<AtomicBool>,
     is_asked: Cell<bool>,
@@ -35,7 +34,6 @@ impl Interruption {
         is_asked
     }
 
-    /// Somebody asked again, because the stop takes too long.
     pub(super) fn is_insisted(&self) -> bool {
         let was_asked = self.is_asked.get();
 

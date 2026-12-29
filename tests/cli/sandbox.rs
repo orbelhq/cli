@@ -7,16 +7,14 @@ use std::{env, fs};
 
 static NEXT: AtomicU32 = AtomicU32::new(0);
 
-/// A false `frankenphp`: runs with `sh` the file that it is asked to run with PHP.
+/// A false `frankenphp`, which runs the PHP file with `sh`.
 const TOOL: &str = "#!/bin/sh\nshift\nexec sh \"$@\"\n";
 
-/// A project in a folder of its own, deleted at the end of the test.
 pub(crate) struct Sandbox {
     pub(crate) root: PathBuf,
 }
 
 impl Sandbox {
-    /// A project that is installed with this version of the kernel, whose program is this script.
     pub(crate) fn with_program(version: &str, script: &str) -> Self {
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let root = env::temp_dir().join(format!("orbel-test-{}-{number}", std::process::id()));
@@ -24,22 +22,19 @@ impl Sandbox {
 
         sandbox.write(
             "composer.json",
-            r#"{"require": {"orbel/php-framework": "^4.0"}}"#,
+            r#"{"require": {"orbel/framework": "^4.0"}}"#,
         );
         sandbox.write(
             "composer.lock",
-            &format!(
-                r#"{{"packages": [{{"name": "orbel/php-framework", "version": "{version}"}}]}}"#
-            ),
+            &format!(r#"{{"packages": [{{"name": "orbel/framework", "version": "{version}"}}]}}"#),
         );
-        sandbox.write("vendor/orbel/php-framework/bin/console.php", script);
+        sandbox.write("vendor/orbel/framework/bin/console.php", script);
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
         sandbox.write_program("bin/frankenphp", TOOL);
 
         sandbox
     }
 
-    /// Asks `orbel start`, and waits until the program has noted this many lines in a file.
     pub(crate) fn start(&self, notes: &str, lines: usize) -> Child {
         let start = self.orbel(&["start"]).spawn().unwrap();
         wait_until("the programs start", || {
@@ -65,7 +60,7 @@ impl Sandbox {
         self.install(&self.path("script"), name);
     }
 
-    /// Another process writes the program. Linux refuses to run a file that this one, or its copy, still holds open.
+    /// Linux refuses to run a file that this process still holds open, so `cp` writes it.
     pub(crate) fn install(&self, program: &Path, name: &str) {
         let target = self.path(name);
 
@@ -81,7 +76,6 @@ impl Sandbox {
         fs::read_to_string(self.path(name)).unwrap_or_default()
     }
 
-    /// `orbel`, in the folder of the project, with the false `frankenphp`.
     pub(crate) fn orbel(&self, words: &[&str]) -> Command {
         let path = format!(
             "{}:{}",
@@ -108,7 +102,6 @@ pub(crate) fn run(program: &str, words: &[&str]) -> Output {
     Command::new(program).args(words).output().unwrap()
 }
 
-/// Waits for something that another program does, and fails after ten seconds.
 pub(crate) fn wait_until(what: &str, is_done: impl Fn() -> bool) {
     let end = Instant::now() + Duration::from_secs(10);
 

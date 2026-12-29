@@ -1,4 +1,4 @@
-# The checks are shared by every repository. The tests also run on macOS, whose processes and ports differ from Linux.
+# Processes and ports differ on macOS, so the tests run there too.
 name: CI
 
 on:

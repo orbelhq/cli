@@ -7,17 +7,15 @@ use super::log_line::readable;
 use crate::failure::Failure;
 
 const FOLDER: &str = ".orbel";
-/// A program cannot fill the memory with a line that never ends.
+/// A line that never ends must not fill the memory.
 const LONGEST_LINE: u64 = 64 * 1024;
 
-/// Shows what happens during a start, and keeps the same text in `.orbel/start.log`.
 pub(super) struct Journal {
     file: Mutex<File>,
     pub(super) is_read_by_a_person: bool,
 }
 
 impl Journal {
-    /// Empties the text of the start before.
     pub(super) fn open(root: &Path) -> Result<Self, Failure> {
         let folder = root.join(FOLDER);
 
@@ -34,18 +32,16 @@ impl Journal {
             )))
     }
 
-    /// Says something of the command itself.
     pub(super) fn say(&self, text: &str) -> Result<(), Failure> {
         self.write(&format!("{text}\n"))
             .map_err(Failure::during("Cannot write the journal"))
     }
 
-    /// Keeps a failure that the command shows itself when it ends.
+    /// The command itself shows the failure when it ends.
     pub(super) fn keep(&self, failure: &Failure) -> Result<(), Failure> {
         writeln!(self.file(), "{failure}").map_err(Failure::during("Cannot write the journal"))
     }
 
-    /// Shows every line of a program, until it closes its output.
     pub(super) fn follow(&self, output: impl Read) -> io::Result<()> {
         let mut output = BufReader::new(output);
         let mut line = Vec::new();
@@ -70,7 +66,7 @@ impl Journal {
         Ok(())
     }
 
-    /// The file is held during both writes, so the lines keep the same order in both places.
+    /// One lock for both writes keeps the lines in the same order.
     fn write(&self, text: &str) -> io::Result<()> {
         let mut file = self.file();
 

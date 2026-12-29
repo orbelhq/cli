@@ -1,4 +1,4 @@
-//! The `orbel` command: works with the Orbel project of the current folder.
+//! The `orbel` command.
 
 mod ai;
 mod failure;
@@ -39,7 +39,7 @@ fn main() -> ExitCode {
     match run(&words) {
         Ok(()) => ExitCode::SUCCESS,
         Err(failure) => {
-            // Nothing is left to try when the terminal itself is closed: the exit code says it.
+            // With a closed terminal, only the exit code is left.
             writeln!(io::stderr(), "{failure}").map_or(ExitCode::FAILURE, |()| failure.code())
         }
     }
@@ -60,7 +60,7 @@ fn run(words: &[OsString]) -> Result<(), Failure> {
         "self-update" if rest.is_empty() => say(&update::update()?),
         "self-update" => Err(Failure::Misused("Write only: orbel self-update".to_owned())),
         "test" => Err(program::hand_over(program::tests(&Project::find()?, rest))),
-        // A package may add a word, so the program judges the ones that are unknown here.
+        // A package may add a word, so the program judges the unknown ones.
         _ => Err(program::hand_over(program::asked(
             &Project::find()?,
             words,

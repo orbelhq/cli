@@ -3,12 +3,11 @@ use std::os::unix::fs::symlink;
 
 use crate::sandbox::{Sandbox, text};
 
-const KERNEL: &str = "vendor/orbel/php-framework/ai";
+const KERNEL: &str = "vendor/orbel/framework/ai";
 const REVIEW: &str = ".agents/skills/review/SKILL.md";
 const EXPLAIN: &str = ".agents/skills/explain/SKILL.md";
 const LOCK: &str = ".agents/orbel.lock";
 
-/// A project whose kernel brings four files and two skills.
 fn project() -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "exit 9");
     give(&project, "AGENTS.md", "How to work here.\n");
@@ -31,7 +30,6 @@ fn ai(project: &Sandbox) -> String {
     text(&output.stdout)
 }
 
-/// What `orbel ai` answers when it refuses to work.
 fn refusal(project: &Sandbox) -> String {
     let output = project.orbel(&["ai"]).output().unwrap();
     assert_eq!(output.status.code(), Some(1));
@@ -42,7 +40,7 @@ fn refusal(project: &Sandbox) -> String {
 #[test]
 fn ai_writes_each_file_at_its_place() {
     let project = project();
-    // The command reads files only, so a project that does not compile is no problem.
+    // The command never runs the project, so broken code is no problem.
     project.write("src/Orders/Domain/Order.php", "<?php broken(");
 
     assert_eq!(
@@ -107,7 +105,6 @@ fn ai_keeps_what_a_person_changed_and_says_it() {
         assert_eq!(project.read(REVIEW), "My review.\n");
     }
 
-    // The text that Orbel wrote is known again when the change is undone.
     project.write(REVIEW, "Review.\n");
     assert!(ai(&project).contains("1 updated"));
     assert_eq!(project.read(REVIEW), "Review better.\n");
@@ -190,7 +187,7 @@ fn ai_writes_nothing_outside_of_the_project() {
 fn ai_deletes_nothing_outside_of_the_project() {
     let project = project();
     ai(&project);
-    // Its fingerprint is the right one, so only the place protects this file.
+    // The fingerprint is right: only the place protects this file.
     project.write("notes.md", "Review.\n");
     let review = project.read(LOCK);
     let review = review.lines().find(|line| line.ends_with(REVIEW)).unwrap();

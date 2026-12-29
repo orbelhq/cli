@@ -25,7 +25,7 @@ fingerprint() {
     fi | cut -d ' ' -f 1
 }
 
-# Everything is in a function, so that a script that is received in part does nothing.
+# In a function, so that a script received in part does nothing.
 install() {
     case "$(uname -s)" in
         Linux) system=linux ;;
