@@ -13,7 +13,7 @@ const DOMAIN_WORDS: [&str; 10] = [
     "Orbel\\Number\\Shares",
 ];
 
-const APPLICATION_WORDS: [&str; 18] = [
+const APPLICATION_WORDS: [&str; 22] = [
     "Orbel\\Action\\Caller",
     "Orbel\\Action\\Page",
     "Orbel\\Action\\UnitOfWork",
@@ -26,6 +26,10 @@ const APPLICATION_WORDS: [&str; 18] = [
     "Orbel\\Notifications\\SmsMessage",
     "Orbel\\Observability\\Log",
     "Orbel\\Security\\Accounts",
+    "Orbel\\Security\\NewSession",
+    "Orbel\\Security\\NextStep",
+    "Orbel\\Security\\SignIns",
+    "Orbel\\Security\\Way",
     "Orbel\\Validation\\Between",
     "Orbel\\Validation\\Example",
     "Orbel\\Validation\\File",

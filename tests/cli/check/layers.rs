@@ -114,6 +114,15 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
 }
 
 #[test]
+fn lets_an_action_open_a_session_after_its_own_proof() {
+    let shop = shop();
+    let import = "use Orbel\\Security\\{NewSession, NextStep, SignIns, Way};";
+    shop.write(ACTION, &action(import, "new Way('badge');"));
+
+    assert_accepted(&shop);
+}
+
+#[test]
 fn keeps_sql_text_in_the_infrastructure() {
     for code in [
         "$sql = 'UPDATE orders SET status = 1';",
