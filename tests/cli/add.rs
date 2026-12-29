@@ -61,13 +61,10 @@ fn a_second_time_writes_nothing() {
 }
 
 #[test]
-fn never_takes_the_name_of_a_table_of_the_project() {
+fn never_adds_a_second_file_for_a_table_of_the_project() {
     let project = project();
-    let mine = "20260101_000000_create_shop.sql";
-    project.write(
-        &format!("migrations/{mine}"),
-        "CREATE TABLE orders (id INT); CREATE TABLE Background_Jobs (id INT);",
-    );
+    let mine = "20260101_000000_create_background_jobs.sql";
+    project.write(&format!("migrations/{mine}"), "-- Mine.");
 
     let (code, answer) = add(&project, "jobs");
 
@@ -85,15 +82,16 @@ fn a_core_without_this_table_is_too_old() {
 }
 
 #[test]
-fn writes_nothing_when_the_project_keeps_the_migrations_of_one_database() {
+fn a_project_for_one_database_receives_the_file_in_the_folder_of_this_database() {
     let project = project();
     project.write("migrations/postgresql/20260101_000000_create_shop.sql", "");
 
     let (code, answer) = add(&project, "jobs");
 
-    assert_eq!(code, 1);
-    assert!(answer.contains("migrations/postgresql"));
+    assert_eq!(code, 0);
+    assert!(answer.starts_with("migrations/postgresql/20"));
     assert_eq!(migrations(&project), ["postgresql"]);
+    assert_eq!(add(&project, "jobs").0, 1);
 }
 
 #[test]
@@ -121,28 +119,4 @@ fn an_unknown_name_gives_the_names_that_exist() {
 
     assert_eq!(code, 2);
     assert!(answer.contains("orbel add jobs\norbel add feature-flags"));
-}
-
-#[test]
-fn a_file_that_nobody_can_read_stops_the_command() {
-    let project = project();
-    let mine = "20260101_000000_create_shop.sql";
-    project.write(
-        &format!("migrations/{mine}"),
-        "INSERT INTO notes VALUES ('it",
-    );
-
-    let (code, answer) = add(&project, "jobs");
-
-    assert_eq!(code, 1);
-    assert!(answer.contains(&format!("may be in migrations/{mine}")));
-    assert_eq!(migrations(&project), [mine]);
-}
-
-#[test]
-fn reads_only_the_migrations() {
-    let project = project();
-    project.write("migrations/notes.md", "It's not SQL.");
-
-    assert_eq!(add(&project, "jobs").0, 0);
 }

@@ -1,4 +1,3 @@
-mod created_tables;
 mod migrations;
 
 use std::ffi::OsString;
