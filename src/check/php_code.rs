@@ -4,6 +4,7 @@ use crate::check::origin::Origin;
 use crate::check::source_file::Layer;
 
 const IDENTIFIER: &str = "Orbel\\Domain\\Identifier";
+const VALUE: &str = "Orbel\\Domain\\ValueObject";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
 
 /// What the rules need to know of a PHP file.
@@ -38,6 +39,24 @@ pub(crate) struct Definition {
     /// Those that a class implements, or that an interface extends.
     pub(crate) interfaces: Vec<String>,
     pub(crate) has_run_method: bool,
+    pub(crate) types: Vec<NamedType>,
+}
+
+/// A class that the type of a field or of a method names.
+#[derive(Debug)]
+pub(crate) struct NamedType {
+    pub(crate) line: u32,
+    pub(crate) role: Role,
+    pub(crate) name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Role {
+    Field(String),
+    /// What the method `save` receives first.
+    Saved,
+    /// What the method `run` returns.
+    Returned,
 }
 
 #[derive(Debug)]
@@ -64,6 +83,11 @@ pub(crate) enum ReferenceKind {
     },
     /// What `->guard(…)` receives.
     Guard(String),
+    /// `$this->orders->save(…)`.
+    FieldCall {
+        field: String,
+        method: String,
+    },
     Function(String),
     CurrentTime(String),
     Superglobal(String),
@@ -85,7 +109,7 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_action(&self, name: &str) -> bool {
-        is_in_the_application(name)
+        is_in(Layer::Application, name)
             && self
                 .by_name
                 .get(name)
@@ -93,11 +117,40 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_identifier(&self, name: &str) -> bool {
-        self.extends(name, IDENTIFIER)
+        self.descends_from(name, IDENTIFIER)
     }
 
     pub(crate) fn is_aggregate(&self, name: &str) -> bool {
-        self.extends(name, AGGREGATE)
+        self.descends_from(name, AGGREGATE)
+    }
+
+    /// What a table keeps: an aggregate, its entities and its values.
+    pub(crate) fn is_stored(&self, name: &str) -> bool {
+        self.is_entity(name) || self.is_value(name)
+    }
+
+    /// An aggregate, or what it holds with its own identifier, like `Line` and `LineId`.
+    pub(crate) fn is_entity(&self, name: &str) -> bool {
+        let holds_its_identifier =
+            is_in(Layer::Domain, name) && !self.is_value(name) && self.has_its_own_identifier(name);
+
+        self.is_aggregate(name) || holds_its_identifier
+    }
+
+    fn is_value(&self, name: &str) -> bool {
+        self.descends_from(name, VALUE)
+    }
+
+    fn has_its_own_identifier(&self, name: &str) -> bool {
+        let identifier = format!("{}Id", short_name(name));
+
+        self.by_name.get(name).is_some_and(|class| {
+            class.definition.types.iter().any(|named| {
+                matches!(named.role, Role::Field(_))
+                    && short_name(&named.name) == identifier
+                    && self.is_identifier(&named.name)
+            })
+        })
     }
 
     /// A provider of webhooks that signs in its own way.
@@ -106,7 +159,7 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_guard(&self, name: &str) -> bool {
-        is_in_the_application(name) && self.descends_from(name, "\\Security\\Guard")
+        is_in(Layer::Application, name) && self.descends_from(name, "\\Security\\Guard")
     }
 
     pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {
@@ -136,20 +189,12 @@ impl<'code> ClassIndex<'code> {
             parent.iter().chain(interfaces).map(String::as_str)
         })
     }
-
-    fn extends(&self, name: &str, parent: &str) -> bool {
-        self.by_name
-            .get(name)
-            .is_some_and(|class| class.definition.parent.as_deref() == Some(parent))
-    }
 }
 
-fn is_in_the_application(name: &str) -> bool {
-    matches!(
-        Origin::of(name),
-        Origin::Project {
-            layer: Some(Layer::Application),
-            ..
-        }
-    )
+pub(crate) fn short_name(name: &str) -> &str {
+    name.rsplit('\\').next().unwrap_or(name)
+}
+
+fn is_in(expected: Layer, name: &str) -> bool {
+    matches!(Origin::of(name), Origin::Project { layer: Some(layer), .. } if layer == expected)
 }

@@ -9,9 +9,10 @@ use php_ast::owned::{
 };
 use php_rs_parser::source_map::SourceMap;
 
+use crate::check::class_declaration::DeclarationReader;
 use crate::check::name_scope::NameScope;
 use crate::check::php_code::{Class, Definition, PhpCode, Reference, ReferenceKind};
-use crate::check::{calls, class_declaration, input_output, literals, parser};
+use crate::check::{calls, input_output, literals, parser};
 
 mod class_names;
 
@@ -43,11 +44,11 @@ impl OwnedVisitor for ReferenceCollector<'_> {
         match &statement.kind {
             StmtKind::Use(imports) => self.import(imports),
             StmtKind::Class(class) => {
-                let definition = class_declaration::of_class(class, &self.scope);
+                let definition = self.reader(class.name.as_ref()).class(class);
                 self.declare(class.name.as_ref(), definition);
             }
             StmtKind::Interface(interface) => {
-                let definition = class_declaration::of_interface(interface, &self.scope);
+                let definition = self.reader(Some(&interface.name)).interface(interface);
                 self.declare(Some(&interface.name), definition);
             }
             StmtKind::Trait(r#trait) => self.declare(Some(&r#trait.name), Definition::default()),
@@ -73,7 +74,9 @@ impl OwnedVisitor for ReferenceCollector<'_> {
                 return self.class_member(&access.class, &access.member);
             }
             ExprKind::StaticMethodCall(call) => return self.static_method_call(call),
-            ExprKind::MethodCall(call) => return self.method_call(call),
+            ExprKind::MethodCall(call) | ExprKind::NullsafeMethodCall(call) => {
+                return self.method_call(call);
+            }
             ExprKind::ShellExec(_) | ExprKind::Include(..) => self.language_construct(expression),
             ExprKind::Variable(name) => self.variable(expression.span, name),
             ExprKind::New(new) => self.date(&new.class, None, &new.args),
@@ -106,6 +109,14 @@ impl OwnedVisitor for ReferenceCollector<'_> {
 }
 
 impl ReferenceCollector<'_> {
+    fn reader(&self, name: Option<&Ident>) -> DeclarationReader<'_> {
+        DeclarationReader {
+            scope: &self.scope,
+            source_map: self.source_map,
+            class_name: name.and_then(|name| self.scope.qualified_name(name)),
+        }
+    }
+
     fn import(&mut self, imports: &UseDecl) {
         for item in &imports.uses {
             self.add(item.span, ReferenceKind::Import(item.name.text.to_string()));

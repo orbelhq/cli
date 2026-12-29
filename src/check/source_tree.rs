@@ -7,8 +7,9 @@ use crate::check::violation::{Diagnostic, Violation};
 use crate::failure::Failure;
 
 /// The folders of a PHP project, then those that Git ignores.
-const KNOWN_FOLDERS: [&str; 10] = [
+const KNOWN_FOLDERS: [&str; 11] = [
     "src",
+    "public",
     "tests",
     "migrations",
     "docs",
@@ -27,9 +28,11 @@ pub(crate) struct SourceTree {
 
 impl SourceTree {
     pub(crate) fn read(root: &Path) -> Result<Self, Failure> {
+        let mut diagnostics = misplaced_at_the_root(root)?;
+        diagnostics.extend(misplaced_in_public(root)?);
         let mut tree = Self {
             files: Vec::new(),
-            diagnostics: misplaced_at_the_root(root)?,
+            diagnostics,
         };
 
         for file in php_files(root.join("src"))? {
@@ -57,10 +60,35 @@ fn misplaced_at_the_root(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
         .map(|name| {
             Violation::new(
                 "S9",
-                "the root of a project holds only src/, tests/, migrations/, docs/ and deploy/",
+                "the root of a project holds only src/, public/, tests/, migrations/, docs/ \
+                 and deploy/",
                 "Move its code to the layer of a domain, like src/Orders/Domain/",
             )
             .at(&name, None)
+        });
+
+    Ok(misplaced.collect())
+}
+
+/// The server of the project shows this folder to everybody.
+fn misplaced_in_public(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
+    let public = root.join("public");
+
+    if !public.is_dir() {
+        return Ok(Vec::new());
+    }
+
+    let misplaced = entries(&public)?
+        .into_iter()
+        .filter_map(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
+        .filter(|name| name != "index.php")
+        .map(|name| {
+            Violation::new(
+                "S9",
+                "public/ holds only index.php",
+                "Move its code to src/, or remove it",
+            )
+            .at(&format!("public/{name}"), None)
         });
 
     Ok(misplaced.collect())

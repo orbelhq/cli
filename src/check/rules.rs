@@ -1,6 +1,9 @@
+mod cache;
+mod class_place;
+mod entities;
+
 use std::collections::HashSet;
 
-use crate::check::class_place;
 use crate::check::input_output;
 use crate::check::literals;
 use crate::check::origin::{self, Origin};
@@ -21,11 +24,7 @@ pub(crate) fn check(
     classes: &ClassIndex<'_>,
 ) -> Vec<Diagnostic> {
     if !code.syntax_errors.is_empty() {
-        return code
-            .syntax_errors
-            .iter()
-            .map(|error| Violation::syntax_error(&error.message).at(&file.path, Some(error.line)))
-            .collect();
+        return syntax_errors(file, code);
     }
 
     let checker = Checker {
@@ -43,11 +42,25 @@ pub(crate) fn check(
         .iter()
         .filter_map(|reference| Some((reference.line, checker.check_reference(&reference.kind)?)));
 
+    let entities = code
+        .classes
+        .iter()
+        .flat_map(|class| entities::check(file, class, classes));
+
     declarations
         .chain(references)
+        .chain(entities)
+        .chain(cache::check_calls(file, code))
         .filter(|(_, violation)| reported.insert(violation.clone()))
         .map(|(line, violation)| violation.at(&file.path, Some(line)))
         .chain(class_place::check_missing_class(file, code))
+        .collect()
+}
+
+fn syntax_errors(file: &SourceFile, code: &PhpCode) -> Vec<Diagnostic> {
+    code.syntax_errors
+        .iter()
+        .map(|error| Violation::syntax_error(&error.message).at(&file.path, Some(error.line)))
         .collect()
 }
 
@@ -76,7 +89,7 @@ impl Checker<'_> {
             ReferenceKind::Text(text) if literals::is_sql(text) => {
                 self.check_outside_the_infrastructure("SQL")
             }
-            ReferenceKind::Text(_) => None,
+            ReferenceKind::FieldCall { .. } | ReferenceKind::Text(_) => None,
         }
     }
 
@@ -154,6 +167,10 @@ impl Checker<'_> {
     }
 
     fn check_kernel_class(&self, name: &str) -> Option<Violation> {
+        if let Some(violation) = cache::check_use(self.file, name) {
+            return Some(violation);
+        }
+
         if !origin::is_allowed_in(self.file.layer, name) {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }

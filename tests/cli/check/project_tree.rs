@@ -57,8 +57,32 @@ fn refuses_code_outside_the_folders_of_a_project() {
 
         assert_eq!(refusals.lines().count(), 1, "{refusals}");
         assert!(
-            refusals.starts_with(&format!("{name}: ")) && refusals.contains("(S9)"),
+            refusals.starts_with(&format!(
+                "{name}: the root of a project holds only src/, public/, tests/, "
+            )) && refusals.contains("(S9)"),
             "{refusals}"
+        );
+    }
+}
+
+#[test]
+fn refuses_in_public_all_but_its_index() {
+    for name in ["upload.php", "logo.png", "images"] {
+        let shop = shop();
+        shop.write("public/index.php", "<?php");
+        let file = if name == "images" {
+            "images/logo.png"
+        } else {
+            name
+        };
+        shop.write(&format!("public/{file}"), "");
+
+        assert_eq!(
+            check(&shop).trim_end(),
+            format!(
+                "public/{name}: public/ holds only index.php. \
+                 Move its code to src/, or remove it. (S9)"
+            )
         );
     }
 }
@@ -69,6 +93,8 @@ fn leaves_the_files_of_tools_and_packages_alone() {
     for file in [
         ".php-cs-fixer.dist.php",
         "vendor/orbel/framework/src/Any.php",
+        "public/index.php",
+        "public/.gitignore",
         "tests/Orders/CancelOrderTest.php",
         "migrations/2028_01_01_orders.php",
         "docs/example.php",

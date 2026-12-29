@@ -1,4 +1,4 @@
-use php_ast::owned::{Arg, Expr, ExprKind, Name};
+use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name};
 
 use crate::check::php_code::ReferenceKind;
 use crate::check::{clock, input_output, literals};
@@ -53,6 +53,28 @@ pub(crate) fn language_construct(expression: &ExprKind) -> Option<&'static str> 
     match expression {
         ExprKind::ShellExec(_) => Some("shell_exec"),
         ExprKind::Include(..) => Some("include"),
+        _ => None,
+    }
+}
+
+pub(crate) fn field_call(call: &MethodCallExpr) -> Option<ReferenceKind> {
+    let ExprKind::PropertyAccess(access) = &call.object.kind else {
+        return None;
+    };
+
+    match (
+        &access.object.kind,
+        &access.property.kind,
+        &call.method.kind,
+    ) {
+        (ExprKind::Variable(object), ExprKind::Identifier(field), ExprKind::Identifier(method))
+            if &**object == "this" =>
+        {
+            Some(ReferenceKind::FieldCall {
+                field: field.to_string(),
+                method: method.to_string(),
+            })
+        }
         _ => None,
     }
 }
