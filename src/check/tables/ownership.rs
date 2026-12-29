@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::check::php_code::{PhpCode, ReferenceKind};
+use crate::check::php_code::PhpCode;
 use crate::check::source_file::SourceFile;
 use crate::check::tables::owners::{TableOwners, saved_tables};
 use crate::check::tables::sql;
@@ -18,17 +18,13 @@ pub(crate) fn check(files: &[(SourceFile, PhpCode)], owners: &TableOwners<'_>) -
 fn check_file(file: &SourceFile, code: &PhpCode, owners: &TableOwners<'_>) -> Vec<Diagnostic> {
     let mut reported = HashSet::new();
     let shared = saved_tables(code)
-        .filter_map(|(line, table)| Some((line, saved_by_several(&table, owners)?)));
-    let changed = code.references.iter().flat_map(|reference| {
-        let tables = match &reference.kind {
-            ReferenceKind::Text(text) => changed_tables(text),
-            _ => Vec::new(),
-        };
-
-        tables
+        .filter_map(|(line, table)| Some((line, saved_by_several(&file.domain, &table, owners)?)));
+    let changed = code.texts().flat_map(|(line, text)| {
+        sql::tables_changed_by(text)
             .into_iter()
-            .filter_map(|table| changed_from_outside(&file.domain, &table, owners))
-            .map(|violation| (reference.line, violation))
+            .filter_map(move |table| {
+                Some((line, changed_from_outside(&file.domain, &table, owners)?))
+            })
     });
 
     shared
@@ -38,26 +34,18 @@ fn check_file(file: &SourceFile, code: &PhpCode, owners: &TableOwners<'_>) -> Ve
         .collect()
 }
 
-fn changed_tables(text: &str) -> Vec<String> {
-    sql::parse_text(text)
-        .iter()
-        .flat_map(sql::changed_tables)
-        .collect()
-}
+fn saved_by_several(domain: &str, table: &str, owners: &TableOwners<'_>) -> Option<Violation> {
+    let other = owners
+        .of(table)
+        .into_iter()
+        .find(|owner| *owner != domain)?;
+    let (first, second) = (domain.min(other), domain.max(other));
 
-fn saved_by_several(table: &str, owners: &TableOwners<'_>) -> Option<Violation> {
-    let domains: Vec<&str> = owners.of(table).into_iter().collect();
-
-    (domains.len() > 1).then(|| {
-        Violation::new(
-            "S13",
-            format!(
-                "two domains save the table {table}, {}",
-                domains.join(" and ")
-            ),
-            "Keep one, and let the other raise an event that it listens to",
-        )
-    })
+    Some(Violation::new(
+        "S13",
+        format!("two domains save the table {table}, {first} and {second}"),
+        "Keep one, and let the other raise an event that it listens to",
+    ))
 }
 
 fn changed_from_outside(domain: &str, table: &str, owners: &TableOwners<'_>) -> Option<Violation> {
@@ -72,14 +60,7 @@ fn changed_from_outside(domain: &str, table: &str, owners: &TableOwners<'_>) -> 
 
 fn foreign_keys_between_domains(owners: &TableOwners<'_>) -> Vec<Diagnostic> {
     owners
-        .schema
-        .foreign_keys()
-        .filter(|(table, key)| {
-            let domains = owners.of(table);
-            let referenced = owners.of(&key.referenced_table);
-
-            !domains.is_empty() && !referenced.is_empty() && domains.is_disjoint(&referenced)
-        })
+        .foreign_keys_between_domains()
         .map(|(table, key)| {
             Violation::new(
                 "S13",

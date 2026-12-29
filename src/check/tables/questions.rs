@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
-use crate::check::php_code::{PhpCode, ReferenceKind};
+use crate::check::php_code::PhpCode;
 use crate::check::source_file::SourceFile;
 use crate::check::tables::owners::TableOwners;
 use crate::check::tables::sql;
@@ -46,20 +46,14 @@ fn questions_of<'project>(
     code: &'project PhpCode,
     owners: &TableOwners<'project>,
 ) -> Vec<Question<'project>> {
-    code.references
-        .iter()
-        .flat_map(|reference| {
-            let tables = match &reference.kind {
-                ReferenceKind::Text(text) => sql::named_tables(&sql::parse_text(text)),
-                _ => Vec::new(),
-            };
-
-            tables
+    code.texts()
+        .flat_map(|(line, text)| {
+            sql::tables_read_by(text)
                 .into_iter()
                 .flat_map(|table| owners.others(&file.domain, &table))
-                .map(|to| Question {
+                .map(move |to| Question {
                     path: &file.path,
-                    line: reference.line,
+                    line,
                     from: &file.domain,
                     to,
                 })

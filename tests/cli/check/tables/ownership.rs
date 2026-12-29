@@ -45,6 +45,7 @@ fn refuses_a_change_in_the_table_of_another_domain() {
         "INSERT INTO products (id) VALUES (?)",
         "DELETE FROM products WHERE id = ?",
         "TRUNCATE TABLE products",
+        "WITH old AS (SELECT id FROM orders) DELETE FROM products WHERE id IN (SELECT id FROM old)",
     ] {
         let shop = three_domains();
         write_class(
@@ -105,4 +106,31 @@ fn says_once_that_a_file_changes_the_table_of_another_domain() {
     let answer = "a domain does not change the table of another one, products of Products.";
 
     assert_answers(&shop, &[format!("{file}:2: {answer} {EVENT}")]);
+}
+
+#[test]
+fn lets_a_sentence_name_the_table_of_another_domain() {
+    let shop = three_domains();
+    shop.write(
+        "src/Orders/Domain/Permission.php",
+        "<?php namespace App\\Orders\\Domain; enum Permission: string { \
+         case Delete = 'delete products'; case Empty = 'Truncate products'; }",
+    );
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn refuses_a_table_saved_through_the_view_of_another_domain() {
+    let shop = three_domains();
+    shop.write(
+        "migrations/1.sql",
+        "CREATE VIEW catalog AS SELECT id FROM products;",
+    );
+    let file = path("Orders", "SqlCatalogRepository");
+    write_class(&shop, &file, "$this->database->save('catalog', $product);");
+    let answer = "two domains save the table catalog, Orders and Products. Keep one, and let the \
+                  other raise an event that it listens to. (S13)";
+
+    assert_answers(&shop, &[format!("{file}:2: {answer}")]);
 }

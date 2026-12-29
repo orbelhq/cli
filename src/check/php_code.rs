@@ -25,6 +25,15 @@ impl PhpCode {
             })
     }
 
+    pub(crate) fn texts(&self) -> impl Iterator<Item = (u32, &str)> {
+        self.references
+            .iter()
+            .filter_map(|reference| match &reference.kind {
+                ReferenceKind::Text(text) => Some((reference.line, text.as_str())),
+                _ => None,
+            })
+    }
+
     /// The calls of a field that holds this class, with their lines.
     pub(crate) fn calls_of(&self, class: &str) -> impl Iterator<Item = (u32, &FieldCall)> {
         self.references

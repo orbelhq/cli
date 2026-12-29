@@ -4,52 +4,54 @@ use sqlparser::ast::{
 
 use crate::check::tables::sql;
 
+/// Where a migration writes a foreign key.
+pub(super) struct Place<'migration> {
+    pub(super) path: &'migration str,
+    pub(super) table: &'migration str,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct ForeignKey {
     pub(crate) path: String,
     pub(crate) line: Option<u32>,
     pub(crate) referenced_table: String,
-    pub(super) name: Option<String>,
+    pub(super) name: String,
     pub(super) columns: Vec<String>,
 }
 
 impl ForeignKey {
-    pub(super) fn of_constraint(path: &str, constraint: &TableConstraint) -> Option<Self> {
+    pub(super) fn of_constraint(place: &Place<'_>, constraint: &TableConstraint) -> Option<Self> {
         match constraint {
             TableConstraint::ForeignKey(key) => {
-                Self::new(path, key, key.columns.iter().map(name_of).collect())
+                Self::new(place, key, key.columns.iter().map(name_of).collect())
             }
             _ => None,
         }
     }
 
-    pub(super) fn of_column(path: &str, column: &ColumnDef) -> Option<Self> {
+    pub(super) fn of_column(place: &Place<'_>, column: &ColumnDef) -> Option<Self> {
         column.options.iter().find_map(|option| {
             let ColumnOption::ForeignKey(key) = &option.option else {
                 return None;
             };
-            let key = Self::new(path, key, vec![name_of(&column.name)])?;
+            let key = Self::new(place, key, vec![name_of(&column.name)])?;
 
             Some(Self {
-                name: option.name.as_ref().map(name_of).or(key.name),
+                name: option.name.as_ref().map_or(key.name, name_of),
                 ..key
             })
         })
     }
 
-    /// PostgreSQL gives a name to a constraint that has none.
-    pub(super) fn is_named(&self, name: &Ident, table: &str) -> bool {
-        let given = format!("{table}_{}_fkey", self.columns.join("_"));
+    fn new(place: &Place<'_>, key: &ForeignKeyConstraint, columns: Vec<String>) -> Option<Self> {
+        // PostgreSQL gives a name to a constraint that has none, and never changes it.
+        let given = || format!("{}_{}_fkey", place.table, columns.join("_"));
 
-        self.name.as_ref().unwrap_or(&given) == &name_of(name)
-    }
-
-    fn new(path: &str, key: &ForeignKeyConstraint, columns: Vec<String>) -> Option<Self> {
         Some(Self {
-            path: path.to_owned(),
+            path: place.path.to_owned(),
             line: line_of(&key.foreign_table),
             referenced_table: sql::name_of(&key.foreign_table)?,
-            name: key.name.as_ref().map(name_of),
+            name: key.name.as_ref().map_or_else(given, name_of),
             columns,
         })
     }

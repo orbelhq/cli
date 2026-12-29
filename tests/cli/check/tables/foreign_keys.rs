@@ -76,6 +76,28 @@ fn accepts_a_foreign_key_that_a_later_migration_removes() {
 }
 
 #[test]
+fn accepts_a_foreign_key_that_is_removed_under_another_name() {
+    let created = format!("{LINES} CONSTRAINT product REFERENCES products (id)\n);");
+    for (name, change) in [
+        ("2.sql", "RENAME COLUMN product_id TO item_id"),
+        ("2.mysql.sql", "CHANGE COLUMN product_id item_id INT"),
+        ("2.postgresql.sql", "RENAME CONSTRAINT product TO item_id"),
+    ] {
+        let kind = if name == "2.postgresql.sql" {
+            "CONSTRAINT"
+        } else {
+            "COLUMN"
+        };
+        let changed = format!(
+            "ALTER TABLE order_gift_lines {change}; ALTER TABLE order_gift_lines DROP {kind} \
+             item_id;"
+        );
+
+        assert_accepted(&shop_with(&[("1.sql", &created), (name, &changed)]));
+    }
+}
+
+#[test]
 fn accepts_a_foreign_key_that_is_removed_by_the_name_of_its_database() {
     let created = format!("{LINES} REFERENCES products (id)\n);");
     assert_accepted(&shop_with(&[
@@ -126,7 +148,7 @@ fn lets_a_domain_link_its_own_tables() {
 #[test]
 fn reads_what_follows_a_statement_of_one_database() {
     let created = format!(
-        "PRAGMA foreign_keys = OFF;\nLOCK TABLES orders WRITE;\n\
+        "PRAGMA foreign_keys = OFF;\nLOCK TABLES orders WRITE;;\n\
          {LINES} REFERENCES products (id)\n);"
     );
 
@@ -145,4 +167,30 @@ fn knows_the_table_of_a_list_by_its_aggregate() {
     );
 
     assert!(check(&shop).contains("order_gift_lines to products"));
+}
+
+#[test]
+fn keeps_the_name_that_postgresql_gave_before_the_table_changed_its_own() {
+    assert_accepted(&shop_with(&[
+        (
+            "1.sql",
+            "CREATE TABLE lines (product_id INT REFERENCES products (id)); \
+             ALTER TABLE lines RENAME TO order_gift_lines;",
+        ),
+        (
+            "2.sql",
+            "ALTER TABLE order_gift_lines DROP CONSTRAINT lines_product_id_fkey;",
+        ),
+    ]));
+}
+
+#[test]
+fn reads_the_comments_and_the_texts_of_mysql() {
+    for name in ["1.mysql.sql", "mysql/1.sql"] {
+        for first in ["# don't", "INSERT INTO notes VALUES ('it\\'s');"] {
+            let created = format!("{first}\n{LINES} REFERENCES products (id)\n);");
+
+            assert_refused(&[(name, &created)], &format!("{name}:3"));
+        }
+    }
 }

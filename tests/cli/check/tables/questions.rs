@@ -1,4 +1,4 @@
-use crate::check::shop::assert_accepted;
+use crate::check::shop::{assert_accepted, check};
 use crate::check::tables::three_domains::{assert_answers, path, three_domains, write_class};
 use crate::sandbox::Sandbox;
 
@@ -94,4 +94,29 @@ fn reads_two_views_that_name_each_other() {
     ask(&shop, "Orders", "FROM one WHERE id IN (?)");
 
     assert_accepted(&shop);
+}
+
+#[test]
+fn tells_a_table_from_the_name_that_a_query_declares() {
+    let own = "WITH orders AS (SELECT id FROM products), sold AS (SELECT id FROM orders) \
+               SELECT id FROM sold WHERE id IN (SELECT id FROM orders)";
+    let recursive = "WITH RECURSIVE orders AS (SELECT id FROM products UNION SELECT id FROM \
+                     orders) SELECT id FROM orders";
+    for sql in [own, recursive] {
+        let shop = three_domains();
+        ask(&shop, "Orders", "FROM products WHERE id IN (?)");
+        ask(&shop, "Products", sql);
+
+        assert_accepted(&shop);
+    }
+
+    let shop = three_domains();
+    ask(&shop, "Orders", "FROM products WHERE id IN (?)");
+    ask(
+        &shop,
+        "Products",
+        "WITH orders AS (SELECT id FROM orders) SELECT id FROM orders",
+    );
+
+    assert!(check(&shop).contains("Products asks Orders, which asks Products"));
 }

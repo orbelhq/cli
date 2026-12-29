@@ -1,57 +1,82 @@
-use std::convert::Infallible;
+mod named_tables;
+
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
     FromTable, ObjectName, ObjectNamePart, Statement, TableFactor, TableObject, TableWithJoins,
-    Visit, visit_relations,
+    Visit,
 };
-use sqlparser::dialect::GenericDialect;
+use sqlparser::dialect::{Dialect, GenericDialect};
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::Token;
+use sqlparser::tokenizer::{Token, Tokenizer};
 
-/// A statement that nobody can read, like the setting of one database, does not hide the next ones.
-pub(crate) fn parse(sql: &str) -> Vec<Statement> {
-    let Ok(mut parser) = Parser::new(&GenericDialect {}).try_with_sql(sql) else {
-        return Vec::new();
-    };
-    let mut statements = Vec::new();
+use crate::check::literals;
+use named_tables::NamedTables;
 
-    while parser.peek_token_ref().token != Token::EOF {
-        statements.extend(parser.parse_statement());
-        skip_to_the_next_statement(&mut parser);
-    }
+/// A statement that nobody can read, like the setting of one database, does not hide the others.
+pub(crate) fn parse(dialect: &dyn Dialect, sql: &str) -> Vec<Statement> {
+    let tokens = Tokenizer::new(dialect, sql)
+        .tokenize_with_location()
+        .unwrap_or_default();
 
-    statements
+    tokens
+        .split(|token| token.token == Token::SemiColon)
+        .filter_map(|statement| {
+            Parser::new(dialect)
+                .with_tokens_with_locations(statement.to_vec())
+                .parse_statement()
+                .ok()
+        })
+        .collect()
 }
 
-fn skip_to_the_next_statement(parser: &mut Parser<'_>) {
-    while !matches!(parser.next_token().token, Token::SemiColon | Token::EOF) {}
+/// The tables that the texts of a PHP file read.
+pub(crate) fn tables_read_by(text: &str) -> Vec<String> {
+    tables_of(&parse_text(text)).named
+}
+
+pub(crate) fn tables_changed_by(text: &str) -> Vec<String> {
+    tables_of(&parse_text(text)).changed
+}
+
+pub(crate) fn named_tables(sql: &impl Visit) -> Vec<String> {
+    tables_of(sql).named
+}
+
+/// Without the schema before it: the core gives the same tables to the whole project.
+pub(crate) fn name_of(table: &ObjectName) -> Option<String> {
+    table
+        .0
+        .last()
+        .and_then(ObjectNamePart::as_ident)
+        .map(|name| name.value.to_lowercase())
 }
 
 /// The core names the columns of a text that starts with `FROM`, and removes the brackets of an
 /// optional part.
-pub(crate) fn parse_text(text: &str) -> Vec<Statement> {
-    let text = text.replace(['[', ']'], " ");
-    let has_no_columns = text
-        .split_whitespace()
-        .next()
-        .is_some_and(|word| word.eq_ignore_ascii_case("FROM"));
-    let columns = if has_no_columns { "SELECT * " } else { "" };
+fn parse_text(text: &str) -> Vec<Statement> {
+    if !literals::is_sql(text) {
+        return Vec::new();
+    }
 
-    parse(&format!("{columns}{text}"))
+    let text = text.replace(['[', ']'], " ");
+    let columns = if text.trim_start().starts_with("FROM") {
+        "SELECT * "
+    } else {
+        ""
+    };
+
+    parse(&GenericDialect {}, &format!("{columns}{text}"))
 }
 
-pub(crate) fn named_tables(sql: &impl Visit) -> Vec<String> {
-    let mut tables = Vec::new();
-    let ControlFlow::Continue(()) = visit_relations(sql, |table| {
-        tables.extend(name_of(table));
-        ControlFlow::<Infallible>::Continue(())
-    });
+fn tables_of(sql: &impl Visit) -> NamedTables {
+    let mut tables = NamedTables::default();
+    let ControlFlow::Continue(()) = sql.visit(&mut tables);
 
     tables
 }
 
-pub(crate) fn changed_tables(statement: &Statement) -> Vec<String> {
+fn changed_tables(statement: &Statement) -> Vec<String> {
     let tables = match statement {
         Statement::Insert(insert) => match &insert.table {
             TableObject::TableName(table) => vec![table],
@@ -72,15 +97,6 @@ pub(crate) fn changed_tables(statement: &Statement) -> Vec<String> {
     };
 
     tables.into_iter().filter_map(name_of).collect()
-}
-
-/// Without the schema before it: the core gives the same tables to the whole project.
-pub(crate) fn name_of(table: &ObjectName) -> Option<String> {
-    table
-        .0
-        .last()
-        .and_then(ObjectNamePart::as_ident)
-        .map(|name| name.value.to_lowercase())
 }
 
 fn table_of(table: &TableWithJoins) -> Option<&ObjectName> {

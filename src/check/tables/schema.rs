@@ -2,11 +2,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::check::tables::schema::foreign_key::ForeignKey;
+use sqlparser::dialect::{Dialect, GenericDialect, MySqlDialect, PostgreSqlDialect};
+
+pub(crate) use crate::check::tables::schema::foreign_key::ForeignKey;
 use crate::check::tables::sql;
 use crate::failure::Failure;
 
-pub(crate) mod foreign_key;
+mod foreign_key;
 mod migration;
 
 /// The tables and the views that the migrations leave, one after the other.
@@ -24,7 +26,7 @@ impl Schema {
         for file in migrations(&root.join("migrations"))? {
             let path = file.strip_prefix(root).unwrap_or(&file).to_string_lossy();
             let source = fs::read(&file).map_err(Failure::during(format!("Cannot read {path}")))?;
-            let statements = sql::parse(&String::from_utf8_lossy(&source));
+            let statements = sql::parse(dialect_of(&path), &String::from_utf8_lossy(&source));
 
             for statement in &statements {
                 schema.apply(&path, statement);
@@ -88,4 +90,22 @@ fn entries(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     fs::read_dir(folder)
         .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
         .map_err(Failure::during(format!("Cannot read {}", folder.display())))
+}
+
+/// The others write the SQL that the three databases share.
+fn dialect_of(path: &str) -> &'static dyn Dialect {
+    let is_for = |database: &str| {
+        path.ends_with(&format!(".{database}.sql"))
+            || path.starts_with(&format!("migrations/{database}/"))
+    };
+
+    if is_for("mysql") {
+        return &MySqlDialect {};
+    }
+
+    if is_for("postgresql") {
+        return &PostgreSqlDialect {};
+    }
+
+    &GenericDialect {}
 }

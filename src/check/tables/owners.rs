@@ -2,13 +2,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::check::php_code::{Class, ClassIndex, PhpCode, short_name};
 use crate::check::source_file::SourceFile;
-use crate::check::tables::schema::Schema;
+use crate::check::tables::schema::{ForeignKey, Schema};
 
 const DATABASE: &str = "Orbel\\Persistence\\Database";
 
 /// Which domain saves each table.
 pub(crate) struct TableOwners<'project> {
-    pub(crate) schema: &'project Schema,
+    schema: &'project Schema,
     domains: BTreeMap<String, BTreeSet<&'project str>>,
 }
 
@@ -33,6 +33,16 @@ impl<'project> TableOwners<'project> {
         }
 
         Self { schema, domains }
+    }
+
+    /// With the table that holds each one.
+    pub(crate) fn foreign_keys_between_domains(&self) -> impl Iterator<Item = (&str, &ForeignKey)> {
+        self.schema.foreign_keys().filter(|(table, key)| {
+            let domains = self.of(table);
+            let referenced = self.of(&key.referenced_table);
+
+            !domains.is_empty() && !referenced.is_empty() && domains.is_disjoint(&referenced)
+        })
     }
 
     pub(crate) fn of(&self, table: &str) -> BTreeSet<&'project str> {
