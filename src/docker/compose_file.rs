@@ -10,7 +10,8 @@ const OTHER_NAMES: [&str; 3] = ["compose.yml", "docker-compose.yaml", "docker-co
 const FIRST_LINE: &str = "# Written by orbel docker, for your machine only.";
 /// Ends the first line of each part that belongs to a service of Orbel.
 const MARK: &str = "# orbel docker";
-const SECTIONS: [&str; 2] = ["services:", "volumes:"];
+const SERVICES: &str = "services:";
+const VOLUMES: &str = "volumes:";
 
 #[derive(Clone, PartialEq, Eq)]
 pub(crate) struct ComposeFile {
@@ -85,8 +86,10 @@ impl ComposeFile {
         let first_line = format!("  {}: {MARK}\n", service.name());
         let definition = format!("{first_line}{}", service.definition(port));
 
-        for (section, lines) in SECTIONS.iter().zip([definition, first_line]) {
-            self.text = insert(&self.text, section, &lines);
+        self.text = insert(&self.text, SERVICES, &definition);
+
+        if service.keeps_data() {
+            self.text = insert(&self.text, VOLUMES, &first_line);
         }
     }
 
@@ -97,7 +100,7 @@ impl ComposeFile {
     pub(super) fn remove(&mut self, service: Service) {
         let (_, others) = self.separate(service);
 
-        self.text = SECTIONS.iter().fold(others, |text, section| {
+        self.text = [SERVICES, VOLUMES].iter().fold(others, |text, section| {
             without_empty_section(&text, section)
         });
     }

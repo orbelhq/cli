@@ -7,10 +7,11 @@ pub(crate) enum Service {
     Postgresql,
     Mysql,
     Redis,
+    Memcached,
 }
 
 impl Service {
-    const ALL: [Self; 3] = [Self::Postgresql, Self::Mysql, Self::Redis];
+    const ALL: [Self; 4] = [Self::Postgresql, Self::Mysql, Self::Redis, Self::Memcached];
 
     pub(crate) fn find(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|service| service.name() == name)
@@ -34,6 +35,7 @@ impl Service {
             "postgresql" => Some(Self::Postgresql),
             "mysql" => Some(Self::Mysql),
             "redis" => Some(Self::Redis),
+            "memcached" => Some(Self::Memcached),
             _ => None,
         }
     }
@@ -43,6 +45,7 @@ impl Service {
             Self::Postgresql => "postgresql",
             Self::Mysql => "mysql",
             Self::Redis => "redis",
+            Self::Memcached => "memcached",
         }
     }
 
@@ -50,10 +53,19 @@ impl Service {
         matches!(self, Self::Postgresql | Self::Mysql)
     }
 
+    /// Memcached has only its memory.
+    pub(super) fn keeps_data(self) -> bool {
+        match self {
+            Self::Postgresql | Self::Mysql | Self::Redis => true,
+            Self::Memcached => false,
+        }
+    }
+
     pub(crate) fn setting_name(self) -> &'static str {
         match self {
             Self::Postgresql | Self::Mysql => "DATABASE_URL",
             Self::Redis => "REDIS_URL",
+            Self::Memcached => "MEMCACHED_URL",
         }
     }
 
@@ -62,6 +74,7 @@ impl Service {
             Self::Postgresql => format!("postgresql://app:{PASSWORD}@127.0.0.1:{port}/app"),
             Self::Mysql => format!("mysql://app:{PASSWORD}@127.0.0.1:{port}/app"),
             Self::Redis => format!("redis://127.0.0.1:{port}"),
+            Self::Memcached => format!("memcached://127.0.0.1:{port}"),
         }
     }
 
@@ -70,6 +83,7 @@ impl Service {
             Self::Postgresql => "psql --username app app".to_owned(),
             Self::Mysql => format!("mysql --user=app --password={PASSWORD} app"),
             Self::Redis => "redis-cli".to_owned(),
+            Self::Memcached => "nc 127.0.0.1 11211".to_owned(),
         }
     }
 
@@ -78,6 +92,7 @@ impl Service {
             Self::Postgresql => include_str!("postgresql.yaml"),
             Self::Mysql => include_str!("mysql.yaml"),
             Self::Redis => include_str!("redis.yaml"),
+            Self::Memcached => include_str!("memcached.yaml"),
         };
 
         template

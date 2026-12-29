@@ -44,7 +44,12 @@ fn remove_from(root: &Path, file: &ComposeFile, service: Service) -> Result<(), 
     let name = service.name();
     // Nothing changes when Docker is stopped.
     compose::run(root, &["ps"])?;
-    let deletion = deletion_of_the_data(root, name)?;
+    let answer = if service.keeps_data() {
+        let deletion = deletion_of_the_data(root, name)?;
+        format!("{name} is removed. Its data stays.{deletion}\n")
+    } else {
+        format!("{name} is removed.\n")
+    };
     let mut new_file = file.clone();
     new_file.remove(service);
 
@@ -56,7 +61,7 @@ fn remove_from(root: &Path, file: &ComposeFile, service: Service) -> Result<(), 
         ))
     })?;
 
-    print(&format!("{name} is removed. Its data stays.{deletion}\n"))
+    print(&answer)
 }
 
 /// The file may give another name to the volume, so Docker says it.

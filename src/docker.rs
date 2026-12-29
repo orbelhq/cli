@@ -152,7 +152,7 @@ fn refuse_two_databases(services: &[Service]) -> Result<(), Failure> {
 fn used_services(root: &Path) -> Result<Vec<Service>, Failure> {
     let settings = Settings::read_or_example(root)?;
 
-    Ok(["DATABASE_URL", "REDIS_URL"]
+    Ok(["DATABASE_URL", "REDIS_URL", "MEMCACHED_URL"]
         .iter()
         .filter_map(|name| settings.value(name))
         .filter_map(|address| Service::from_address(&address))

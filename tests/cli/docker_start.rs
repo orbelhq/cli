@@ -183,20 +183,26 @@ fn a_file_written_by_hand_starts_nothing() {
 }
 
 #[test]
-fn says_which_line_to_correct_when_a_database_does_not_answer() {
+fn says_which_line_to_correct_when_a_server_does_not_answer() {
     let closed_port = TcpListener::bind("127.0.0.1:0")
         .and_then(|server| server.local_addr())
         .unwrap()
         .port();
-    let project = project(&format!(
-        "DATABASE_URL=postgresql://app:secret@127.0.0.1:{closed_port}/shop\n"
-    ));
 
-    let answer = project.failed_start();
+    for (setting, scheme) in [
+        ("DATABASE_URL", "postgresql"),
+        ("REDIS_URL", "redis"),
+        ("MEMCACHED_URL", "memcached"),
+    ] {
+        let server = format!("127.0.0.1:{closed_port}");
+        let project = project(&format!("{setting}={scheme}://app:secret@{server}/shop\n"));
 
-    assert!(answer.contains(&format!("does not answer at 127.0.0.1:{closed_port}.")));
-    assert!(answer.contains("change the line DATABASE_URL in .env"));
-    assert!(!answer.contains("secret"));
+        let answer = project.failed_start();
+
+        assert!(answer.contains(&format!("does not answer at {server}.")));
+        assert!(answer.contains(&format!("change the line {setting} in .env")));
+        assert!(!answer.contains("secret"));
+    }
 }
 
 #[test]
