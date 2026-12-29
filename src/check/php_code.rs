@@ -38,6 +38,24 @@ pub(crate) struct Definition {
     /// Those that a class implements, or that an interface extends.
     pub(crate) interfaces: Vec<String>,
     pub(crate) has_run_method: bool,
+    pub(crate) types: Vec<NamedType>,
+}
+
+/// A class that the type of a field or of a method names.
+#[derive(Debug)]
+pub(crate) struct NamedType {
+    pub(crate) line: u32,
+    pub(crate) role: Role,
+    pub(crate) name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Role {
+    Field(String),
+    /// What the method `save` receives.
+    Saved,
+    /// What the method `run` returns.
+    Returned,
 }
 
 #[derive(Debug)]
@@ -64,6 +82,11 @@ pub(crate) enum ReferenceKind {
     },
     /// What `->guard(…)` receives.
     Guard(String),
+    /// `$this->orders->save(…)`.
+    FieldCall {
+        field: String,
+        method: String,
+    },
     Function(String),
     CurrentTime(String),
     Superglobal(String),
@@ -93,11 +116,29 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_identifier(&self, name: &str) -> bool {
-        self.extends(name, IDENTIFIER)
+        self.descends_from(name, IDENTIFIER)
     }
 
     pub(crate) fn is_aggregate(&self, name: &str) -> bool {
-        self.extends(name, AGGREGATE)
+        self.descends_from(name, AGGREGATE)
+    }
+
+    /// An aggregate, or what it holds with its own identifier, like `Line` and `LineId`.
+    pub(crate) fn is_entity(&self, name: &str) -> bool {
+        self.is_aggregate(name) || self.has_its_own_identifier(name)
+    }
+
+    fn has_its_own_identifier(&self, name: &str) -> bool {
+        let identifier = format!("{name}Id");
+
+        self.is_identifier(&identifier)
+            && self.by_name.get(name).is_some_and(|class| {
+                class
+                    .definition
+                    .types
+                    .iter()
+                    .any(|named| matches!(named.role, Role::Field(_)) && named.name == identifier)
+            })
     }
 
     /// A provider of webhooks that signs in its own way.
@@ -135,12 +176,6 @@ impl<'code> ClassIndex<'code> {
 
             parent.iter().chain(interfaces).map(String::as_str)
         })
-    }
-
-    fn extends(&self, name: &str, parent: &str) -> bool {
-        self.by_name
-            .get(name)
-            .is_some_and(|class| class.definition.parent.as_deref() == Some(parent))
     }
 }
 

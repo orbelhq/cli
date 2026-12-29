@@ -1,6 +1,5 @@
 mod calls;
 mod class_declaration;
-mod class_place;
 mod clock;
 mod input_output;
 mod literals;

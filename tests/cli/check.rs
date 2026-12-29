@@ -1,6 +1,8 @@
 mod actions_and_reads;
+mod cache;
 mod clock;
 mod domains;
+mod entities;
 mod guards;
 mod input_output;
 mod layer_folders;

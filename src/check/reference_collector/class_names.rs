@@ -12,6 +12,10 @@ impl ReferenceCollector<'_> {
         self.visit_expr(&call.object)?;
         self.visit_expr(&call.method)?;
 
+        if let Some(kind) = calls::field_call(call) {
+            self.add(call.method.span, kind);
+        }
+
         let adds_a_guard = calls::adds_a_guard(&call.method);
         call.args.iter().try_for_each(|argument| {
             if adds_a_guard {

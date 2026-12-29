@@ -102,6 +102,10 @@ impl SourceFile {
             .starts_with(&format!("src/{}/Domain/Errors/", self.domain))
     }
 
+    pub(crate) fn is_repository(&self) -> bool {
+        self.layer == Layer::Infrastructure && self.path.ends_with("Repository.php")
+    }
+
     pub(crate) fn is_queries(&self) -> bool {
         self.layer == Layer::Infrastructure && self.path.ends_with("Queries.php")
     }
