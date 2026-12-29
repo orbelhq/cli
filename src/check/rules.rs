@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 
+use crate::check::class_place;
 use crate::check::input_output;
 use crate::check::literals;
 use crate::check::origin::{self, Origin};
-use crate::check::php_code::{Class, ClassIndex, PhpCode, ReferenceKind};
+use crate::check::php_code::{ClassIndex, PhpCode, ReferenceKind};
 use crate::check::randomness;
 use crate::check::source_file::{Layer, SourceFile};
 use crate::check::violation::{Diagnostic, Violation};
@@ -32,7 +33,7 @@ pub(crate) fn check(
     let declarations = code
         .classes
         .iter()
-        .filter_map(|class| Some((class.line, checker.check_class(class)?)));
+        .filter_map(|class| Some((class.line, class_place::check_class(file, class, classes)?)));
     let references = code
         .references
         .iter()
@@ -42,7 +43,7 @@ pub(crate) fn check(
         .chain(references)
         .filter(|(_, violation)| reported.insert(violation.clone()))
         .map(|(line, violation)| violation.at(&file.path, Some(line)))
-        .chain(checker.check_missing_class(code))
+        .chain(class_place::check_missing_class(file, code))
         .collect()
 }
 
@@ -52,50 +53,17 @@ struct Checker<'check> {
 }
 
 impl Checker<'_> {
-    fn check_missing_class(&self, code: &PhpCode) -> Option<Diagnostic> {
-        (!self.file.holds_instructions() && code.classes.is_empty()).then(|| {
-            Violation::new(
-                "N1",
-                "this file holds no class",
-                format!("By its place, it holds {}", self.file.expected_class()),
-            )
-            .at(&self.file.path, None)
-        })
-    }
-
-    fn check_class(&self, class: &Class) -> Option<Violation> {
-        let expected = self.file.expected_class();
-
-        if class.name != expected {
-            return Some(Violation::new(
-                "N1",
-                format!("this file holds {}", class.name),
-                format!("By its place, it holds only {expected}: move or rename one of them"),
-            ));
-        }
-
-        (self.file.domain == "Shared" && self.classes.is_aggregate(&class.name)).then(|| {
-            Violation::new(
-                "S6",
-                "an aggregate is not shared",
-                "Move it to the domain that owns it: only a value is shared",
-            )
-        })
-    }
-
     fn check_reference(&self, kind: &ReferenceKind) -> Option<Violation> {
         match kind {
-            ReferenceKind::Import(name) if origin::is_allowed_namespace(name) => None,
-            ReferenceKind::Class(name) => self
+            ReferenceKind::Import(name) => self.check_import(name),
+            ReferenceKind::Guard(name) if self.file.layer == Layer::EntryPoints => {
+                self.check_guard(name)
+            }
+            ReferenceKind::Class(name) | ReferenceKind::Guard(name) => self
                 .check_dependency(name)
                 .or_else(|| self.check_writer_in_a_read(name)),
             ReferenceKind::ClassMember { class, member } => self.check_class_member(class, member),
-            ReferenceKind::Function(name) if randomness::is_random_function(name) => {
-                self.check_randomness(&format!("{name}()"))
-            }
-            ReferenceKind::Import(name) | ReferenceKind::Function(name) => {
-                self.check_dependency(name)
-            }
+            ReferenceKind::Function(name) => self.check_function(name),
             ReferenceKind::CurrentTime(name) => self
                 .is_business()
                 .then(|| Violation::current_time(self.file.layer, name)),
@@ -107,21 +75,42 @@ impl Checker<'_> {
         }
     }
 
+    fn check_import(&self, name: &str) -> Option<Violation> {
+        let is_allowed = origin::is_allowed_namespace(name) || self.can_guard_a_route(name);
+
+        (!is_allowed).then(|| self.check_dependency(name)).flatten()
+    }
+
+    fn check_function(&self, name: &str) -> Option<Violation> {
+        if randomness::is_random_function(name) {
+            return self.check_randomness(&format!("{name}()"));
+        }
+
+        self.check_dependency(name)
+    }
+
     fn check_dependency(&self, name: &str) -> Option<Violation> {
         match Origin::of(name) {
             Origin::Php
             | Origin::Project {
                 domain: "Shared", ..
             } => None,
-            Origin::Project { domain, .. }
-                if domain != self.file.domain && !self.can_guard_a_route(name) =>
-            {
+            Origin::Project { domain, .. } if domain != self.file.domain => {
                 Some(Violation::other_domain(&self.file.domain, name))
             }
             Origin::Project { layer, .. } => self.check_own_domain(name, layer),
             Origin::Kernel => self.check_kernel_class(name),
             Origin::Randomness => self.check_randomness(name),
             Origin::InputOutput | Origin::Library => self.check_outside_the_infrastructure(name),
+        }
+    }
+
+    fn check_guard(&self, name: &str) -> Option<Violation> {
+        match Origin::of(name) {
+            Origin::Project { domain, .. } if domain != self.file.domain => {
+                (!self.classes.is_guard(name)).then(|| Violation::not_a_guard(name))
+            }
+            _ => self.check_dependency(name),
         }
     }
 
@@ -177,13 +166,7 @@ impl Checker<'_> {
             || input_output::is_database(name)
             || self.classes.is_aggregate(name);
 
-        (self.file.is_queries() && can_write).then(|| {
-            Violation::new(
-                "D2",
-                format!("a read does not go through {name}"),
-                "Read the table with Orbel\\Persistence\\Reads, and answer a view",
-            )
-        })
+        (self.file.is_queries() && can_write).then(|| Violation::writer_in_a_read(name))
     }
 
     fn check_class_member(&self, class: &str, member: &str) -> Option<Violation> {

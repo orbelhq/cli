@@ -8,15 +8,67 @@ fn refuses_a_file_that_has_no_place() {
         ("src/helpers.php", "(S9)"),
         ("src/Orders/Order.php", "(S1)"),
         ("src/Orders/Services/Order.php", "(S1)"),
-        ("src/Orders/Domain/Values/Money.php", "(S5)"),
-        ("src/Orders/Application/Errors/Refused.php", "(S5)"),
-        ("src/Orders/Domain/Errors/More/Refused.php", "(S5)"),
+        ("src/Orders/Domain/Domain/Order.php", "(S5)"),
+        ("src/Orders/Domain/Sales/Application/Order.php", "(S5)"),
+        ("src/Shared/Domain/Application/Share.php", "(S6)"),
         ("src/Shared/Application/Share.php", "(S6)"),
         ("src/Shared/Domain/Events/OrderPlaced.php", "(S6)"),
         ("src/Orders/Api/OrderRoutes.php", "(S1)"),
     ] {
         assert_refused(file, "<?php", &[rule]);
     }
+}
+
+#[test]
+fn lets_a_project_arrange_the_inside_of_a_layer() {
+    let shop = shop();
+    for (folder, class) in [
+        ("Orders/Domain/Values", "Weight"),
+        ("Orders/Domain/Errors/Shipping", "OrderLost"),
+        ("Orders/Application/Checkout/Payment", "PayOrder"),
+        ("Shared/Domain/Money", "Price"),
+    ] {
+        let namespace = folder.replace('/', "\\");
+        shop.write(
+            &format!("src/{folder}/{class}.php"),
+            &format!("<?php namespace App\\{namespace}; final class {class} {{}}"),
+        );
+    }
+    shop.write(
+        "src/Orders/EntryPoints/Checkout/CheckoutRoutes.php",
+        "<?php",
+    );
+    shop.write("src/Notifications/Infrastructure/Sms/Channels.php", "<?php");
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn applies_the_rules_of_a_layer_in_its_folders() {
+    assert_refused(
+        "src/Orders/Domain/Values/Weight.php",
+        "<?php namespace App\\Orders\\Domain\\Values; use App\\Orders\\Application\\CancelOrder; \
+         final class Weight { public CancelOrder $cancel; }",
+        &["(S3)"],
+    );
+    assert_refused(
+        "src/Orders/Infrastructure/Reports/SqlReportQueries.php",
+        "<?php namespace App\\Orders\\Infrastructure\\Reports; use Orbel\\Persistence\\Database; \
+         final class SqlReportQueries { public Database $database; }",
+        &["(D2)"],
+    );
+}
+
+#[test]
+fn says_where_a_file_in_a_folder_named_like_a_layer_goes() {
+    assert_refused(
+        "src/Orders/Domain/Application/Order.php",
+        "<?php",
+        &[
+            "a folder inside a layer cannot have the name of a layer. Move the file to \
+             src/Orders/Application/, or rename the folder. (S5)",
+        ],
+    );
 }
 
 #[test]

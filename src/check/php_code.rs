@@ -1,5 +1,8 @@
 use std::collections::HashMap;
 
+use crate::check::origin::Origin;
+use crate::check::source_file::Layer;
+
 const IDENTIFIER: &str = "Orbel\\Domain\\Identifier";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
 
@@ -42,6 +45,8 @@ pub(crate) enum ReferenceKind {
         class: String,
         member: String,
     },
+    /// What `->guard(…)` receives.
+    Guard(String),
     Function(String),
     CurrentTime(String),
     Superglobal(String),
@@ -63,7 +68,7 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_action(&self, name: &str) -> bool {
-        name.contains("\\Application\\")
+        is_in_the_application(name)
             && self
                 .by_name
                 .get(name)
@@ -84,7 +89,7 @@ impl<'code> ClassIndex<'code> {
     }
 
     pub(crate) fn is_guard(&self, name: &str) -> bool {
-        self.implements(name, "\\Security\\Guard")
+        is_in_the_application(name) && self.implements(name, "\\Security\\Guard")
     }
 
     fn implements(&self, name: &str, end_of_interface: &str) -> bool {
@@ -100,4 +105,14 @@ impl<'code> ClassIndex<'code> {
             .get(name)
             .is_some_and(|class| class.parent.as_deref() == Some(parent))
     }
+}
+
+fn is_in_the_application(name: &str) -> bool {
+    matches!(
+        Origin::of(name),
+        Origin::Project {
+            layer: Some(Layer::Application),
+            ..
+        }
+    )
 }

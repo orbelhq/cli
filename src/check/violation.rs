@@ -66,6 +66,22 @@ impl Violation {
         )
     }
 
+    pub(crate) fn not_a_guard(name: &str) -> Self {
+        Self::new(
+            "S4",
+            format!("->guard() takes a guard, and {name} is not one"),
+            "Give it a class of Application/ that implements Orbel\\Security\\Guard",
+        )
+    }
+
+    pub(crate) fn writer_in_a_read(name: &str) -> Self {
+        Self::new(
+            "D2",
+            format!("a read does not go through {name}"),
+            "Read the table with Orbel\\Persistence\\Reads, and answer a view",
+        )
+    }
+
     pub(crate) fn current_time(layer: Layer, name: &str) -> Self {
         Self::new(
             "C7",

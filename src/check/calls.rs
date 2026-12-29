@@ -1,4 +1,4 @@
-use php_ast::owned::{Arg, Expr, ExprKind};
+use php_ast::owned::{Arg, Expr, ExprKind, Name};
 
 use crate::check::php_code::ReferenceKind;
 use crate::check::{clock, input_output, literals};
@@ -46,4 +46,24 @@ pub(crate) fn date_reference(
     };
 
     reads_the_clock.then_some(ReferenceKind::CurrentTime(name))
+}
+
+pub(crate) fn adds_a_guard(method: &Expr) -> bool {
+    matches!(&method.kind, ExprKind::Identifier(name) if name.eq_ignore_ascii_case("guard"))
+}
+
+/// The class of `TeamOnly::class`.
+pub(crate) fn named_class(expression: &Expr) -> Option<&Name> {
+    let ExprKind::ClassConstAccess(access) = &expression.kind else {
+        return None;
+    };
+
+    match (&access.class.kind, &access.member.kind) {
+        (ExprKind::Name(name), ExprKind::Identifier(member))
+            if member.eq_ignore_ascii_case("class") =>
+        {
+            Some(name)
+        }
+        _ => None,
+    }
 }

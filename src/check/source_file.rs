@@ -49,13 +49,11 @@ impl SourceFile {
                 "a file of src/ is in a domain",
                 "Move it to the layer of a domain, like src/Orders/Domain/",
             )),
-            ["Shared", rest @ ..] if !matches!(rest, ["Domain", _] | ["Domain", "Errors", _]) => {
-                Err(Violation::new(
-                    "S6",
-                    "src/Shared/ holds only Domain/, for a value that several domains share",
-                    "Move the file to the domain that needs it",
-                ))
-            }
+            ["Shared", rest @ ..] if !holds_a_shared_value(rest) => Err(Violation::new(
+                "S6",
+                "src/Shared/ holds only Domain/, for a value that several domains share",
+                "Move the file to the domain that needs it",
+            )),
             [domain, layer, rest @ ..] => Self::in_layer(path, domain, (layer, rest)),
             [] => Err(no_layer()),
         }
@@ -68,18 +66,19 @@ impl SourceFile {
     ) -> Result<Self, Violation> {
         let layer = Layer::from_folder(layer).ok_or_else(no_layer)?;
 
-        match (layer, rest) {
-            (_, [_]) | (Layer::Domain, ["Errors" | "Events", _]) => Ok(Self {
-                path: path.to_owned(),
-                domain: domain.to_owned(),
-                layer,
-            }),
-            _ => Err(Violation::new(
+        if let Some(folder) = rest.iter().find(|folder| is_a_layer(folder)) {
+            return Err(Violation::new(
                 "S5",
-                "a layer has no folder, except Domain/Errors/ and Domain/Events/",
-                "Move the file up, or give this part its own domain",
-            )),
+                "a folder inside a layer cannot have the name of a layer",
+                format!("Move the file to src/{domain}/{folder}/, or rename the folder"),
+            ));
         }
+
+        Ok(Self {
+            path: path.to_owned(),
+            domain: domain.to_owned(),
+            layer,
+        })
     }
 
     /// The name that PSR-4 gives to the class of this file.
@@ -95,12 +94,22 @@ impl SourceFile {
     /// Routes, listeners, schedules and channels are instructions, without a class.
     pub(crate) fn holds_instructions(&self) -> bool {
         self.layer == Layer::EntryPoints
-            || self.path == "src/Notifications/Infrastructure/Channels.php"
+            || self.path.starts_with("src/Notifications/Infrastructure/")
+                && self.path.ends_with("/Channels.php")
     }
 
     pub(crate) fn is_queries(&self) -> bool {
         self.layer == Layer::Infrastructure && self.path.ends_with("Queries.php")
     }
+}
+
+fn holds_a_shared_value(rest: &[&str]) -> bool {
+    matches!(rest, ["Domain", inside @ ..]
+        if !inside.iter().any(|folder| *folder == "Events" || is_a_layer(folder)))
+}
+
+fn is_a_layer(folder: &str) -> bool {
+    Layer::from_folder(folder).is_some()
 }
 
 fn no_layer() -> Violation {

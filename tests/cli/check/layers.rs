@@ -93,8 +93,8 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
 #[test]
 fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
-    let import = "use Orbel\\Application\\{PageRequest, UnitOfWork, View};\n\
-        use Orbel\\Files\\Files;\n\
+    let import = "use Orbel\\Application\\{Page, UnitOfWork, View};\n\
+        use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\Files;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Number\\Number;\n\
         use Orbel\\Observability\\Log;\nuse Orbel\\Security\\{Crypt, Password, WrongCredentials};\n\
         use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
