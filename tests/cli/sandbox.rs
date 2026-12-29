@@ -1,5 +1,5 @@
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Output};
+use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -84,8 +84,8 @@ impl Sandbox {
         fs::read_to_string(self.path(name)).unwrap_or_default()
     }
 
-    /// `script` gives a terminal. Its options are not the same on macOS.
-    pub(crate) fn orbel_in_a_terminal(&self, command: &str) -> Command {
+    /// On macOS, `script` has other options, and writes `^D` when its input ends.
+    pub(crate) fn screen_of_orbel(&self, command: &str) -> String {
         let program = env!("CARGO_BIN_EXE_orbel");
         let line = format!("{program} {command}");
         let arguments = if cfg!(target_os = "macos") {
@@ -93,7 +93,15 @@ impl Sandbox {
         } else {
             ["-q", "-e", "-c", &line]
         };
-        self.in_the_project("script", &arguments)
+        let mut script = self
+            .in_the_project("script", &arguments)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let _open_keyboard = script.stdin.take();
+
+        text(&script.wait_with_output().unwrap().stdout)
     }
 
     pub(crate) fn orbel(&self, arguments: &[&str]) -> Command {

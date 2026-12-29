@@ -1,6 +1,6 @@
 use std::os::unix::fs::symlink;
 
-use crate::sandbox::{Sandbox, stop, text, wait_until};
+use crate::sandbox::{Sandbox, stop, wait_until};
 
 const SCRIPT: &str = "echo \"$1 $PORT\" >> launches; [ \"$1\" = migrate ] || exec sleep 60";
 
@@ -65,15 +65,14 @@ fn a_terminal_shows_the_missing_lines() {
     let (project, elsewhere) = project_with_a_link();
     elsewhere.write("shared.env", "AUTH_KEY=mine\n");
 
-    let screen = text(
-        &project
-            .orbel_in_a_terminal("start")
-            .output()
-            .unwrap()
-            .stdout,
-    );
+    let screen = project.screen_of_orbel("start");
 
-    assert!(screen.contains("\nENCRYPTION_KEY=") || screen.starts_with("ENCRYPTION_KEY="));
+    assert!(
+        screen
+            .lines()
+            .any(|line| line.starts_with("ENCRYPTION_KEY=")),
+        "{screen:?}"
+    );
     assert!(!project.read(".orbel/start.log").contains("ENCRYPTION_KEY="));
 }
 
