@@ -1,5 +1,6 @@
 //! The `orbel` command.
 
+mod add;
 mod ai;
 mod check;
 mod docker;
@@ -34,6 +35,7 @@ orbel test       Run the tests.
 orbel check      Check that each layer uses only what it can.
 orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
+orbel add        Write the table that a part of Orbel needs: orbel add jobs, or feature-flags
 orbel docker     Run your database or Redis in Docker: orbel docker init --with postgresql,redis
 orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 
@@ -63,14 +65,14 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         "" | "--help" | "-h" => print(HELP),
         "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
         "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
-        "ai" if rest == ["sync"] => print(&ai::sync(&Project::find()?)?),
-        "ai" => Err(Failure::WrongUsage("Write: orbel ai sync".to_owned())),
+        "ai" => write_ai_files(rest),
         "check" => {
             refuse_arguments("check", rest).and_then(|()| print(&check::check(&Project::find()?)?))
         }
         "self-update" => {
             refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
         }
+        "add" => print(&add::add(&Project::find()?, rest)?),
         "docker" => docker::run(&Project::find()?, rest),
         "test" => Err(program::replace_process(program::phpunit(
             &Project::find()?,
@@ -82,6 +84,14 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
             arguments,
         )?)),
     }
+}
+
+fn write_ai_files(rest: &[OsString]) -> Result<(), Failure> {
+    if rest != ["sync"] {
+        return Err(Failure::WrongUsage("Write: orbel ai sync".to_owned()));
+    }
+
+    print(&ai::sync(&Project::find()?)?)
 }
 
 fn refuse_arguments(command: &str, rest: &[OsString]) -> Result<(), Failure> {
