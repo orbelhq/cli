@@ -38,6 +38,38 @@ fn accepts_the_names_that_say_the_way() {
 }
 
 #[test]
+fn refuses_a_way_of_more_than_30_characters() {
+    for (name, way) in [
+        (
+            "OTPCodeOfTheNorthBuildings",
+            "otp_code_of_the_north_buildings",
+        ),
+        (
+            "Pin2CodeOfTheNorthBuilding",
+            "pin2_code_of_the_north_building",
+        ),
+    ] {
+        let name = format!("SignInWith{name}");
+
+        assert_refused(
+            &path(&name),
+            &action(&name, "start($caller, $id, null)"),
+            &[&format!(
+                ":2: the way to sign in has 30 characters at most, and {way} has 31. Shorten the \
+                 name of the action, like SignInWithBadge. (J15)"
+            )],
+        );
+    }
+}
+
+#[test]
+fn accepts_a_way_of_30_characters() {
+    let name = "SignInWithOTPCodeOfTheNorthBuilding";
+
+    assert_accepts(&path(name), &action(name, "start($caller, $id, null)"));
+}
+
+#[test]
 fn lets_an_action_that_ends_a_session_have_its_own_name() {
     assert_accepts(&path("SignOut"), &action("SignOut", "end($caller)"));
 }
