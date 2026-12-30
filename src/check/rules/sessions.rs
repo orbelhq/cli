@@ -32,16 +32,23 @@ fn violation_of(name: &str) -> Option<Violation> {
         return Some(badly_named(name));
     };
 
-    let length = way.chars().count();
+    if !has_permitted_letters(way) {
+        return Some(wrong_letters(name));
+    }
 
-    (length > MAX_LENGTH).then(|| too_long(&way, length))
+    let method = snake_case(way);
+
+    (method.len() > MAX_LENGTH).then(|| too_long(&method))
 }
 
-/// `SignInWithStaffBadge` gives `staff_badge`.
-fn way_to_sign_in(name: &str) -> Option<String> {
+fn way_to_sign_in(name: &str) -> Option<&str> {
     name.strip_prefix("SignInWith")
         .filter(|way| !way.is_empty() && !way.starts_with(char::is_lowercase))
-        .map(snake_case)
+}
+
+fn has_permitted_letters(way: &str) -> bool {
+    way.starts_with(|first: char| first.is_ascii_uppercase())
+        && way.chars().all(|letter| letter.is_ascii_alphanumeric())
 }
 
 /// `PINCode` gives `pin_code`, as in the core.
@@ -77,10 +84,21 @@ fn badly_named(name: &str) -> Violation {
     )
 }
 
-fn too_long(way: &str, length: usize) -> Violation {
+fn wrong_letters(name: &str) -> Violation {
     Violation::new(
         "J15",
-        format!("the way to sign in has {MAX_LENGTH} characters at most, and {way} has {length}"),
+        "after SignInWith comes a capital letter, then only digits and letters without accents",
+        format!("Rename {name}, like SignInWithBadge"),
+    )
+}
+
+fn too_long(method: &str) -> Violation {
+    Violation::new(
+        "J15",
+        format!(
+            "the way to sign in has {MAX_LENGTH} characters at most, and {method} has {}",
+            method.len()
+        ),
         "Shorten the name of the action, like SignInWithBadge",
     )
 }
