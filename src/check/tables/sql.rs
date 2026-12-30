@@ -1,5 +1,9 @@
+mod named_columns;
 mod named_tables;
+mod reads;
+mod sources;
 
+use std::collections::BTreeSet;
 use std::ops::ControlFlow;
 
 use sqlparser::ast::{
@@ -7,36 +11,111 @@ use sqlparser::ast::{
     Visit,
 };
 use sqlparser::dialect::{Dialect, GenericDialect};
+use sqlparser::keywords::Keyword;
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
 
 use crate::check::literals;
 use named_tables::NamedTables;
+use reads::Reads;
+pub(crate) use sources::RequiredTables;
 
 /// A statement that nobody can read, like the setting of one database, does not hide the others.
 pub(crate) fn parse(dialect: &dyn Dialect, sql: &str) -> Vec<Statement> {
-    let tokens = Tokenizer::new(dialect, sql)
-        .tokenize_with_location()
-        .unwrap_or_default();
+    read_statements(dialect, sql)
+        .into_iter()
+        .flatten()
+        .map(|read| read.statement)
+        .collect()
+}
+
+struct ReadStatement {
+    statement: Statement,
+    /// The parser stops at the first word that it does not know.
+    is_whole: bool,
+}
+
+fn read_statements(dialect: &dyn Dialect, sql: &str) -> Vec<Option<ReadStatement>> {
+    let mut tokens = Vec::new();
+    let is_known_to_the_end = Tokenizer::new(dialect, sql)
+        .tokenize_with_location_into_buf(&mut tokens)
+        .is_ok();
 
     tokens
         .split(|token| token.token == Token::SemiColon)
-        .filter_map(|statement| {
-            Parser::new(dialect)
-                .with_tokens_with_locations(statement.to_vec())
-                .parse_statement()
-                .ok()
+        .map(|statement| {
+            let read = read_statement(dialect, statement).or_else(|| {
+                let start = before_the_condition(statement)?;
+                read_statement(dialect, start).map(|read| ReadStatement {
+                    is_whole: false,
+                    ..read
+                })
+            })?;
+
+            Some(ReadStatement {
+                is_whole: read.is_whole && is_known_to_the_end,
+                ..read
+            })
         })
         .collect()
 }
 
-/// The tables that the texts of a PHP file read.
-pub(crate) fn tables_read_by(text: &str) -> Vec<String> {
-    tables_of(&parse_text(text)).named
+fn read_statement(dialect: &dyn Dialect, tokens: &[TokenWithSpan]) -> Option<ReadStatement> {
+    let mut parser = Parser::new(dialect).with_tokens_with_locations(tokens.to_vec());
+
+    Some(ReadStatement {
+        statement: parser.parse_statement().ok()?,
+        is_whole: parser.peek_token().token == Token::EOF,
+    })
 }
 
-pub(crate) fn tables_changed_by(text: &str) -> Vec<String> {
-    tables_of(&parse_text(text)).changed
+/// The tables come first, and the code often completes the rest.
+fn before_the_condition(statement: &[TokenWithSpan]) -> Option<&[TokenWithSpan]> {
+    let first = |keyword| {
+        statement
+            .iter()
+            .position(|token| matches!(&token.token, Token::Word(word) if word.keyword == keyword))
+    };
+    let end = first(Keyword::WHERE).or_else(|| first(Keyword::ON))?;
+
+    statement.get(..end)
+}
+
+/// What a text of PHP does with the tables.
+pub(crate) struct SqlText {
+    pub(crate) named: BTreeSet<String>,
+    pub(crate) changed: BTreeSet<String>,
+    /// Otherwise, nobody can say what is missing in it.
+    pub(crate) is_whole: bool,
+    pub(crate) reads: Reads,
+}
+
+impl SqlText {
+    pub(crate) fn read(text: &str) -> Option<Self> {
+        if !literals::is_sql(text) {
+            return None;
+        }
+
+        let read = parse_text(text);
+        let is_whole = read
+            .iter()
+            .all(|read| read.as_ref().is_some_and(|read| read.is_whole));
+        let statements: Vec<Statement> = read
+            .into_iter()
+            .flatten()
+            .map(|read| read.statement)
+            .collect();
+        let NamedTables { named, changed, .. } = tables_of(&statements);
+        let mut reads = Reads::default();
+        let ControlFlow::Continue(()) = statements.visit(&mut reads);
+
+        Some(Self {
+            named: named.into_iter().collect(),
+            changed: changed.into_iter().collect(),
+            is_whole,
+            reads,
+        })
+    }
 }
 
 pub(crate) fn named_tables(sql: &impl Visit) -> Vec<String> {
@@ -54,19 +133,17 @@ pub(crate) fn name_of(table: &ObjectName) -> Option<String> {
 
 /// The core names the columns of a text that starts with `FROM`, and removes the brackets of an
 /// optional part.
-fn parse_text(text: &str) -> Vec<Statement> {
-    if !literals::is_sql(text) {
-        return Vec::new();
-    }
-
-    let text = text.replace(['[', ']'], " ");
+fn parse_text(text: &str) -> Vec<Option<ReadStatement>> {
+    let text = text
+        .replace(['[', ']'], " ")
+        .replace(literals::UNKNOWN, "?");
     let columns = if text.trim_start().starts_with("FROM") {
         "SELECT * "
     } else {
         ""
     };
 
-    parse(&GenericDialect {}, &format!("{columns}{text}"))
+    read_statements(&GenericDialect {}, &format!("{columns}{text}"))
 }
 
 fn tables_of(sql: &impl Visit) -> NamedTables {

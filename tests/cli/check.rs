@@ -1,4 +1,5 @@
 mod actions_and_reads;
+mod addresses;
 mod aggregates;
 mod cache;
 mod clock;
@@ -9,6 +10,7 @@ mod invoices;
 mod layer_folders;
 mod layers;
 mod project_tree;
+mod public_folder;
 mod report;
 mod shop;
 mod tables;

@@ -28,11 +28,26 @@ impl ReferenceCollector<'_> {
 
     pub(super) fn static_method_call(&mut self, call: &StaticMethodCallExpr) -> VisitResult {
         self.date(&call.class, Some(&call.method), &call.args);
+        self.route(call);
         self.class_member(&call.class, &call.method)?;
 
         call.args
             .iter()
             .try_for_each(|argument| self.visit_arg(argument))
+    }
+
+    fn route(&mut self, call: &StaticMethodCallExpr) {
+        let ExprKind::Name(name) = &call.class.kind else {
+            return;
+        };
+
+        if let Some(kind) = self
+            .scope
+            .class(name)
+            .and_then(|class| calls::route(&class, call))
+        {
+            self.add(name.span, kind);
+        }
     }
 
     fn guard(&mut self, argument: &Arg) -> VisitResult {

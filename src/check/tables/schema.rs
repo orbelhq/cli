@@ -43,6 +43,10 @@ impl Schema {
             .flat_map(|(table, keys)| keys.iter().map(move |key| (table.as_str(), key)))
     }
 
+    pub(crate) fn is_view(&self, name: &str) -> bool {
+        self.views.contains_key(name)
+    }
+
     /// The table itself, or those that a view reads.
     pub(crate) fn tables_behind<'name>(&'name self, name: &'name str) -> Vec<&'name str> {
         let mut tables = Vec::new();
@@ -55,8 +59,8 @@ impl Schema {
                 Some(read) if visited.insert(name) => {
                     pending.extend(read.iter().map(String::as_str));
                 }
-                Some(_) => {}
-                None => tables.push(name),
+                None if visited.insert(name) => tables.push(name),
+                _ => {}
             }
         }
 

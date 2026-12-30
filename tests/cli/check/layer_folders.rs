@@ -1,4 +1,4 @@
-use crate::check::shop::{assert_accepted, assert_refused, shop};
+use crate::check::shop::{assert_accepted, assert_refused, check, shop};
 
 #[test]
 fn lets_a_project_arrange_the_inside_of_a_layer() {
@@ -94,4 +94,27 @@ fn says_where_a_file_in_a_folder_named_like_a_layer_goes() {
              src/Orders/Application/, or rename the folder. (S5)",
         ],
     );
+}
+
+#[test]
+fn refuses_a_layer_without_a_file() {
+    let shop = shop();
+    shop.write("src/Billing/Domain/.gitkeep", "");
+    std::fs::create_dir_all(shop.path("src/Orders/Drafts")).unwrap();
+    std::fs::create_dir_all(shop.path("src/Products/Application/Checkout")).unwrap();
+
+    assert_eq!(
+        check(&shop).lines().collect::<Vec<_>>(),
+        ["src/Billing/Domain", "src/Products/Application"].map(|layer| format!(
+            "{layer}: an empty layer is not created. Remove this folder. (S2)"
+        ))
+    );
+}
+
+#[test]
+fn keeps_a_layer_that_holds_another_file_than_code() {
+    let shop = shop();
+    shop.write("src/Billing/Domain/Rates/rates.json", "{}");
+
+    assert_accepted(&shop);
 }

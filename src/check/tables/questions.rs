@@ -1,9 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet, VecDeque};
 
-use crate::check::php_code::PhpCode;
-use crate::check::source_file::SourceFile;
+use crate::check::tables::file_sql::FileSql;
 use crate::check::tables::owners::TableOwners;
-use crate::check::tables::sql;
 use crate::check::violation::{Diagnostic, Violation};
 
 /// A gateway that reads the table of another domain.
@@ -17,11 +15,11 @@ struct Question<'project> {
 type AskedDomains<'project> = BTreeMap<&'project str, BTreeSet<&'project str>>;
 
 /// Two domains that ask each other never know which one decides.
-pub(crate) fn check(files: &[(SourceFile, PhpCode)], owners: &TableOwners<'_>) -> Vec<Diagnostic> {
+pub(crate) fn check(files: &[FileSql<'_>], owners: &TableOwners<'_>) -> Vec<Diagnostic> {
     let questions: Vec<Question<'_>> = files
         .iter()
-        .filter(|(file, _)| file.is_gateway())
-        .flat_map(|(file, code)| questions_of(file, code, owners))
+        .filter(|sql| sql.file.is_gateway())
+        .flat_map(|sql| questions_of(sql, owners))
         .collect();
     let mut asked = AskedDomains::new();
     let mut reported = HashSet::new();
@@ -42,15 +40,18 @@ pub(crate) fn check(files: &[(SourceFile, PhpCode)], owners: &TableOwners<'_>) -
 }
 
 fn questions_of<'project>(
-    file: &'project SourceFile,
-    code: &'project PhpCode,
+    sql: &FileSql<'project>,
     owners: &TableOwners<'project>,
 ) -> Vec<Question<'project>> {
-    code.texts()
-        .flat_map(|(line, text)| {
-            sql::tables_read_by(text)
+    let file = sql.file;
+
+    sql.texts
+        .iter()
+        .flat_map(|(line, sql)| sql.named.iter().map(move |table| (*line, table)))
+        .flat_map(|(line, table)| {
+            owners
+                .others(&file.domain, table)
                 .into_iter()
-                .flat_map(|table| owners.others(&file.domain, &table))
                 .map(move |to| Question {
                     path: &file.path,
                     line,

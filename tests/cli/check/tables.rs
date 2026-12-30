@@ -1,5 +1,9 @@
+mod dashboards;
 mod foreign_keys;
 mod ownership;
+mod pieces;
 mod questions;
+mod reads;
 mod renamed_tables;
+mod saved_views;
 mod three_domains;

@@ -116,6 +116,7 @@ pub(crate) enum ReferenceKind {
     /// What `->guard(…)` receives.
     Guard(String),
     FieldCall(FieldCall),
+    Route(Route),
     Function(String),
     CurrentTime(String),
     Superglobal(String),
@@ -128,6 +129,13 @@ pub(crate) struct FieldCall {
     pub(crate) field: String,
     pub(crate) method: String,
     pub(crate) first_text: Option<String>,
+}
+
+/// `Route::get('/v1/orders', OrderQueries::class)`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Route {
+    pub(crate) method: String,
+    pub(crate) path: String,
 }
 
 pub(crate) struct ClassIndex<'code> {
