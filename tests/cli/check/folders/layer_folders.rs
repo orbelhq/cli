@@ -1,3 +1,5 @@
+use std::os::unix::fs::symlink;
+
 use crate::check::shop::{assert_accepted, assert_refused, check, shop};
 
 #[test]
@@ -100,6 +102,11 @@ fn says_where_a_file_in_a_folder_named_like_a_layer_goes() {
 fn refuses_a_layer_without_a_file() {
     let shop = shop();
     shop.write("src/Billing/Domain/.gitkeep", "");
+    symlink(
+        "nobody@computer",
+        shop.path("src/Billing/Domain/.#Invoice.php"),
+    )
+    .unwrap();
     std::fs::create_dir_all(shop.path("src/Orders/Drafts")).unwrap();
     std::fs::create_dir_all(shop.path("src/Products/Application/Checkout")).unwrap();
 

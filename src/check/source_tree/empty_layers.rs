@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::check::source_file::Layer;
-use crate::check::source_tree::{entries, visible_files};
+use crate::check::source_tree::{entries, files_below};
 use crate::check::violation::{Diagnostic, Violation};
 use crate::failure::Failure;
 
@@ -9,7 +9,7 @@ pub(super) fn check(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
     let mut diagnostics = Vec::new();
 
     for layer in layers(root)? {
-        if visible_files(&layer)?.is_empty() {
+        if files_below(&layer)?.is_empty() {
             let path = layer.strip_prefix(root).unwrap_or(&layer).to_string_lossy();
             diagnostics.push(empty_layer().at(&path, None));
         }
