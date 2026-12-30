@@ -33,7 +33,7 @@ impl<'project> Migrations<'project> {
 
     /// The core reads the table, and the project owns the migration that creates it.
     pub(super) fn prepare(&self, table: &str) -> Result<NewMigration<'project>, Failure> {
-        let text = self.project.migration_model(table)?;
+        let text = self.project.migration_stub(table)?;
         let folder = self.folder();
 
         if Folder::new(&self.project.root).may_lead_outside(&folder) {

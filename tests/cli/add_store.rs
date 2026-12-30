@@ -11,7 +11,7 @@ pub(crate) fn project() -> Sandbox {
 
     for table in ["idempotency_keys", "cache"] {
         project.write(
-            &format!("vendor/orbel/framework/migrations/create_{table}.sql"),
+            &format!("vendor/orbel/framework/src/Persistence/Migration/stubs/create_{table}.sql"),
             "CREATE TABLE example (id INT);\n",
         );
     }
