@@ -29,10 +29,29 @@ fn refuses_another_name_for_an_action_that_opens_a_session() {
 
 #[test]
 fn accepts_the_names_that_say_the_way() {
-    for name in ["SignIn", "SignInWithBadge", "SignInWith2fa"] {
+    for name in ["SignIn", "SignInWithBadge", "SignInWithOtp2"] {
         assert_accepts(
             &path(name),
             &action(name, "start($caller, $id, $input->deviceName)"),
+        );
+    }
+}
+
+#[test]
+fn refuses_other_letters_after_sign_in_with() {
+    for name in [
+        "SignInWith2fa",
+        "SignInWithCarteÉtudiante",
+        "SignInWithÉtudiant",
+        "SignInWithStaff_Badge",
+    ] {
+        assert_refused(
+            &path(name),
+            &action(name, "start($caller, $id, null)"),
+            &[&format!(
+                ":2: after SignInWith comes a capital letter, then only digits and letters \
+                 without accents. Rename {name}, like SignInWithBadge. (J15)"
+            )],
         );
     }
 }
