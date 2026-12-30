@@ -81,7 +81,6 @@ fn leaves_the_files_of_tools_and_packages_alone() {
         "node_modules/flatted/flatted.php",
         "build/report.php",
         "compose.yaml",
-        "src/Orders/Domain/._Order.php",
     ] {
         shop.write(file, "<?php");
     }
@@ -126,6 +125,51 @@ fn reads_a_folder_once_when_a_link_leads_back_to_it() {
     symlink(shop.path("src"), shop.path("src/Loop")).unwrap();
 
     let refusals = check(&shop);
+    assert_eq!(refusals.lines().count(), 1, "{refusals}");
+}
+
+#[test]
+fn refuses_php_code_under_a_name_that_starts_with_a_dot() {
+    for file in [
+        "src/.helpers.php",
+        "src/Orders/.old/Order.php",
+        "src/.Orders/Domain/Order.php",
+        "src/Billing/Domain/.Invoice.php",
+        "src/Billing/Domain/.php",
+    ] {
+        let shop = shop();
+        shop.write(file, "<?php");
+
+        assert_eq!(
+            check(&shop),
+            format!(
+                "{file}: no check reads a name that starts with a dot, so PHP code in src/ cannot \
+                 have one. Remove the dot, or take the file out of src/. (G10)\n"
+            )
+        );
+    }
+}
+
+#[test]
+fn leaves_the_other_hidden_files_to_the_tools_of_the_person() {
+    let shop = shop();
+    shop.write("src/.DS_Store", "");
+    shop.write("src/Orders/.idea/notes.txt", "");
+    shop.write(".tools/build.php", "<?php");
+
+    assert_accepted(&shop);
+}
+
+#[test]
+fn a_hidden_link_hides_nothing_of_the_code() {
+    let shop = shop();
+    shop.write("src/Billing/note.txt", "");
+    shop.write(ENTITY, &entity("", "time();"));
+    symlink(shop.path("src/Orders"), shop.path("src/.Orders")).unwrap();
+    symlink(shop.path("src/Orders"), shop.path("src/Billing/.Orders")).unwrap();
+
+    let refusals = check(&shop);
+    assert!(refusals.starts_with(ENTITY), "{refusals}");
     assert_eq!(refusals.lines().count(), 1, "{refusals}");
 }
 

@@ -43,6 +43,11 @@ impl SourceTree {
         for file in php_files(&root.join("src"))? {
             let path = file.strip_prefix(root).unwrap_or(&file).to_string_lossy();
 
+            if is_hidden(&path) {
+                tree.diagnostics.push(hidden_code().at(&path, None));
+                continue;
+            }
+
             match SourceFile::new(&path) {
                 Ok(file) => tree.files.push(file),
                 Err(violation) => tree.diagnostics.push(violation.at(&path, None)),
@@ -76,32 +81,62 @@ fn misplaced_at_the_root(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
 }
 
 fn php_files(start: &Path) -> Result<Vec<PathBuf>, Failure> {
-    let mut files = visible_files(start)?;
-    files.retain(|path| path.is_file() && is_php(path));
+    let mut files = files_below(start)?;
+    files.retain(|path| is_code(path));
 
     Ok(files)
 }
 
 /// The folder can be missing: a new project has no domain.
-fn visible_files(start: &Path) -> Result<Vec<PathBuf>, Failure> {
+fn files_below(start: &Path) -> Result<Vec<PathBuf>, Failure> {
     let mut files = Vec::new();
     let mut pending = vec![start.to_owned()];
+    // They come last, so a hidden link never takes the place of the real folder.
+    let mut hidden = Vec::new();
     // A link can lead back to a folder that contains it.
     let mut visited = HashSet::new();
 
-    while let Some(path) = pending.pop() {
+    while let Some(path) = pending.pop().or_else(|| hidden.pop()) {
         if !path.is_dir() {
             files.push(path);
         } else if visited.insert(real_path(&path)?) {
-            pending.extend(entries(&path)?);
+            let (below_hidden, below_visible): (Vec<_>, Vec<_>) = all_entries(&path)?
+                .into_iter()
+                .partition(|entry| is_below_a_hidden_name(start, entry));
+            hidden.extend(below_hidden);
+            pending.extend(below_visible);
         }
     }
+    files.retain(|file| is_code(file) || !is_below_a_hidden_name(start, file));
 
     Ok(files)
 }
 
+/// An editor leaves links to nothing, like `.#Order.php`.
+fn is_code(path: &Path) -> bool {
+    path.is_file() && is_php(path)
+}
+
+/// `Path::extension` finds none in `.php`, and PHP does.
 fn is_php(path: &Path) -> bool {
-    path.extension().is_some_and(|extension| extension == "php")
+    path.as_os_str().as_encoded_bytes().ends_with(b".php")
+}
+
+fn is_below_a_hidden_name(start: &Path, path: &Path) -> bool {
+    path.strip_prefix(start)
+        .is_ok_and(|path| is_hidden(&path.to_string_lossy()))
+}
+
+fn is_hidden(path: &str) -> bool {
+    path.split('/').any(|name| name.starts_with('.'))
+}
+
+fn hidden_code() -> Violation {
+    Violation::new(
+        "G10",
+        "no check reads a name that starts with a dot, so PHP code in src/ cannot have one",
+        "Remove the dot, or take the file out of src/",
+    )
 }
 
 fn real_path(path: &Path) -> Result<PathBuf, Failure> {
@@ -111,14 +146,14 @@ fn real_path(path: &Path) -> Result<PathBuf, Failure> {
 
 /// Hidden files belong to the tools of the person.
 fn entries(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
+    let mut entries = all_entries(folder)?;
+    entries.retain(|entry| !is_below_a_hidden_name(folder, entry));
+
+    Ok(entries)
+}
+
+fn all_entries(folder: &Path) -> Result<Vec<PathBuf>, Failure> {
     fs::read_dir(folder)
-        .and_then(Iterator::collect::<Result<Vec<fs::DirEntry>, _>>)
-        .map(|entries| {
-            entries
-                .into_iter()
-                .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
-                .map(|entry| entry.path())
-                .collect()
-        })
+        .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
         .map_err(Failure::during(format!("Cannot read {}", folder.display())))
 }
