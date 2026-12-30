@@ -109,7 +109,7 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
 #[test]
 fn lets_an_action_open_a_session_after_its_own_proof() {
     let shop = shop();
-    let import = "use Orbel\\Security\\{NewSession, NextStep, Sessions};";
+    let import = "use Orbel\\Security\\{NewSession, NextStep, Sessions, SessionStart};";
     shop.write(ACTION, &action(import, ""));
 
     assert_accepted(&shop);
