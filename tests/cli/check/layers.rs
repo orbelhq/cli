@@ -93,9 +93,9 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
 #[test]
 fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
-    let import = "use Orbel\\Application\\{Page, UnitOfWork, View};\n\
+    let import = "use Orbel\\ApiKeys\\ApiKeys;\nuse Orbel\\Application\\{Page, UnitOfWork, View};\n\
         use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\Files;\n\
-        use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Number\\Number;\n\
+        use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Decimal\\Decimal;\n\
         use Orbel\\Observability\\Log;\nuse Orbel\\Security\\{Crypt, Password, WrongCredentials};\n\
         use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
     shop.write(
@@ -109,7 +109,7 @@ fn accepts_the_words_that_the_kernel_gives_to_an_action() {
 #[test]
 fn lets_an_action_open_a_session_after_its_own_proof() {
     let shop = shop();
-    let import = "use Orbel\\Security\\{NewSession, NextStep, Sessions};";
+    let import = "use Orbel\\Security\\{NewSession, NextStep, Sessions, SessionStart};";
     shop.write(ACTION, &action(import, ""));
 
     assert_accepted(&shop);

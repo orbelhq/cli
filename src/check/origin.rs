@@ -3,6 +3,7 @@ use crate::check::randomness;
 use crate::check::source_file::Layer;
 
 const DOMAIN_CLASSES: [&str; 9] = [
+    "Orbel\\Decimal\\Decimal",
     "Orbel\\Domain\\AggregateRoot",
     "Orbel\\Domain\\Error\\Conflict",
     "Orbel\\Domain\\Error\\Invalid",
@@ -11,10 +12,10 @@ const DOMAIN_CLASSES: [&str; 9] = [
     "Orbel\\Domain\\Identifier",
     "Orbel\\Domain\\ListOf",
     "Orbel\\Domain\\ValueObject",
-    "Orbel\\Number\\Number",
 ];
 
-const APPLICATION_CLASSES: [&str; 26] = [
+const APPLICATION_CLASSES: [&str; 28] = [
+    "Orbel\\ApiKeys\\ApiKeys",
     "Orbel\\Application\\Caller",
     "Orbel\\Application\\Page",
     "Orbel\\Application\\PageRequest",
@@ -32,6 +33,7 @@ const APPLICATION_CLASSES: [&str; 26] = [
     "Orbel\\Security\\NewSession",
     "Orbel\\Security\\NextStep",
     "Orbel\\Security\\Password",
+    "Orbel\\Security\\SessionStart",
     "Orbel\\Security\\Sessions",
     "Orbel\\Security\\WrongCredentials",
     "Orbel\\Validation\\Between",
