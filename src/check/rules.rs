@@ -89,7 +89,7 @@ impl Checker<'_> {
             ReferenceKind::Text(text) if literals::is_sql(text) => {
                 self.check_outside_the_infrastructure("SQL")
             }
-            ReferenceKind::FieldCall { .. } | ReferenceKind::Text(_) => None,
+            ReferenceKind::FieldCall(_) | ReferenceKind::Text(_) => None,
         }
     }
 

@@ -106,6 +106,10 @@ impl SourceFile {
         self.layer == Layer::Infrastructure && self.path.ends_with("Repository.php")
     }
 
+    pub(crate) fn is_gateway(&self) -> bool {
+        self.layer == Layer::Infrastructure && self.path.ends_with("Gateway.php")
+    }
+
     pub(crate) fn is_queries(&self) -> bool {
         self.layer == Layer::Infrastructure && self.path.ends_with("Queries.php")
     }

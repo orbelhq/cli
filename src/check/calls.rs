@@ -1,6 +1,6 @@
 use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name};
 
-use crate::check::php_code::ReferenceKind;
+use crate::check::php_code::{FieldCall, ReferenceKind};
 use crate::check::{clock, input_output, literals};
 
 /// Without arguments, the code only names the function, like `time(...)`.
@@ -70,10 +70,15 @@ pub(crate) fn field_call(call: &MethodCallExpr) -> Option<ReferenceKind> {
         (ExprKind::Variable(object), ExprKind::Identifier(field), ExprKind::Identifier(method))
             if &**object == "this" =>
         {
-            Some(ReferenceKind::FieldCall {
+            Some(ReferenceKind::FieldCall(FieldCall {
                 field: field.to_string(),
                 method: method.to_string(),
-            })
+                first_text: call
+                    .args
+                    .first()
+                    .and_then(Arg::value)
+                    .and_then(|value| literals::text_of(&value.kind)),
+            }))
         }
         _ => None,
     }

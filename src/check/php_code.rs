@@ -24,6 +24,36 @@ impl PhpCode {
                 _ => None,
             })
     }
+
+    pub(crate) fn texts(&self) -> impl Iterator<Item = (u32, &str)> {
+        self.references
+            .iter()
+            .filter_map(|reference| match &reference.kind {
+                ReferenceKind::Text(text) => Some((reference.line, text.as_str())),
+                _ => None,
+            })
+    }
+
+    /// The calls of a field that holds this class, with their lines.
+    pub(crate) fn calls_of(&self, class: &str) -> impl Iterator<Item = (u32, &FieldCall)> {
+        self.references
+            .iter()
+            .filter_map(move |reference| match &reference.kind {
+                ReferenceKind::FieldCall(call) if self.has_field(&call.field, class) => {
+                    Some((reference.line, call))
+                }
+                _ => None,
+            })
+    }
+
+    fn has_field(&self, field: &str, class: &str) -> bool {
+        self.classes
+            .iter()
+            .flat_map(|declared| &declared.definition.types)
+            .any(|named| {
+                named.name == class && matches!(&named.role, Role::Field(name) if name == field)
+            })
+    }
 }
 
 #[derive(Debug)]
@@ -40,6 +70,8 @@ pub(crate) struct Definition {
     pub(crate) interfaces: Vec<String>,
     pub(crate) has_run_method: bool,
     pub(crate) types: Vec<NamedType>,
+    /// The fields that hold a list of objects.
+    pub(crate) lists: Vec<String>,
 }
 
 /// A class that the type of a field or of a method names.
@@ -83,15 +115,19 @@ pub(crate) enum ReferenceKind {
     },
     /// What `->guard(…)` receives.
     Guard(String),
-    /// `$this->orders->save(…)`.
-    FieldCall {
-        field: String,
-        method: String,
-    },
+    FieldCall(FieldCall),
     Function(String),
     CurrentTime(String),
     Superglobal(String),
     Text(String),
+}
+
+/// `$this->database->save('orders', $order)`.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct FieldCall {
+    pub(crate) field: String,
+    pub(crate) method: String,
+    pub(crate) first_text: Option<String>,
 }
 
 pub(crate) struct ClassIndex<'code> {
