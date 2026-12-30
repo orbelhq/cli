@@ -9,7 +9,7 @@ const MODEL: &str =
 fn project() -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "");
     project.write(
-        "vendor/orbel/framework/migrations/create_background_jobs.sql",
+        "vendor/orbel/framework/src/Persistence/Migration/stubs/create_background_jobs.sql",
         MODEL,
     );
 
@@ -86,7 +86,7 @@ fn adds_the_table_of_the_feature_flags() {
     let project = project();
     let model = "CREATE TABLE feature_flags (name TEXT);\n";
     project.write(
-        "vendor/orbel/framework/migrations/create_feature_flags.sql",
+        "vendor/orbel/framework/src/Persistence/Migration/stubs/create_feature_flags.sql",
         model,
     );
 

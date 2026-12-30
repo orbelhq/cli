@@ -53,17 +53,17 @@ impl Project {
     }
 
     /// The core keeps the text that creates each of its tables, and never runs it itself.
-    pub(crate) fn migration_model(&self, table: &str) -> Result<String, Failure> {
-        let model = self
+    pub(crate) fn migration_stub(&self, table: &str) -> Result<String, Failure> {
+        let stub = self
             .kernel_folder()
-            .join("migrations")
+            .join("src/Persistence/Migration/stubs")
             .join(format!("create_{table}.sql"));
 
-        fs::read_to_string(&model).map_err(|error| match error.kind() {
+        fs::read_to_string(&stub).map_err(|error| match error.kind() {
             ErrorKind::NotFound => Failure::refused(
                 "The Orbel of this project is too old for this command. Run: orbel update",
             ),
-            _ => Failure::during(format!("Cannot read {}", model.display()))(error),
+            _ => Failure::during(format!("Cannot read {}", stub.display()))(error),
         })
     }
 
