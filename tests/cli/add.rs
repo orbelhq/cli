@@ -3,14 +3,14 @@ use std::os::unix::fs::symlink;
 
 use crate::sandbox::{Sandbox, text};
 
-const MODEL: &str =
+const STUB: &str =
     "CREATE TABLE background_jobs (id INT);\nCREATE INDEX due ON background_jobs (id);\n";
 
 fn project() -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "");
     project.write(
         "vendor/orbel/framework/src/Persistence/Migration/stubs/create_background_jobs.sql",
-        MODEL,
+        STUB,
     );
 
     project
@@ -44,7 +44,7 @@ fn copies_the_migration_of_the_installed_core_with_the_date_before_its_name() {
     let (date, name) = names[0].split_at("20261229_203000".len());
     assert_eq!((code, name), (0, "_create_background_jobs.sql"));
     assert!(date.starts_with("20") && date.as_bytes()[8] == b'_');
-    assert_eq!(project.read(&format!("migrations/{}", names[0])), MODEL);
+    assert_eq!(project.read(&format!("migrations/{}", names[0])), STUB);
     assert!(answer.contains(&names[0]));
 }
 
@@ -84,17 +84,17 @@ fn a_core_without_this_table_is_too_old() {
 #[test]
 fn adds_the_table_of_the_feature_flags() {
     let project = project();
-    let model = "CREATE TABLE feature_flags (name TEXT);\n";
+    let stub = "CREATE TABLE feature_flags (name TEXT);\n";
     project.write(
         "vendor/orbel/framework/src/Persistence/Migration/stubs/create_feature_flags.sql",
-        model,
+        stub,
     );
 
     assert_eq!(add(&project, "feature-flags").0, 0);
 
     let names = migrations(&project);
     assert!(names[0].ends_with("_create_feature_flags.sql"));
-    assert_eq!(project.read(&format!("migrations/{}", names[0])), model);
+    assert_eq!(project.read(&format!("migrations/{}", names[0])), stub);
 }
 
 #[test]
