@@ -1,6 +1,6 @@
-use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name};
+use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name, StaticMethodCallExpr};
 
-use crate::check::php_code::{FieldCall, ReferenceKind};
+use crate::check::php_code::{FieldCall, ReferenceKind, Route};
 use crate::check::{clock, input_output, literals};
 
 /// Without arguments, the code only names the function, like `time(...)`.
@@ -73,15 +73,51 @@ pub(crate) fn field_call(call: &MethodCallExpr) -> Option<ReferenceKind> {
             Some(ReferenceKind::FieldCall(FieldCall {
                 field: field.to_string(),
                 method: method.to_string(),
-                first_text: call
-                    .args
-                    .first()
-                    .and_then(Arg::value)
-                    .and_then(|value| literals::text_of(&value.kind)),
+                first_text: first_text(&call.args),
             }))
         }
         _ => None,
     }
+}
+
+pub(crate) fn route(class: &str, call: &StaticMethodCallExpr) -> Option<ReferenceKind> {
+    let ExprKind::Identifier(method) = &call.method.kind else {
+        return None;
+    };
+
+    (class == "Orbel\\Routing\\Route")
+        .then(|| path_of(&call.args))
+        .flatten()
+        .map(|path| {
+            ReferenceKind::Route(Route {
+                method: method.to_ascii_lowercase(),
+                path,
+            })
+        })
+}
+
+/// PHP takes `path: '/v1/orders'` in any place.
+fn path_of(arguments: &[Arg]) -> Option<String> {
+    arguments
+        .iter()
+        .find(|argument| {
+            argument
+                .name
+                .as_ref()
+                .is_some_and(|name| name.text.as_ref() as &str == "path")
+        })
+        .or_else(|| arguments.first())
+        .and_then(known_text)
+}
+
+fn first_text(arguments: &[Arg]) -> Option<String> {
+    arguments.first().and_then(known_text)
+}
+
+fn known_text(argument: &Arg) -> Option<String> {
+    let pieces = literals::pieces_of(argument.value()?);
+
+    Some(literals::text_of_pieces(&pieces)).filter(|text| !text.contains(literals::UNKNOWN))
 }
 
 pub(crate) fn adds_a_guard(method: &Expr) -> bool {

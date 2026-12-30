@@ -12,10 +12,11 @@ use php_rs_parser::source_map::SourceMap;
 use crate::check::name_scope::NameScope;
 use crate::check::php_code::{Class, Definition, PhpCode, Reference, ReferenceKind};
 use crate::check::reference_collector::class_declaration::DeclarationReader;
-use crate::check::{calls, input_output, literals, parser};
+use crate::check::{calls, input_output, parser};
 
 mod class_declaration;
 mod class_names;
+mod texts;
 
 pub(crate) fn collect(program: &Program, source_map: &SourceMap) -> PhpCode {
     let mut collector = ReferenceCollector {
@@ -68,15 +69,15 @@ impl OwnedVisitor for ReferenceCollector<'_> {
     }
 
     fn visit_expr(&mut self, expression: &Expr) -> VisitResult {
+        if let Some(visited) = self.call(expression) {
+            return visited;
+        }
+
         match &expression.kind {
-            ExprKind::FunctionCall(call) => return self.function_call(call),
             ExprKind::CallableCreate(callable) => return self.callable(&callable.kind),
+            ExprKind::Binary(_) | ExprKind::Assign(_) => return self.operation(expression),
             ExprKind::ClassConstAccess(access) => {
                 return self.class_member(&access.class, &access.member);
-            }
-            ExprKind::StaticMethodCall(call) => return self.static_method_call(call),
-            ExprKind::MethodCall(call) | ExprKind::NullsafeMethodCall(call) => {
-                return self.method_call(call);
             }
             ExprKind::ShellExec(_) | ExprKind::Include(..) => self.language_construct(expression),
             ExprKind::Variable(name) => self.variable(expression.span, name),
@@ -146,6 +147,17 @@ impl ReferenceCollector<'_> {
             .try_for_each(|parent| self.visit_name(parent))
     }
 
+    fn call(&mut self, expression: &Expr) -> Option<VisitResult> {
+        match &expression.kind {
+            ExprKind::FunctionCall(call) => Some(self.function_call(call)),
+            ExprKind::StaticMethodCall(call) => Some(self.static_method_call(call)),
+            ExprKind::MethodCall(call) | ExprKind::NullsafeMethodCall(call) => {
+                Some(self.method_call(call))
+            }
+            _ => None,
+        }
+    }
+
     fn function_call(&mut self, call: &FunctionCallExpr) -> VisitResult {
         self.function(&call.name, Some(&call.args))?;
 
@@ -190,17 +202,6 @@ impl ReferenceCollector<'_> {
         if input_output::is_superglobal(name) {
             self.add(span, ReferenceKind::Superglobal(format!("${name}")));
         }
-    }
-
-    fn literal(&mut self, expression: &Expr) {
-        let Some(text) = literals::text_of(&expression.kind) else {
-            return;
-        };
-
-        self.add(
-            expression.span,
-            literals::class_name_in(&text).map_or(ReferenceKind::Text(text), ReferenceKind::Class),
-        );
     }
 
     fn add(&mut self, span: Span, kind: ReferenceKind) {

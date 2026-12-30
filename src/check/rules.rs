@@ -1,3 +1,4 @@
+mod addresses;
 mod cache;
 mod class_place;
 mod entities;
@@ -10,7 +11,7 @@ use crate::check::origin::{self, Origin};
 use crate::check::php_code::{ClassIndex, PhpCode, ReferenceKind};
 use crate::check::randomness;
 use crate::check::source_file::{Layer, SourceFile};
-use crate::check::violation::{Diagnostic, Violation};
+use crate::check::violation::{self, Diagnostic, Violation};
 
 /// What can write, so what a read cannot use.
 const WRITERS: [&str; 2] = [
@@ -32,7 +33,6 @@ pub(crate) fn check(
         classes,
         guards: code.guards().collect(),
     };
-    let mut reported = HashSet::new();
     let declarations = code
         .classes
         .iter()
@@ -47,14 +47,14 @@ pub(crate) fn check(
         .iter()
         .flat_map(|class| entities::check(file, class, classes));
 
-    declarations
+    let violations = declarations
         .chain(references)
         .chain(entities)
-        .chain(cache::check_calls(file, code))
-        .filter(|(_, violation)| reported.insert(violation.clone()))
-        .map(|(line, violation)| violation.at(&file.path, Some(line)))
-        .chain(class_place::check_missing_class(file, code))
-        .collect()
+        .chain(cache::check_calls(file, code));
+    let mut diagnostics = violation::first_of_each(&file.path, violations);
+    diagnostics.extend(class_place::check_missing_class(file, code));
+
+    diagnostics
 }
 
 fn syntax_errors(file: &SourceFile, code: &PhpCode) -> Vec<Diagnostic> {
@@ -89,6 +89,7 @@ impl Checker<'_> {
             ReferenceKind::Text(text) if literals::is_sql(text) => {
                 self.check_outside_the_infrastructure("SQL")
             }
+            ReferenceKind::Route(route) => addresses::check(route),
             ReferenceKind::FieldCall(_) | ReferenceKind::Text(_) => None,
         }
     }

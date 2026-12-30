@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fmt::{self, Display};
 
 use crate::check::source_file::Layer;
@@ -16,6 +17,8 @@ pub(crate) struct Violation {
     hint: String,
     /// A syntax error breaks PHP, and no rule of Orbel.
     rule: Option<&'static str>,
+    /// What the person copies, on the lines after the message.
+    text_to_copy: Option<&'static str>,
 }
 
 impl Violation {
@@ -28,6 +31,7 @@ impl Violation {
             message: message.into(),
             hint: hint.into(),
             rule: Some(rule),
+            text_to_copy: None,
         }
     }
 
@@ -36,6 +40,7 @@ impl Violation {
             message: format!("PHP cannot read this file: {}", error.trim_end_matches('.')),
             hint: "Correct it first".to_owned(),
             rule: None,
+            text_to_copy: None,
         }
     }
 
@@ -99,6 +104,13 @@ impl Violation {
         )
     }
 
+    pub(crate) fn followed_by(self, text: &'static str) -> Self {
+        Self {
+            text_to_copy: Some(text.trim_end()),
+            ..self
+        }
+    }
+
     pub(crate) fn at(self, path: &str, line: Option<u32>) -> Diagnostic {
         Diagnostic {
             path: path.to_owned(),
@@ -108,12 +120,26 @@ impl Violation {
     }
 }
 
+/// The first line where a file breaks a rule is enough.
+pub(crate) fn first_of_each(
+    path: &str,
+    violations: impl Iterator<Item = (u32, Violation)>,
+) -> Vec<Diagnostic> {
+    let mut reported = HashSet::new();
+
+    violations
+        .filter(|(_, violation)| reported.insert(violation.clone()))
+        .map(|(line, violation)| violation.at(path, Some(line)))
+        .collect()
+}
+
 impl Display for Diagnostic {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let Violation {
             message,
             hint,
             rule,
+            text_to_copy,
         } = &self.violation;
 
         formatter.write_str(&self.path)?;
@@ -122,6 +148,10 @@ impl Display for Diagnostic {
         }
         write!(formatter, ": {message}. {hint}.")?;
 
-        rule.map_or(Ok(()), |rule| write!(formatter, " ({rule})"))
+        if let Some(rule) = rule {
+            write!(formatter, " ({rule})")?;
+        }
+
+        text_to_copy.map_or(Ok(()), |text| write!(formatter, "\n{text}"))
     }
 }

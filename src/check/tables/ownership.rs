@@ -1,37 +1,25 @@
-use std::collections::HashSet;
-
-use crate::check::php_code::PhpCode;
-use crate::check::source_file::SourceFile;
+use crate::check::tables::file_sql::FileSql;
 use crate::check::tables::owners::{TableOwners, saved_tables};
-use crate::check::tables::sql;
-use crate::check::violation::{Diagnostic, Violation};
+use crate::check::violation::{self, Diagnostic, Violation};
 
 /// Only the domain that owns a table changes it.
-pub(crate) fn check(files: &[(SourceFile, PhpCode)], owners: &TableOwners<'_>) -> Vec<Diagnostic> {
+pub(crate) fn check(files: &[FileSql<'_>], owners: &TableOwners<'_>) -> Vec<Diagnostic> {
     files
         .iter()
-        .flat_map(|(file, code)| check_file(file, code, owners))
+        .flat_map(|file| check_file(file, owners))
         .chain(foreign_keys_between_domains(owners))
         .collect()
 }
 
-fn check_file(file: &SourceFile, code: &PhpCode, owners: &TableOwners<'_>) -> Vec<Diagnostic> {
-    let mut reported = HashSet::new();
-    let shared = saved_tables(code)
-        .filter_map(|(line, table)| Some((line, saved_by_several(&file.domain, &table, owners)?)));
-    let changed = code.texts().flat_map(|(line, text)| {
-        sql::tables_changed_by(text)
-            .into_iter()
-            .filter_map(move |table| {
-                Some((line, changed_from_outside(&file.domain, &table, owners)?))
-            })
-    });
+fn check_file(sql: &FileSql<'_>, owners: &TableOwners<'_>) -> Vec<Diagnostic> {
+    let domain = &sql.file.domain;
+    let shared = saved_tables(sql.code)
+        .filter_map(|(line, table)| Some((line, saved_by_several(domain, &table, owners)?)));
+    let changed = sql
+        .changed_tables()
+        .filter_map(|(line, table)| Some((line, changed_from_outside(domain, table, owners)?)));
 
-    shared
-        .chain(changed)
-        .filter(|(_, violation)| reported.insert(violation.clone()))
-        .map(|(line, violation)| violation.at(&file.path, Some(line)))
-        .collect()
+    violation::first_of_each(&sql.file.path, shared.chain(changed))
 }
 
 fn saved_by_several(domain: &str, table: &str, owners: &TableOwners<'_>) -> Option<Violation> {
