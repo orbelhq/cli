@@ -85,6 +85,16 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
             "SqlOrderRepository",
         ),
         ("use Stripe\\StripeClient;", "", "Stripe\\StripeClient"),
+        (
+            "use Orbel\\Validation\\File;",
+            "",
+            "Orbel\\Validation\\File",
+        ),
+        (
+            "use Orbel\\SignIn\\SignInMethod;",
+            "",
+            "Orbel\\SignIn\\SignInMethod",
+        ),
     ] {
         assert_refused(ACTION, &action(import, code), &[name, "(S3)"]);
     }
