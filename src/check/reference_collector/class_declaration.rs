@@ -7,7 +7,7 @@ use php_rs_parser::source_map::SourceMap;
 
 use crate::check::name_scope::NameScope;
 use crate::check::php_code::{Definition, NamedType, Role};
-use crate::check::{calls, parser};
+use crate::check::{calls, literals, parser};
 
 const LIST_OF: &str = "Orbel\\Domain\\ListOf";
 
@@ -27,9 +27,11 @@ impl DeclarationReader<'_> {
                 .as_ref()
                 .and_then(|name| self.scope.class(name)),
             interfaces: self.complete_names(&class.implements),
+            is_abstract: class.modifiers.is_abstract,
             has_run_method: methods(&class.body.members).any(|method| is_public(method, "run")),
             types: self.types(&class.body.members),
             lists: self.lists(&class.body.members),
+            message: message(&class.body.members),
         }
     }
 
@@ -146,6 +148,18 @@ fn properties(members: &[ClassMember]) -> impl Iterator<Item = WrittenType<'_>> 
             hint: property.type_hint.as_ref(),
             attributes: &property.attributes,
         }),
+        _ => None,
+    })
+}
+
+fn message(members: &[ClassMember]) -> Option<String> {
+    members.iter().find_map(|member| match &member.kind {
+        ClassMemberKind::Property(property) if property.name.as_str() == Some("message") => {
+            let pieces = literals::pieces_of(property.default.as_ref()?);
+            let text = literals::text_of_pieces(&pieces);
+
+            (!text.contains(literals::UNKNOWN)).then_some(text)
+        }
         _ => None,
     })
 }

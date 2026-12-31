@@ -1,5 +1,6 @@
 mod api_keys;
 mod auth;
+mod composer;
 mod migrations;
 mod prepared_files;
 mod setting_files;

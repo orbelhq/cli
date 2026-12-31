@@ -1,8 +1,10 @@
 pub(crate) mod interruption;
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
+use std::thread::sleep;
+use std::time::Duration;
 
 use crate::failure::Failure;
 
@@ -10,6 +12,41 @@ use crate::failure::Failure;
 /// group; a second line, or the delay, kills it.
 const SCRIPT: &str =
     "trap '' TERM HUP INT; read -r line; kill -TERM 0; read -r line || sleep 30; kill -KILL 0";
+
+const POLL_INTERVAL: Duration = Duration::from_millis(100);
+
+/// Runs a program until its end, or until somebody must stop it: then nothing comes back.
+pub(crate) fn run(
+    mut command: Command,
+    is_over: impl Fn() -> bool,
+    failure: fn(&io::Error) -> Failure,
+) -> Result<Option<ExitStatus>, Failure> {
+    let mut watchdog = Watchdog::start()?;
+    let mut program = command
+        .process_group(watchdog.group_id()?)
+        .stdin(Stdio::null())
+        .spawn();
+    let status = program
+        .as_mut()
+        .map_or(Ok(None), |program| follow(program, is_over));
+    let stopped = watchdog.kill_group().and(watchdog.wait());
+    program
+        .and_then(|mut program| program.wait())
+        .map_err(|error| failure(&error))?;
+    stopped?;
+
+    status.map_err(|error| failure(&error))
+}
+
+fn follow(program: &mut Child, is_over: impl Fn() -> bool) -> io::Result<Option<ExitStatus>> {
+    loop {
+        match program.try_wait()? {
+            None if is_over() => return Ok(None),
+            None => sleep(POLL_INTERVAL),
+            status => return Ok(status),
+        }
+    }
+}
 
 /// The first process of a group: no program of this group outlives this command.
 pub(crate) struct Watchdog {

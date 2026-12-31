@@ -1,4 +1,5 @@
 mod file_sql;
+mod migrations;
 mod owners;
 mod ownership;
 mod questions;
@@ -6,6 +7,7 @@ mod reads;
 mod saved_views;
 mod schema;
 mod sql;
+pub(crate) mod unique_keys;
 
 use std::path::Path;
 

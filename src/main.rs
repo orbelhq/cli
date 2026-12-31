@@ -3,7 +3,6 @@
 mod add;
 mod ai;
 mod check;
-mod composer;
 mod docker;
 mod failure;
 mod file;
@@ -11,6 +10,7 @@ mod folder;
 mod program;
 mod project;
 mod random;
+mod routes;
 mod self_update;
 mod settings;
 mod start;
@@ -64,14 +64,19 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
             (command, rest)
         });
 
-    match command.to_string_lossy().as_ref() {
+    let command = command.to_string_lossy();
+
+    if let Some(report) = report_named(&command) {
+        refuse_arguments(&command, rest)?;
+
+        return print(&report(&Project::find()?)?);
+    }
+
+    match command.as_ref() {
         "" | "--help" | "-h" => print(HELP),
         "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
         "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
         "ai" => write_ai_files(rest),
-        "check" => {
-            refuse_arguments("check", rest).and_then(|()| print(&check::check(&Project::find()?)?))
-        }
         "self-update" => {
             refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
         }
@@ -86,6 +91,17 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
             &Project::find()?,
             arguments,
         )?)),
+    }
+}
+
+type Report = fn(&Project) -> Result<String, Failure>;
+
+/// A command that only reads the project.
+fn report_named(command: &str) -> Option<Report> {
+    match command {
+        "check" => Some(check::check),
+        "routes" => Some(routes::show),
+        _ => None,
     }
 }
 

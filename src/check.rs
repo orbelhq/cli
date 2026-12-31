@@ -9,6 +9,7 @@ pub(crate) mod parser;
 pub(crate) mod php_code;
 mod randomness;
 mod reference_collector;
+pub(crate) mod refusals;
 mod rules;
 mod source_file;
 mod source_tree;
@@ -30,11 +31,7 @@ use crate::project::Project;
 pub(crate) fn check(project: &Project) -> Result<String, Failure> {
     let tree = SourceTree::read(&project.root)?;
     let mut diagnostics = tree.diagnostics;
-    let files = tree
-        .files
-        .into_iter()
-        .map(|file| parse(&project.root, &file).map(|code| (file, code)))
-        .collect::<Result<Vec<(SourceFile, PhpCode)>, Failure>>()?;
+    let files = parse_each(&project.root, tree.files)?;
     let classes = ClassIndex::new(files.iter().map(|(_, code)| code));
 
     for (file, code) in &files {
@@ -48,6 +45,13 @@ pub(crate) fn check(project: &Project) -> Result<String, Failure> {
     }
 
     Err(Failure::refused(report(diagnostics)))
+}
+
+fn parse_each(root: &Path, files: Vec<SourceFile>) -> Result<Vec<(SourceFile, PhpCode)>, Failure> {
+    files
+        .into_iter()
+        .map(|file| parse(root, &file).map(|code| (file, code)))
+        .collect()
 }
 
 /// PHP runs a file in another encoding than UTF-8, so it is read too.

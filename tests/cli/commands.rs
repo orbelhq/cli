@@ -29,7 +29,7 @@ fn the_project_is_found_from_a_folder_inside_it() {
     let project = Sandbox::with_program("4.0.0", "pwd");
 
     let output = project
-        .orbel(&["routes"])
+        .orbel(&["jobs"])
         .current_dir(project.path("src/Orders"))
         .output()
         .unwrap();
@@ -87,7 +87,7 @@ fn a_command_that_cannot_run_says_what_to_do() {
         (bare, "composer install"),
         (elsewhere, "not in an Orbel project"),
     ] {
-        let output = project.orbel(&["routes"]).output().unwrap();
+        let output = project.orbel(&["jobs"]).output().unwrap();
 
         assert_eq!(output.status.code(), Some(1));
         assert!(
@@ -103,7 +103,7 @@ fn a_missing_tool_is_named_with_its_version_and_its_address() {
     let project = Sandbox::with_program("4.0.0", "exit 0");
 
     let output = project
-        .orbel(&["routes"])
+        .orbel(&["jobs"])
         .env("PATH", "/nowhere")
         .output()
         .unwrap();

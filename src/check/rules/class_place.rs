@@ -3,13 +3,6 @@ use crate::check::php_code::{Class, PhpCode};
 use crate::check::source_file::SourceFile;
 use crate::check::violation::{Diagnostic, Violation};
 
-/// The parents of what the business refuses.
-const REFUSALS: [&str; 3] = [
-    "Orbel\\Domain\\Error\\Invalid",
-    "Orbel\\Domain\\Error\\Conflict",
-    "Orbel\\Domain\\Error\\Missing",
-];
-
 pub(crate) fn check_class(
     file: &SourceFile,
     class: &Class,
@@ -31,11 +24,7 @@ pub(crate) fn check_class(
 }
 
 fn check_refusal(file: &SourceFile, class: &Class, classes: &ClassIndex<'_>) -> Option<Violation> {
-    let is_refusal = REFUSALS
-        .iter()
-        .any(|parent| classes.descends_from(&class.name, parent));
-
-    (is_refusal && !file.is_among_the_errors()).then(|| {
+    (classes.is_refusal(&class.name) && !file.is_among_the_errors()).then(|| {
         Violation::new(
             "S5",
             "a refusal of the business stays in Domain/Errors/",

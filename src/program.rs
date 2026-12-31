@@ -24,6 +24,17 @@ pub(crate) fn kernel_command(
     Ok(command)
 }
 
+/// Its answer holds only the JSON: PHP usually writes its warnings there too.
+pub(crate) fn summary_command(project: &Project) -> Command {
+    let mut command = php(project);
+    command
+        .args(["-d", "display_errors=stderr"])
+        .arg(format!("vendor/{KERNEL}/bin/console.php"))
+        .args(["routes", "--json"]);
+
+    command
+}
+
 /// Tests never receive the settings of `.env`.
 pub(crate) fn phpunit(project: &Project, arguments: &[OsString]) -> Command {
     let mut command = php(project);

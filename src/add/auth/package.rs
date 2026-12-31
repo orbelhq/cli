@@ -8,7 +8,7 @@ use super::PACKAGE;
 use copy::PackageCopy;
 use vendor_before::VendorBefore;
 
-use crate::composer;
+use crate::add::composer;
 use crate::failure::Failure;
 use crate::project::Project;
 use crate::watchdog::interruption::Interruption;
