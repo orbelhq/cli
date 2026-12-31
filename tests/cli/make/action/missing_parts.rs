@@ -144,11 +144,14 @@ fn never_takes_another_aggregate_for_the_one_that_it_cannot_read() {
     let project = project_with_invoices();
     add_aggregate(&project, "Payment", "/v1/payments/{paymentId}");
 
-    for name in ["InvoicePayment", "Receipt"] {
+    for (name, action) in [
+        ("InvoicePayment", "RefundInvoicePayment"),
+        ("Receipt", "SendReminder"),
+    ] {
         let file = format!("src/Invoices/Domain/{name}.php");
         project.write(&file, "<?php\nfinal clas X {}\n");
 
-        let (code, answer) = refused(&project, &format!("Refund{name}"));
+        let (code, answer) = refused(&project, action);
 
         assert_eq!(code, 1);
         assert!(answer.contains("Cannot read src/"), "{answer}");
