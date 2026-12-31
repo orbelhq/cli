@@ -1,0 +1,29 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Infrastructure;
+
+use App\{Names}\Domain\{Name};
+use App\{Names}\Domain\{Name}Id;
+use App\{Names}\Domain\{Name}Repository;
+use App\{Names}\Domain\OwnerId;
+use Orbel\Persistence\Database;
+use Override;
+
+final readonly class Sql{Name}Repository implements {Name}Repository
+{
+    public function __construct(private Database $database) {}
+
+    #[Override]
+    public function get({Name}Id $id, OwnerId $ownerId): {Name}
+    {
+        return $this->database->get({Name}::class, 'FROM {table} WHERE id = ? AND owner_id = ?', $id, $ownerId);
+    }
+
+    #[Override]
+    public function save({Name} ${name}): void
+    {
+        $this->database->save('{table}', ${name});
+    }
+}

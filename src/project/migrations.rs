@@ -9,16 +9,16 @@ use crate::folder::Folder;
 use crate::project::Project;
 use crate::project::migration_folders::{MIGRATIONS, database_folders};
 
-pub(super) struct Migrations<'project> {
+pub(crate) struct Migrations<'project> {
     project: &'project Project,
 }
 
 impl<'project> Migrations<'project> {
-    pub(super) fn new(project: &'project Project) -> Self {
+    pub(crate) fn new(project: &'project Project) -> Self {
         Self { project }
     }
 
-    pub(super) fn file_that_creates(&self, table: &str) -> Result<Option<String>, Failure> {
+    pub(crate) fn file_that_creates(&self, table: &str) -> Result<Option<String>, Failure> {
         for folder in database_folders().chain([MIGRATIONS.to_owned()]) {
             let names = self.file_names(&folder)?;
 
@@ -31,11 +31,15 @@ impl<'project> Migrations<'project> {
     }
 
     /// The core reads the table, and the project owns the migration that creates it.
-    pub(super) fn prepare(&self, table: &str) -> Result<NewMigration<'project>, Failure> {
+    pub(crate) fn prepare(&self, table: &str) -> Result<NewMigration<'project>, Failure> {
         self.prepare_with(table, self.project.migration_stub(table)?)
     }
 
-    fn prepare_with(&self, table: &str, text: String) -> Result<NewMigration<'project>, Failure> {
+    pub(crate) fn prepare_with(
+        &self,
+        table: &str,
+        text: String,
+    ) -> Result<NewMigration<'project>, Failure> {
         self.refuse_a_link()?;
 
         Ok(NewMigration {
@@ -49,7 +53,7 @@ impl<'project> Migrations<'project> {
         })
     }
 
-    pub(super) fn prepare_missing(
+    pub(crate) fn prepare_missing(
         &self,
         tables: &[&str],
         stub: impl Fn(&str) -> Result<String, Failure>,
@@ -68,7 +72,7 @@ impl<'project> Migrations<'project> {
         Ok(missing)
     }
 
-    pub(super) fn refuse_a_link(&self) -> Result<(), Failure> {
+    pub(crate) fn refuse_a_link(&self) -> Result<(), Failure> {
         let folder = self.folder();
 
         if Folder::new(&self.project.root).may_lead_outside(&folder) {
@@ -80,7 +84,7 @@ impl<'project> Migrations<'project> {
         Ok(())
     }
 
-    pub(super) fn refuse_existing(&self, table: &str) -> Result<(), Failure> {
+    pub(crate) fn refuse_existing(&self, table: &str) -> Result<(), Failure> {
         self.file_that_creates(table)?.map_or(Ok(()), |file| {
             Err(Failure::refused(format!(
                 "The table {table} is already in {file}, so nothing was written."
@@ -111,13 +115,13 @@ impl<'project> Migrations<'project> {
 
 /// A file that already creates one of the tables belongs to the person, and stays.
 #[derive(Default)]
-pub(super) struct MissingTables<'project> {
+pub(crate) struct MissingTables<'project> {
     kept: Vec<String>,
-    pub(super) new: Vec<NewMigration<'project>>,
+    pub(crate) new: Vec<NewMigration<'project>>,
 }
 
 impl MissingTables<'_> {
-    pub(super) fn and(mut self, others: Self) -> Self {
+    pub(crate) fn and(mut self, others: Self) -> Self {
         self.kept.extend(others.kept);
         self.new.extend(others.new);
 
@@ -125,36 +129,42 @@ impl MissingTables<'_> {
     }
 
     /// The places of the new files.
-    pub(super) fn move_into(self, files: &mut BTreeMap<String, String>) -> Vec<String> {
+    pub(crate) fn move_into(self, files: &mut BTreeMap<String, String>) -> Vec<String> {
         let mut places = Vec::new();
 
         for table in self.new {
-            places.push(table.file.clone());
-            files.insert(table.file, table.text);
+            places.push(table.move_into(files));
         }
 
         places
     }
 
-    pub(super) fn answer(&self) -> String {
+    pub(crate) fn answer(&self) -> String {
         let new = self.new.iter().map(NewMigration::answer);
 
         self.kept.iter().cloned().chain(new).collect()
     }
 }
 
-pub(super) struct NewMigration<'project> {
+pub(crate) struct NewMigration<'project> {
     project: &'project Project,
     file: String,
     text: String,
 }
 
 impl NewMigration<'_> {
-    pub(super) fn write(&self) -> Result<(), Failure> {
+    /// The place of the new file.
+    pub(crate) fn move_into(self, files: &mut BTreeMap<String, String>) -> String {
+        files.insert(self.file.clone(), self.text);
+
+        self.file
+    }
+
+    pub(crate) fn write(&self) -> Result<(), Failure> {
         Folder::new(&self.project.root).write(&self.file, &self.text)
     }
 
-    pub(super) fn answer(&self) -> String {
+    pub(crate) fn answer(&self) -> String {
         format!("{} is written. orbel start creates its table.\n", self.file)
     }
 }

@@ -1,0 +1,24 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Application;
+
+use App\{Names}\Domain\{Name};
+use App\{Names}\Domain\{Name}Id;
+use App\{Names}\Domain\{Name}Repository;
+use App\{Names}\Domain\OwnerId;
+use Orbel\Application\Caller;
+
+final readonly class Create{Name}
+{
+    public function __construct(private {Name}Repository ${names}) {}
+
+    public function run(Caller $caller, Create{Name}Input $input): {Name}View
+    {
+        ${name} = {Name}::create({Name}Id::new(), new OwnerId($caller->id));
+        $this->{names}->save(${name});
+
+        return {Name}View::of(${name});
+    }
+}

@@ -3,10 +3,10 @@ use std::collections::BTreeMap;
 use super::package_tables;
 use super::requested_methods::RequestedMethods;
 use super::sign_in_methods_file::SignInMethodsFile;
-use crate::add::migrations::MissingTables;
-use crate::add::prepared_files::PreparedFiles;
 use crate::failure::Failure;
+use crate::folder::prepared_files::PreparedFiles;
 use crate::project::Project;
+use crate::project::migrations::MissingTables;
 
 /// What new ways to sign in change in a project that already has its users.
 pub(super) struct NewMethods<'project> {

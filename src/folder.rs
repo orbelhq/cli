@@ -1,4 +1,5 @@
 pub(crate) mod file;
+pub(crate) mod prepared_files;
 
 use std::fs;
 use std::io::ErrorKind;

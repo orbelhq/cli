@@ -1,6 +1,7 @@
 pub(crate) mod approval;
 pub(crate) mod copied_code;
 pub(crate) mod migration_folders;
+pub(crate) mod migrations;
 mod version;
 
 use std::collections::BTreeMap;
@@ -56,9 +57,11 @@ impl Project {
 
     /// The core keeps the text that creates each of its tables, and never runs it itself.
     pub(crate) fn migration_stub(&self, table: &str) -> Result<String, Failure> {
-        let folder = "src/Persistence/Migration/stubs";
+        self.stub(KERNEL, &migration_stub_of(table))
+    }
 
-        self.stub(KERNEL, &format!("{folder}/create_{table}.sql"))
+    pub(crate) fn is_table_of_the_kernel(&self, table: &str) -> bool {
+        self.kernel_folder().join(migration_stub_of(table)).exists()
     }
 
     pub(crate) fn stub(&self, package: &str, file: &str) -> Result<String, Failure> {
@@ -95,6 +98,10 @@ impl Project {
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {
         Settings::read(&self.root)
     }
+}
+
+fn migration_stub_of(table: &str) -> String {
+    format!("src/Persistence/Migration/stubs/create_{table}.sql")
 }
 
 fn is_project(folder: &Path) -> Result<bool, Failure> {

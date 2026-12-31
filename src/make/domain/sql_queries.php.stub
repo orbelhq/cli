@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Infrastructure;
+
+use App\{Names}\Application\{Name}Queries;
+use App\{Names}\Application\{Name}View;
+use App\{Names}\Domain\{Name}Id;
+use Orbel\Application\Caller;
+use Orbel\Application\Page;
+use Orbel\Application\PageRequest;
+use Orbel\Persistence\Reads;
+use Override;
+
+final readonly class Sql{Name}Queries implements {Name}Queries
+{
+    public function __construct(private Reads $reads) {}
+
+    #[Override]
+    public function get{Name}(Caller $caller, {Name}Id ${name}Id): {Name}View
+    {
+        return $this->reads->get({Name}View::class, 'FROM {table} WHERE id = ? AND owner_id = ?', ${name}Id, $caller->id);
+    }
+
+    #[Override]
+    public function list{Names}(Caller $caller, PageRequest $page): Page
+    {
+        return $this->reads->page($page)->of({Name}View::class, 'FROM {table} WHERE owner_id = ? ORDER BY id', $caller->id);
+    }
+}

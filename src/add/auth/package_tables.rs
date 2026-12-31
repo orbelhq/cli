@@ -1,8 +1,8 @@
 use super::PACKAGE;
 use super::sign_in_method::SignInMethod;
-use crate::add::migrations::{Migrations, MissingTables};
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::project::migrations::{Migrations, MissingTables};
 
 pub(super) fn are_there(project: &Project, methods: &[SignInMethod]) -> Result<bool, Failure> {
     let migrations = Migrations::new(project);

@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Domain;
+
+use Orbel\Domain\AggregateRoot;
+
+final class {Name} extends AggregateRoot
+{
+    private function __construct(
+        public readonly {Name}Id $id,
+        public readonly OwnerId $ownerId,
+    ) {}
+
+    public static function create({Name}Id $id, OwnerId $ownerId): self
+    {
+        return new self($id, $ownerId);
+    }
+}

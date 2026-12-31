@@ -1,19 +1,17 @@
 mod api_keys;
 mod auth;
 mod composer;
-mod migrations;
-mod prepared_files;
 mod setting_files;
 mod store;
 
 use std::ffi::OsString;
 
-use migrations::Migrations;
 use store::{CACHE, IDEMPOTENCY, Store, StoredFeature};
 
 use crate::docker::service::Service;
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::project::migrations::Migrations;
 
 const USAGE: &str = "\
 Write one of these lines:

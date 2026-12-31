@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\{Names}\EntryPoints;
+
+use Orbel\Testing\TestProject;
+use PHPUnit\Framework\TestCase;
+
+final class {Name}RoutesTest extends TestCase
+{
+    public function testIsShownToItsOwnerOnly(): void
+    {
+        $api = new TestProject();
+        $id = $api->as('ada')->post('/v1/{address}')->body['id'];
+
+        self::assertSame(200, $api->as('ada')->get("/v1/{address}/$id")->status);
+        self::assertSame(404, $api->as('tom')->get("/v1/{address}/$id")->status);
+    }
+}
