@@ -1,3 +1,6 @@
+use super::words::{self, Words};
+use crate::failure::Failure;
+
 /// <https://www.php.net/manual/en/reserved.keywords.php> and
 /// <https://www.php.net/manual/en/reserved.other-reserved-words.php>
 const WORDS_OF_PHP: &str = include_str!("php_words.txt");
@@ -45,6 +48,21 @@ fn is_a_class_of_the_files(name: &str) -> bool {
 
 pub(super) fn is_a_word_of_sql(table: &str) -> bool {
     table.starts_with("sqlite_") || is_in(WORDS_OF_SQL, table)
+}
+
+/// `what` is what a name says, such as "what happens".
+pub(super) fn refuse_an_empty_word(name: &str, what: &str) -> Result<(), Failure> {
+    let words = Words::parse(&words::capitalized(name));
+    let empty = words
+        .iter()
+        .flat_map(Words::iter)
+        .find(|word| is_an_empty_word(word));
+
+    empty.map_or(Ok(()), |word| {
+        Err(Failure::WrongUsage(format!(
+            "The word {word} does not say {what}. Give another name."
+        )))
+    })
 }
 
 pub(super) fn is_an_empty_word(word: &str) -> bool {

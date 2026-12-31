@@ -7,10 +7,10 @@ use gesture::Gesture;
 use super::aggregate::Aggregate;
 use super::changes::Changes;
 use super::domain_files::DomainFiles;
-use super::forbidden_names::{fault_of_a_class, is_an_empty_word};
+use super::forbidden_names::{fault_of_a_class, refuse_an_empty_word};
 use super::routes::{NewRoute, Routes};
 use super::taken_names;
-use super::words::{self, Words};
+use super::words;
 use crate::check::php_code::short_name;
 use crate::failure::Failure;
 use crate::project::Project;
@@ -31,7 +31,7 @@ pub(super) fn make(project: &Project, name: &str, files: &DomainFiles) -> Result
     let gesture = Gesture::of(name, files)?;
     refuse_the_name(name)?;
     for class in [name.to_owned(), format!("{name}Input")] {
-        taken_names::refuse_an_action(project, &class)?;
+        taken_names::refuse_a_class(project, &class)?;
     }
 
     let action = NewAction {
@@ -63,18 +63,11 @@ fn new_route<'domain>(
 }
 
 fn refuse_the_name(name: &str) -> Result<(), Failure> {
-    let words = Words::parse(name);
-    let empty = words
-        .iter()
-        .flat_map(Words::iter)
-        .find(|word| is_an_empty_word(word))
-        .map(|word| format!("The word {word} does not say what happens."));
+    refuse_an_empty_word(name, "what happens")?;
 
-    empty
-        .or_else(|| fault_of_a_class(name))
-        .map_or(Ok(()), |reason| {
-            Err(Failure::WrongUsage(format!("{reason} Give another name.")))
-        })
+    fault_of_a_class(name).map_or(Ok(()), |reason| {
+        Err(Failure::WrongUsage(format!("{reason} Give another name.")))
+    })
 }
 
 impl NewAction<'_> {

@@ -68,6 +68,16 @@ impl DomainFiles {
         Ok(file)
     }
 
+    /// The aggregate that a name says can be in a file that PHP cannot read.
+    pub(super) fn refuse_an_unread_aggregate(
+        &self,
+        can_have_it: impl Fn(&str) -> bool,
+    ) -> Result<(), Failure> {
+        self.in_layer(Layer::Domain)
+            .filter(|file| can_have_it(file.name()))
+            .try_for_each(PhpFile::refuse_an_error)
+    }
+
     /// Its own methods, and those of each trait that it uses, even through another trait.
     pub(super) fn methods_of(&self, class: &DeclaredClass) -> Result<Vec<String>, Failure> {
         let mut traits = class.traits.clone();

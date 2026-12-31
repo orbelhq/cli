@@ -1,0 +1,14 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Domain}\Domain\Events;
+
+use {identifier};
+
+final readonly class {Event}
+{
+    public function __construct(
+        public {Name}Id ${name}Id,
+    ) {}
+}

@@ -34,6 +34,13 @@ impl Words {
             .map(|start| Self(start.to_vec()))
     }
 
+    /// `InvoiceCancelled` has `Cancelled` after `Invoice`.
+    pub(super) fn after(&self, start: &Self) -> Option<Self> {
+        self.0
+            .strip_prefix(start.0.as_slice())
+            .map(|end| Self(end.to_vec()))
+    }
+
     pub(super) fn iter(&self) -> impl Iterator<Item = &String> {
         self.0.iter()
     }

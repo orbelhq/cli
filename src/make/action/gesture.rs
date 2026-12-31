@@ -1,11 +1,9 @@
 use crate::check::php_code::short_name;
-use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::aggregate;
 use crate::make::domain_files::DomainFiles;
 use crate::make::forbidden_names::is_refused_in_an_address;
 use crate::make::words::Words;
-use crate::project::php_file::PhpFile;
 
 /// `CancelInvoice` asks an `Invoice` to `cancel`.
 pub(super) struct Gesture {
@@ -42,7 +40,7 @@ impl Gesture {
             .filter_map(|name| Self::on(name, &words))
             .min_by_key(|gesture| gesture.words.iter().count());
 
-        refuse_an_unread_file(domain, |file| named.is_none() || is_named(file, &words))?;
+        domain.refuse_an_unread_aggregate(|file| named.is_none() || is_named(file, &words))?;
 
         match (named, aggregates.as_slice()) {
             (Some(gesture), _) => Ok(gesture),
@@ -50,10 +48,7 @@ impl Gesture {
                 words,
                 aggregate: aggregate.clone(),
             }),
-            (None, []) => Err(Failure::refused(format!(
-                "No class of src/{}/Domain extends AggregateRoot, so nothing was written.",
-                domain.name
-            ))),
+            (None, []) => Err(aggregate::none_in(&domain.name)),
             (None, several) => Err(undecided(domain, several)),
         }
     }
@@ -77,19 +72,8 @@ impl Gesture {
     }
 }
 
-/// The aggregate that changes can be in a file that PHP cannot read.
-fn refuse_an_unread_file(
-    domain: &DomainFiles,
-    can_have_it: impl Fn(&PhpFile) -> bool,
-) -> Result<(), Failure> {
-    domain
-        .in_layer(Layer::Domain)
-        .filter(|file| can_have_it(file))
-        .try_for_each(PhpFile::refuse_an_error)
-}
-
-fn is_named(file: &PhpFile, action: &Words) -> bool {
-    Words::parse(file.name()).is_some_and(|name| action.before(&name).is_some())
+fn is_named(file: &str, action: &Words) -> bool {
+    Words::parse(file).is_some_and(|name| action.before(&name).is_some())
 }
 
 fn wrong_name(action: &str) -> Failure {
