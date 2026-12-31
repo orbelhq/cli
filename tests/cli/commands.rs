@@ -63,6 +63,16 @@ fn the_tests_do_not_receive_the_settings_of_the_machine() {
 }
 
 #[test]
+fn the_tests_run_with_apcu() {
+    let project = Sandbox::with_program("4.0.0", "exit 0");
+    project.write("vendor/bin/phpunit", "echo \"$PHP_SETTING\"");
+
+    let output = project.orbel(&["test"]).output().unwrap();
+
+    assert_eq!(text(&output.stdout), "apc.enable_cli=2\n");
+}
+
+#[test]
 fn a_command_that_cannot_run_says_what_to_do() {
     let newer = Sandbox::with_program("4.1.0", "exit 0");
     let older = Sandbox::with_program("3.7.0", "exit 0");

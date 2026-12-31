@@ -7,32 +7,36 @@ use crate::failure::Failure;
 use crate::project::{KERNEL, Project};
 
 const FRANKENPHP: &str = "frankenphp";
+/// `PHPUnit` gives an isolated test only the values that differ from `php.ini`, so this one is not
+/// the usual 1: without any option, `frankenphp` shows its help instead of running the test.
+const APCU_IN_A_TERMINAL: &str = "apc.enable_cli=2";
 
 pub(crate) fn kernel_command(
     project: &Project,
     arguments: &[OsString],
 ) -> Result<Command, Failure> {
-    let mut command = php(
-        project,
-        &format!("vendor/{KERNEL}/bin/console.php"),
-        arguments,
-    );
-    command.envs(project.settings()?.missing_from_the_environment());
+    let mut command = php(project);
+    command
+        .arg(format!("vendor/{KERNEL}/bin/console.php"))
+        .args(arguments)
+        .envs(project.settings()?.missing_from_the_environment());
 
     Ok(command)
 }
 
 /// Tests never receive the settings of `.env`.
 pub(crate) fn phpunit(project: &Project, arguments: &[OsString]) -> Command {
-    php(project, "vendor/bin/phpunit", arguments)
+    let mut command = php(project);
+    command
+        .args(["-d", APCU_IN_A_TERMINAL, "vendor/bin/phpunit"])
+        .args(arguments);
+
+    command
 }
 
-fn php(project: &Project, script: &str, arguments: &[OsString]) -> Command {
+fn php(project: &Project) -> Command {
     let mut command = Command::new(FRANKENPHP);
-    command
-        .args(["php-cli", script])
-        .args(arguments)
-        .current_dir(&project.root);
+    command.arg("php-cli").current_dir(&project.root);
 
     command
 }

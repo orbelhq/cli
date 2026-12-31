@@ -8,8 +8,15 @@ use std::{env, fs};
 
 static NEXT_NUMBER: AtomicU32 = AtomicU32::new(0);
 
-/// A fake `frankenphp`, which runs the PHP file with `sh`.
-const FAKE_FRANKENPHP: &str = "#!/bin/sh\nshift\nexec sh \"$@\"\n";
+/// A fake `frankenphp`, which runs the PHP file with `sh`, and gives it the setting of `-d`.
+const FAKE_FRANKENPHP: &str = r#"#!/bin/sh
+shift
+if [ "$1" = -d ]; then
+    export PHP_SETTING="$2"
+    shift 2
+fi
+exec sh "$@"
+"#;
 
 pub(crate) struct Sandbox {
     pub(crate) root: PathBuf,
