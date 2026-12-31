@@ -1,10 +1,7 @@
-use std::ffi::OsStr;
-use std::path::Path;
-
-use super::aggregate;
 use crate::check::php_code::short_name;
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
+use crate::make::aggregate;
 use crate::make::domain_files::DomainFiles;
 use crate::make::words::Words;
 use crate::project::php_file::PhpFile;
@@ -98,10 +95,7 @@ fn refuse_an_unread_file(
 }
 
 fn is_named(file: &PhpFile, action: &Words) -> bool {
-    let name = Path::new(&file.path).file_stem().and_then(OsStr::to_str);
-
-    name.and_then(Words::parse)
-        .is_some_and(|name| action.before(&name).is_some())
+    Words::parse(file.name()).is_some_and(|name| action.before(&name).is_some())
 }
 
 fn wrong_name(action: &str) -> Failure {

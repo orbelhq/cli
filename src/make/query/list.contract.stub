@@ -1,0 +1,3 @@
+    /** @return Page<{View}> */
+    #[ListOf({View}::class)]
+    public function {query}(Caller $caller, PageRequest $page): Page;

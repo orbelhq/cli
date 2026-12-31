@@ -1,7 +1,8 @@
 use std::fs;
 
-use super::{
-    ACTION, ENTITY, ROUTES, add_address, add_aggregate, change, make_action, project_with_invoices,
+use super::{ACTION, make_action};
+use crate::make::invoices::{
+    ENTITY, ROUTES, add_address, add_aggregate, change, project_with_invoices,
 };
 
 #[test]

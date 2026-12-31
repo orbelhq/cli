@@ -4,6 +4,7 @@ pub(crate) mod end_of_file;
 use declarations::Declarations;
 pub(crate) use declarations::DeclaredClass;
 
+use crate::check::php_code::short_name;
 use crate::failure::Failure;
 use crate::folder::Folder;
 
@@ -53,12 +54,44 @@ impl PhpFile {
             .any(|name| name.eq_ignore_ascii_case(short_name))
     }
 
+    /// The class that has the name of the file.
+    pub(crate) fn main_class(&self) -> Option<&DeclaredClass> {
+        self.classes()
+            .iter()
+            .find(|class| class.short_name() == self.name())
+    }
+
     pub(crate) fn class(&self, name: &str) -> Option<&DeclaredClass> {
         self.classes().iter().find(|class| class.name == name)
     }
 
+    /// The name of the file, which is the one of its class.
+    pub(crate) fn name(&self) -> &str {
+        let file = self.path.rsplit('/').next().unwrap_or_default();
+
+        file.strip_suffix(".php").unwrap_or(file)
+    }
+
+    pub(crate) fn refused_method(&self) -> Failure {
+        Failure::refused(format!(
+            "orbel cannot add a method to {}, so nothing was written.",
+            self.path
+        ))
+    }
+
+    /// The file, where the class can have its short name. `None` when another class has it.
+    pub(crate) fn with_class(&self, class: &str) -> Option<Self> {
+        if self.declarations.sees(class) {
+            return self.with_text(self.text.clone());
+        }
+
+        (!self.uses_the_name(short_name(class)))
+            .then(|| self.with_import(class))
+            .flatten()
+    }
+
     /// `None` when the file has no `use` line to follow.
-    pub(crate) fn with_import(&self, class: &str) -> Option<Self> {
+    fn with_import(&self, class: &str) -> Option<Self> {
         let imports = &self.declarations.imports;
         let next = imports.iter().find(|import| import.name.as_str() > class);
         let line = format!("use {class};");

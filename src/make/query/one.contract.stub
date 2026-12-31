@@ -1,0 +1,1 @@
+    public function {query}(Caller $caller, {Name}Id ${name}Id): {View};

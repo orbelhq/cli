@@ -1,13 +1,19 @@
 mod action;
+mod address;
+mod aggregate;
+mod changes;
 mod domain;
 mod domain_files;
 mod forbidden_names;
 mod names;
+mod query;
+mod routes;
 mod taken_names;
 mod words;
 
 use std::ffi::OsString;
 
+use domain_files::DomainFiles;
 use names::Names;
 
 use crate::failure::Failure;
@@ -17,7 +23,8 @@ const USAGE: &str = "\
 Write one of these lines:
 orbel make domain Invoice
 orbel make domain Person --plural People
-orbel make action CancelInvoice --domain Invoices";
+orbel make action CancelInvoice --domain Invoices
+orbel make query getInvoiceHistory --domain Invoices";
 
 pub(crate) fn make(project: &Project, arguments: &[OsString]) -> Result<String, Failure> {
     let arguments: Vec<_> = arguments
@@ -31,7 +38,12 @@ pub(crate) fn make(project: &Project, arguments: &[OsString]) -> Result<String, 
         ["domain", name, "--plural", plural] => {
             domain::make(project, &Names::with_plural(name, plural)?)
         }
-        ["action", name, "--domain", domain] => action::make(project, name, domain),
+        ["action", name, "--domain", domain] => {
+            action::make(project, name, &DomainFiles::read(project, domain)?)
+        }
+        ["query", name, "--domain", domain] => {
+            query::make(project, name, &DomainFiles::read(project, domain)?)
+        }
         _ => Err(Failure::WrongUsage(USAGE.to_owned())),
     }
 }

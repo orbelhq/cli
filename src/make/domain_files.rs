@@ -30,7 +30,7 @@ impl DomainFiles {
         let files = files
             .iter()
             .filter_map(|file| file.strip_prefix(&project.root).ok()?.to_str())
-            .filter(|path| layer_of(path).is_some_and(|layer| layer != Layer::Infrastructure))
+            .filter(|path| is_read(path))
             .map(|path| read(&Folder::new(&project.root), path))
             .collect::<Result<_, _>>()?;
 
@@ -56,16 +56,16 @@ impl DomainFiles {
         layer: Layer,
         name: &str,
     ) -> Result<Option<&DeclaredClass>, Failure> {
-        let end = format!("/{name}.php");
-        let Some(file) = self.in_layer(layer).find(|file| file.path.ends_with(&end)) else {
-            return Ok(None);
-        };
-        file.refuse_an_error()?;
+        let file = self.file(layer, name)?;
 
-        Ok(file
-            .classes()
-            .iter()
-            .find(|class| class.short_name() == name))
+        Ok(file.and_then(PhpFile::main_class))
+    }
+
+    pub(super) fn file(&self, layer: Layer, name: &str) -> Result<Option<&PhpFile>, Failure> {
+        let file = self.in_layer(layer).find(|file| file.name() == name);
+        file.map_or(Ok(()), PhpFile::refuse_an_error)?;
+
+        Ok(file)
     }
 
     /// Its own methods, and those of each trait that it uses, even through another trait.
@@ -111,6 +111,12 @@ fn read(folder: &Folder<'_>, path: &str) -> Result<PhpFile, Failure> {
     folder.refuse_a_link(path)?;
 
     PhpFile::read(folder, path.to_owned())
+}
+
+/// The rest of the infrastructure says nothing that a command needs.
+fn is_read(path: &str) -> bool {
+    layer_of(path)
+        .is_some_and(|layer| layer != Layer::Infrastructure || path.ends_with("Queries.php"))
 }
 
 /// `src/Invoices/Domain/Invoice.php` is in the domain.
