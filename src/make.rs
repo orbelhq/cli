@@ -1,5 +1,4 @@
 mod action;
-mod address;
 mod aggregate;
 mod changes;
 mod domain;
@@ -9,6 +8,7 @@ mod forbidden_names;
 mod names;
 mod query;
 mod routes;
+mod rule;
 mod taken_names;
 mod words;
 
@@ -26,7 +26,9 @@ orbel make domain Invoice
 orbel make domain Person --plural People
 orbel make action CancelInvoice --domain Invoices
 orbel make query getInvoiceHistory --domain Invoices
-orbel make event InvoiceCancelled --domain Invoices";
+orbel make event InvoiceCancelled --domain Invoices
+orbel make rule \"A paid invoice cannot be cancelled.\" --domain Invoices \
+--code invoice_already_paid";
 
 pub(crate) fn make(project: &Project, arguments: &[OsString]) -> Result<String, Failure> {
     let arguments: Vec<_> = arguments
@@ -48,6 +50,11 @@ pub(crate) fn make(project: &Project, arguments: &[OsString]) -> Result<String, 
         }
         ["event", name, "--domain", domain] => {
             event::make(project, name, &DomainFiles::read(project, domain)?)
+        }
+        ["rule", sentence, "--domain", domain, "--code", code] => {
+            let files = DomainFiles::read(project, domain)?;
+
+            rule::make(project, rule::Rule { sentence, code }, &files)
         }
         _ => Err(Failure::WrongUsage(USAGE.to_owned())),
     }

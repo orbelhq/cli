@@ -1,4 +1,7 @@
-use super::address::Address;
+mod address;
+
+use address::Address;
+
 use super::domain_files::DomainFiles;
 use crate::check::parser;
 use crate::check::php_code::{PhpCode, ReferenceKind, Route, short_name};

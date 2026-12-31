@@ -50,6 +50,15 @@ pub(super) fn is_a_word_of_sql(table: &str) -> bool {
     table.starts_with("sqlite_") || is_in(WORDS_OF_SQL, table)
 }
 
+/// `what` is what the name says, such as "what happens".
+pub(super) fn refuse_a_wrong_class(name: &str, what: &str) -> Result<(), Failure> {
+    refuse_an_empty_word(name, what)?;
+
+    fault_of_a_class(name).map_or(Ok(()), |reason| {
+        Err(Failure::WrongUsage(format!("{reason} Give another name.")))
+    })
+}
+
 /// `what` is what a name says, such as "what happens".
 pub(super) fn refuse_an_empty_word(name: &str, what: &str) -> Result<(), Failure> {
     let words = Words::parse(&words::capitalized(name));

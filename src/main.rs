@@ -32,7 +32,9 @@ orbel start      Start everything on your machine, and follow each change. Ctrl+
 orbel make       Write new code, with every file in its place: orbel make domain Invoice,
                  orbel make action CancelInvoice --domain Invoices,
                  orbel make query getInvoiceHistory --domain Invoices,
-                 orbel make event InvoiceCancelled --domain Invoices
+                 orbel make event InvoiceCancelled --domain Invoices,
+                 orbel make rule \"A paid invoice cannot be cancelled.\" --domain Invoices
+                 --code invoice_already_paid
 orbel run        Run an action of your project: orbel run CreateUser email=ada@example.com
 orbel routes     Show each address, and who can call it.
 orbel jobs       Show the background work: what waits, what is planned, what is set aside.

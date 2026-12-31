@@ -31,7 +31,7 @@ orbel start
 | --- | --- |
 | `orbel new` | Creates a project in the language you choose |
 | `orbel start` | Starts your API, its database and its background work together, and follows each change you save |
-| `orbel make` | Writes a new domain, action or rule, with every file in its place |
+| `orbel make` | Writes a new domain, action, query, event or rule, with every file in its place |
 | `orbel routes` | Shows each address of your API, who can call it, and what it refuses |
 | `orbel test` | Runs your tests |
 | `orbel check` | Checks that each layer of your code uses only what it can, and that nothing breaks the version that you approved |

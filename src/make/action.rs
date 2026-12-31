@@ -7,7 +7,7 @@ use gesture::Gesture;
 use super::aggregate::Aggregate;
 use super::changes::Changes;
 use super::domain_files::DomainFiles;
-use super::forbidden_names::{fault_of_a_class, refuse_an_empty_word};
+use super::forbidden_names::refuse_a_wrong_class;
 use super::routes::{NewRoute, Routes};
 use super::taken_names;
 use super::words;
@@ -29,7 +29,7 @@ struct NewAction<'domain> {
 
 pub(super) fn make(project: &Project, name: &str, files: &DomainFiles) -> Result<String, Failure> {
     let gesture = Gesture::of(name, files)?;
-    refuse_the_name(name)?;
+    refuse_a_wrong_class(name, "what happens")?;
     for class in [name.to_owned(), format!("{name}Input")] {
         taken_names::refuse_a_class(project, &class)?;
     }
@@ -60,14 +60,6 @@ fn new_route<'domain>(
         format!("{}/{}", parent.path, gesture.address()),
         format!("App\\{}\\Application\\{name}", domain.name),
     )
-}
-
-fn refuse_the_name(name: &str) -> Result<(), Failure> {
-    refuse_an_empty_word(name, "what happens")?;
-
-    fault_of_a_class(name).map_or(Ok(()), |reason| {
-        Err(Failure::WrongUsage(format!("{reason} Give another name.")))
-    })
 }
 
 impl NewAction<'_> {
