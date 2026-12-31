@@ -68,11 +68,11 @@ fn imports_only_the_view_of_another_folder() {
 }
 
 #[test]
-fn follows_the_address_of_the_owner_in_its_newest_version() {
+fn follows_the_shortest_address_in_its_newest_version() {
     let project = project_with_invoices();
-    change(&project, ROUTES, ["/v1/invoices", "/v2/3d-invoices"]);
+    change(&project, ROUTES, ["/v1/invoices", "/v10/3d-invoices"]);
     for address in [
-        "/v1/3d-invoices/{invoiceId}",
+        "/v9/3d-invoices/{invoiceId}",
         "/v2/orders/{orderId}/invoices/{invoiceId}",
         "/v2/admin/invoices/{invoiceId}",
     ] {
@@ -87,7 +87,7 @@ fn follows_the_address_of_the_owner_in_its_newest_version() {
     assert!(
         project
             .read(ROUTES)
-            .contains("'/v2/3d-invoices/{invoiceId}/cancel'")
+            .contains("'/v10/3d-invoices/{invoiceId}/cancel'")
     );
 }
 
@@ -118,4 +118,34 @@ fn accepts_an_address_that_only_shows_something() {
     let (code, answer) = make_action(&project, "CancelInvoice");
 
     assert_eq!(code, 0, "{answer}");
+}
+
+#[test]
+fn prefers_the_address_with_the_usual_name() {
+    let project = project_with_invoices();
+    add_address(&project, "/v2/old-invoices/{invoiceId}");
+
+    let (code, answer) = make_action(&project, "CancelInvoice");
+
+    assert_eq!(code, 0, "{answer}");
+    assert!(
+        project
+            .read(ROUTES)
+            .contains("'/v1/invoices/{invoiceId}/cancel'")
+    );
+}
+
+#[test]
+fn gives_the_repository_the_name_that_it_has_in_the_project() {
+    let project = project_with_invoices();
+    let create = "src/Invoices/Application/CreateInvoice.php";
+    change(&project, create, ["$invoices", "$bills"]);
+
+    make_action(&project, "CancelInvoice");
+
+    assert!(
+        project
+            .read(ACTION)
+            .contains("private InvoiceRepository $bills")
+    );
 }

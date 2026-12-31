@@ -1,4 +1,5 @@
-use crate::check::php_code::short_name;
+use crate::check::parser;
+use crate::check::php_code::{Role, short_name};
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::domain_files::DomainFiles;
@@ -24,7 +25,9 @@ pub(super) fn names(domain: &DomainFiles) -> Vec<String> {
 pub(super) struct Aggregate<'domain> {
     pub(super) file: &'domain PhpFile,
     class: &'domain DeclaredClass,
-    methods: Vec<&'domain str>,
+    methods: Vec<String>,
+    /// The field that holds the repository in the other actions.
+    pub(super) field: String,
     pub(super) repository: Repository,
     pub(super) view: String,
 }
@@ -45,11 +48,15 @@ impl<'domain> Aggregate<'domain> {
             .ok_or_else(|| missing(&format!("There is no class {name}.")))?;
         file.refuse_an_error()?;
 
+        let repository = Repository::of(domain, class.short_name())?;
+
         Ok(Self {
             file,
             class,
-            methods: domain.methods_of(class),
-            repository: Repository::of(domain, class.short_name())?,
+            methods: domain.methods_of(class)?,
+            field: field_of(&repository.name, domain)
+                .unwrap_or_else(|| words::plural_variable(class.short_name())),
+            repository,
             view: view(domain, class.short_name())?,
         })
     }
@@ -65,7 +72,8 @@ impl<'domain> Aggregate<'domain> {
     pub(super) fn refuse_method(&self, name: &str) -> Result<(), Failure> {
         let is_taken = METHODS_OF_THE_CORE
             .iter()
-            .chain(&self.methods)
+            .copied()
+            .chain(self.methods.iter().map(String::as_str))
             .any(|method| method.eq_ignore_ascii_case(name));
 
         if is_taken {
@@ -81,7 +89,7 @@ impl<'domain> Aggregate<'domain> {
 
 impl Repository {
     fn of(domain: &DomainFiles, aggregate: &str) -> Result<Self, Failure> {
-        let interface = domain.class(Layer::Domain, &format!("{aggregate}Repository"));
+        let interface = domain.class(Layer::Domain, &format!("{aggregate}Repository"))?;
         let received = interface
             .filter(|interface| {
                 let save = interface.method("save");
@@ -120,9 +128,23 @@ fn without_an_owner(aggregate: &str) -> Failure {
     ))
 }
 
+fn field_of(repository: &str, domain: &DomainFiles) -> Option<String> {
+    domain.in_layer(Layer::Application).find_map(|file| {
+        let classes = parser::parse(&file.text).classes;
+        let types = classes.into_iter().flat_map(|class| class.definition.types);
+
+        types
+            .filter(|named| named.name == repository)
+            .find_map(|named| match named.role {
+                Role::Field(name) => Some(name),
+                Role::Saved | Role::Returned => None,
+            })
+    })
+}
+
 fn view(domain: &DomainFiles, aggregate: &str) -> Result<String, Failure> {
     let view = domain
-        .class(Layer::Application, &format!("{aggregate}View"))
+        .class(Layer::Application, &format!("{aggregate}View"))?
         .filter(|class| class.parent.as_deref() == Some(VIEW));
 
     view.map(|class| class.name.clone()).ok_or_else(|| {

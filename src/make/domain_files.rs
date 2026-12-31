@@ -1,6 +1,3 @@
-use std::iter;
-use std::path::Path;
-
 use super::words::Words;
 use crate::check::source_file::Layer;
 use crate::check::source_tree;
@@ -29,7 +26,9 @@ impl DomainFiles {
 
         let files = source_tree::php_files(&folder)?
             .iter()
-            .map(|file| read(&project.root, file))
+            .filter_map(|file| file.strip_prefix(&project.root).ok()?.to_str())
+            .filter(|path| layer_of(path).is_some_and(|layer| layer != Layer::Infrastructure))
+            .map(|path| read(&Folder::new(&project.root), path))
             .collect::<Result<_, _>>()?;
 
         Ok(Self {
@@ -48,30 +47,54 @@ impl DomainFiles {
         self.in_layer(layer).flat_map(PhpFile::classes)
     }
 
-    pub(super) fn class(&self, layer: Layer, short_name: &str) -> Option<&DeclaredClass> {
-        self.classes(layer)
-            .find(|class| class.short_name() == short_name)
-    }
+    /// The class that has the name of its file.
+    pub(super) fn class(
+        &self,
+        layer: Layer,
+        name: &str,
+    ) -> Result<Option<&DeclaredClass>, Failure> {
+        let end = format!("/{name}.php");
+        let Some(file) = self.in_layer(layer).find(|file| file.path.ends_with(&end)) else {
+            return Ok(None);
+        };
+        file.refuse_an_error()?;
 
-    pub(super) fn refuse_an_error(&self) -> Result<(), Failure> {
-        self.files.iter().try_for_each(PhpFile::refuse_an_error)
-    }
-
-    /// Its own, and those of the traits of the domain that it uses.
-    pub(super) fn methods_of<'files>(
-        &'files self,
-        class: &'files DeclaredClass,
-    ) -> Vec<&'files str> {
-        let traits = class
-            .traits
+        Ok(file
+            .classes()
             .iter()
-            .filter_map(|name| self.file_of(name)?.class(name));
+            .find(|class| class.short_name() == name))
+    }
 
-        iter::once(class)
-            .chain(traits)
-            .flat_map(|class| &class.methods)
-            .map(|method| method.name.as_str())
-            .collect()
+    pub(super) fn refuse_an_error(&self, layer: Layer) -> Result<(), Failure> {
+        self.in_layer(layer).try_for_each(PhpFile::refuse_an_error)
+    }
+
+    /// Its own methods, and those of each trait that it uses, even through another trait.
+    pub(super) fn methods_of(&self, class: &DeclaredClass) -> Result<Vec<String>, Failure> {
+        let mut traits = class.traits.clone();
+        let mut methods = names_of_methods(class);
+        let mut place = 0;
+
+        while let Some(name) = traits.get(place) {
+            let used = self
+                .file_of(name)
+                .and_then(|file| file.class(name))
+                .ok_or_else(|| {
+                    Failure::refused(format!(
+                        "{} uses the trait {name}, which is not in its domain, so orbel cannot see \
+                         its methods. Nothing was written.",
+                        class.short_name()
+                    ))
+                })?;
+            let new = used.traits.iter().filter(|name| !traits.contains(name));
+            let new: Vec<_> = new.cloned().collect();
+
+            methods.extend(names_of_methods(used));
+            traits.extend(new);
+            place += 1;
+        }
+
+        Ok(methods)
     }
 
     pub(super) fn file_of(&self, class: &str) -> Option<&PhpFile> {
@@ -79,13 +102,16 @@ impl DomainFiles {
     }
 }
 
-fn read(root: &Path, file: &Path) -> Result<PhpFile, Failure> {
-    let path = file.strip_prefix(root).unwrap_or(file).to_string_lossy();
-    let folder = Folder::new(root);
+fn names_of_methods(class: &DeclaredClass) -> Vec<String> {
+    let methods = class.methods.iter();
 
-    folder.refuse_a_link(&path)?;
+    methods.map(|method| method.name.clone()).collect()
+}
 
-    PhpFile::read(&folder, path.into_owned())
+fn read(folder: &Folder<'_>, path: &str) -> Result<PhpFile, Failure> {
+    folder.refuse_a_link(path)?;
+
+    PhpFile::read(folder, path.to_owned())
 }
 
 /// `src/Invoices/Domain/Invoice.php` is in the domain.

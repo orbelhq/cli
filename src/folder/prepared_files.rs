@@ -83,21 +83,26 @@ impl<'project> PreparedFiles<'project> {
 
     /// The folder stays when it holds the only copy of what was replaced.
     fn undo(self, moved: &[&str], failure: Failure) -> Failure {
+        let kept = self.folder.join(KEPT_FILES);
+
         match self.take_back(moved) {
-            Ok(()) => self.delete_after(failure),
-            returned => failure.and(returned),
+            Err(error) if kept.exists() => failure.and(Err(Failure::during(format!(
+                "Cannot take back the new files. The files as they were are in {}",
+                kept.display()
+            ))(error))),
+            returned => {
+                let returned = returned.map_err(Failure::during("Cannot take back the new files"));
+
+                self.delete_after(failure.and(returned))
+            }
         }
     }
 
-    fn take_back(&self, moved: &[&str]) -> Result<(), Failure> {
+    fn take_back(&self, moved: &[&str]) -> io::Result<()> {
         moved
             .iter()
             .map(|place| self.take_one_back(place))
             .fold(Ok(()), Result::and)
-            .map_err(Failure::during(format!(
-                "Cannot take back the new files. The files as they were are in {}",
-                self.folder.join(KEPT_FILES).display()
-            )))
     }
 
     fn take_one_back(&self, place: &str) -> io::Result<()> {
@@ -158,19 +163,24 @@ mod tests {
 
     use super::*;
 
+    fn new_files(names: &[&str]) -> BTreeMap<String, String> {
+        names
+            .iter()
+            .map(|name| ((*name).to_owned(), "new".to_owned()))
+            .collect()
+    }
+
     #[test]
     fn takes_back_what_is_moved_when_the_next_place_is_refused() -> io::Result<()> {
         let root = std::env::temp_dir().join(format!("orbel-prepared-{}", process::id()));
         fs::create_dir_all(&root)?;
         fs::write(root.join("migrations"), "Not a folder.")?;
         fs::write(root.join("note.json"), "mine")?;
-        let files = [
+        let files = new_files(&[
             "src/Users/User.php",
             "migrations/create_users.sql",
             "note.json",
-        ]
-        .map(|name| (name.to_owned(), "new".to_owned()))
-        .into();
+        ]);
         let places = ["src/Users", "migrations/create_users.sql"].map(str::to_owned);
 
         let result = PreparedFiles::write(&root, &files)
@@ -193,9 +203,7 @@ mod tests {
         fs::create_dir_all(&root)?;
         fs::write(root.join("first.php"), "mine")?;
         fs::write(root.join("folder"), "Not a folder.")?;
-        let files = ["first.php", "folder/second.php"]
-            .map(|name| (name.to_owned(), "new".to_owned()))
-            .into();
+        let files = new_files(&["first.php", "folder/second.php"]);
 
         let result = PreparedFiles::write(&root, &files)
             .and_then(|files| files.move_to(&[], &["first.php", "folder/second.php"]));
@@ -204,6 +212,26 @@ mod tests {
         fs::remove_dir_all(&root)?;
         assert!(result.is_err());
         assert_eq!(first, "mine");
+        Ok(())
+    }
+
+    #[test]
+    fn keeps_the_only_copy_of_a_file_that_cannot_come_back() -> io::Result<()> {
+        let root = std::env::temp_dir().join(format!("orbel-kept-{}", process::id()));
+        let folder = root.join("prepared");
+        fs::create_dir_all(folder.join(KEPT_FILES).join("gone"))?;
+        fs::write(folder.join(KEPT_FILES).join("gone/first.php"), "mine")?;
+        let files = PreparedFiles {
+            root: &root,
+            folder: folder.clone(),
+        };
+
+        let failure = files.undo(&["gone/first.php"], Failure::refused("Refused."));
+
+        let kept = fs::read_to_string(folder.join(KEPT_FILES).join("gone/first.php"));
+        fs::remove_dir_all(&root)?;
+        assert_eq!(kept?, "mine");
+        assert!(failure.to_string().contains("prepared/.kept"), "{failure}");
         Ok(())
     }
 }

@@ -1,11 +1,11 @@
 use super::refusals::refused;
-use super::{ENTITY, ROUTES, change, make, project_with_invoices};
+use super::{ENTITY, ROUTES, add_address, add_aggregate, change, make, project_with_invoices};
 
 const REPOSITORY: &str = "src/Invoices/Domain/InvoiceRepository.php";
 const VIEW: &str = "src/Invoices/Application/InvoiceView.php";
 
 /// The file, what changes in it, and the reason that the person reads.
-const MISSING_PARTS: [(&str, [&str; 2], &str); 13] = [
+const MISSING_PARTS: [(&str, [&str; 2], &str); 18] = [
     (
         REPOSITORY,
         ["InvoiceId $id, OwnerId $ownerId", "InvoiceId $id"],
@@ -56,9 +56,34 @@ const MISSING_PARTS: [(&str, [&str; 2], &str); 13] = [
         "Cannot read src/Invoices/Domain/Invoice.php",
     ),
     (
+        ENTITY,
+        ["return new self(", "return new self(("],
+        "Cannot read src/Invoices/Domain/Invoice.php",
+    ),
+    (
+        REPOSITORY,
+        ["interface", "interfac"],
+        "Cannot read src/Invoices/Domain/InvoiceRepository.php",
+    ),
+    (
+        REPOSITORY,
+        ["InvoiceId $id, OwnerId $ownerId", "OwnerId $ownerId"],
+        "needs InvoiceRepository",
+    ),
+    (
+        ROUTES,
+        ["/v1/invoices/{", "/v1/orders/{orderId}/invoices/{"],
+        "have no address like /v1/invoices/{invoiceId}",
+    ),
+    (
+        VIEW,
+        ["public InvoiceId $id", "public InvoiceId"],
+        "Cannot read src/Invoices/Application/InvoiceView.php",
+    ),
+    (
         ROUTES,
         ["{invoiceId}", "{id}"],
-        "has no address like /v1/invoices/{invoiceId}",
+        "have no address like /v1/invoices/{invoiceId}",
     ),
     (
         ROUTES,
@@ -112,4 +137,32 @@ fn refuses_a_domain_that_is_not_there() {
             "{answer}"
         );
     }
+}
+
+#[test]
+fn never_takes_another_aggregate_for_the_one_that_it_cannot_read() {
+    let project = project_with_invoices();
+    add_aggregate(&project, "Payment", "/v1/payments/{paymentId}");
+    let payment = "src/Invoices/Domain/Payment.php";
+    change(&project, payment, ["final class", "final clas"]);
+
+    let (code, answer) = refused(&project, "RefundPayment");
+
+    assert_eq!(code, 1);
+    assert!(
+        answer.contains(&format!("Cannot read {payment}")),
+        "{answer}"
+    );
+}
+
+#[test]
+fn never_chooses_when_two_addresses_show_the_same_thing() {
+    let project = project_with_invoices();
+    change(&project, ROUTES, ["/v1/invoices", "/v1/bills"]);
+    add_address(&project, "/v1/receipts/{invoiceId}");
+
+    let (code, answer) = refused(&project, "CancelInvoice");
+
+    assert_eq!(code, 1);
+    assert!(answer.contains("both show one Invoice"), "{answer}");
 }

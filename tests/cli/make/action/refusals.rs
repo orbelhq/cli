@@ -80,7 +80,7 @@ fn refuses_what_the_project_already_has() {
         ),
         ("CloseInvoice", "in src/Orders/Application/CloseInvoice.php"),
         ("OpenInvoice", "already has OpenInvoiceInput"),
-        ("RECORDInvoice", "already has the method record()"),
+        ("RecordedeventsInvoice", "the method recordedevents()"),
         ("SignInvoice", "SignInvoiceTest.php is already there"),
         ("InvoiceId", "in src/Invoices/Domain/InvoiceId.php"),
         ("Route", "already uses another class named Route"),
@@ -147,26 +147,34 @@ fn never_follows_a_link() {
 
 #[test]
 fn never_hides_a_method_of_a_trait() {
-    let project = project_with_invoices();
-    let names = "<?php\nnamespace App\\Invoices\\Domain;\n";
-    let cancels = "trait Cancels\n{\n    public function cancel(): void {}\n}\n";
-    project.write(
-        "src/Invoices/Domain/Cancels.php",
-        &format!("{names}{cancels}"),
-    );
-    change(
-        &project,
-        ENTITY,
-        ["{\n    private", "{\n    use Cancels;\n\n    private"],
-    );
+    for (uses, reason) in [
+        ("Cancels", "already has the method cancel()"),
+        ("Closes", "already has the method cancel()"),
+        (
+            "Elsewhere",
+            "uses the trait App\\Invoices\\Domain\\Elsewhere",
+        ),
+    ] {
+        let project = project_with_invoices();
+        let names = "<?php\nnamespace App\\Invoices\\Domain;\n";
+        let cancels = "trait Cancels\n{\n    use Closes;\n    function cancel() {}\n}\n";
+        let closes = "trait Closes\n{\n    use Cancels;\n}\n";
+        project.write(
+            "src/Invoices/Domain/Cancels.php",
+            &(names.to_owned() + cancels),
+        );
+        project.write(
+            "src/Invoices/Domain/Closes.php",
+            &(names.to_owned() + closes),
+        );
+        let with_trait = format!("{{\n    use {uses};\n\n    private");
+        change(&project, ENTITY, ["{\n    private", &with_trait]);
 
-    let (code, answer) = refused(&project, "CancelInvoice");
+        let (code, answer) = refused(&project, "CancelInvoice");
 
-    assert_eq!(code, 1);
-    assert!(
-        answer.contains("already has the method cancel()"),
-        "{answer}"
-    );
+        assert_eq!(code, 1);
+        assert!(answer.contains(reason), "{answer}");
+    }
 }
 
 #[test]

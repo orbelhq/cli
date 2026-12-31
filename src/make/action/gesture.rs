@@ -1,5 +1,6 @@
 use super::aggregate;
 use crate::check::php_code::short_name;
+use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::domain_files::DomainFiles;
 use crate::make::words::Words;
@@ -40,15 +41,16 @@ impl Gesture {
     fn read(action: &str, domain: &DomainFiles) -> Result<Self, Failure> {
         let words = Words::parse(action).ok_or_else(|| wrong_name(action))?;
         let aggregates = aggregate::names(domain);
-
-        if aggregates.is_empty() {
-            domain.refuse_an_error()?;
-        }
         // `CancelOrderItem` changes an `OrderItem`, not an `Item`.
         let named = aggregates
             .iter()
             .filter_map(|name| Self::on(name, &words))
             .min_by_key(|gesture| gesture.words.iter().count());
+
+        if named.is_none() {
+            // The aggregate that the name ends with can be in a file that PHP cannot read.
+            domain.refuse_an_error(Layer::Domain)?;
+        }
 
         match (named, aggregates.as_slice()) {
             (Some(gesture), _) => Ok(gesture),

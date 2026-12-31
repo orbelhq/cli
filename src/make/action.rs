@@ -1,3 +1,4 @@
+mod address;
 mod aggregate;
 mod gesture;
 mod routes;
@@ -128,7 +129,7 @@ impl NewAction<'_> {
             .replace("{Action}", self.name)
             .replace("{Name}", aggregate.short_name())
             .replace("{name}", &words::variable(aggregate.short_name()))
-            .replace("{names}", &words::plural_variable(aggregate.short_name()))
+            .replace("{names}", &aggregate.field)
             .replace("{Repository}", short_name(&repository.name))
             .replace("{Id}", short_name(&repository.identifier))
             .replace("{OwnerId}", short_name(&repository.owner))

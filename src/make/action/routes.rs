@@ -1,12 +1,10 @@
-use std::cmp::Reverse;
-
+use super::address::Address;
 use super::gesture::Gesture;
 use crate::check::parser;
 use crate::check::php_code::{PhpCode, ReferenceKind, Route, short_name};
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::domain_files::DomainFiles;
-use crate::make::words;
 use crate::project::php_file::PhpFile;
 
 /// The new address of an action, in the only file of routes of its domain (E1).
@@ -21,15 +19,8 @@ impl<'domain> NewRoute<'domain> {
         file.refuse_an_error()?;
         let code = parser::parse(&file.text);
         let aggregate = short_name(&gesture.aggregate);
-        let parent = address_of_one(aggregate, &code).ok_or_else(|| {
-            Failure::refused(format!(
-                "{} has no address like /v1/{}/{{{}Id}}, so nothing was written.",
-                file.path,
-                words::address(aggregate),
-                words::variable(aggregate)
-            ))
-        })?;
-        let path = format!("{parent}/{}", gesture.address());
+        let parent = Address::of_one(aggregate, routes(&code))?;
+        let path = format!("{}/{}", parent.path, gesture.address());
 
         if has_post(&code, &path) {
             return Err(Failure::refused(format!(
@@ -72,17 +63,6 @@ impl<'domain> NewRoute<'domain> {
                 ))
             })
     }
-}
-
-/// `/v2/invoices/{invoiceId}` comes before `/v1/invoices/{invoiceId}`, and both come before the
-/// longer `/v1/admin/invoices/{invoiceId}`.
-fn address_of_one<'code>(aggregate: &str, code: &'code PhpCode) -> Option<&'code str> {
-    let end = format!("/{{{}Id}}", words::variable(aggregate));
-
-    routes(code)
-        .map(|route| route.path.as_str())
-        .filter(|path| path.ends_with(&end) && path.matches('{').count() == 1)
-        .max_by_key(|path| (Reverse(path.matches('/').count()), *path))
 }
 
 fn has_post(code: &PhpCode, path: &str) -> bool {
