@@ -2,8 +2,8 @@ use crate::routes::address::ClassName;
 use crate::routes::summary::{Access, Route};
 use crate::routes::words;
 
-const API_KEYS: &str = "Orbel\\ApiKeys\\ApiKeys";
-const SIGNED_REQUESTS: &str = "Orbel\\ApiKeys\\SignedRequests";
+const API_KEYS: &str = "Orbel\\Security\\ApiKeys\\ApiKeys";
+const SIGNED_REQUESTS: &str = "Orbel\\Security\\ApiKeys\\SignedRequests";
 
 /// Who can call an address.
 pub(super) fn describe(route: &Route, class_name: ClassName) -> String {
