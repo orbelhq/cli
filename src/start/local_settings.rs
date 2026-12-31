@@ -10,7 +10,7 @@ use crate::project::Project;
 use crate::random::random_key;
 use crate::settings::{Settings, parse_setting, value_of, with_setting};
 
-const KEYS: [&str; 2] = ["AUTH_KEY", "ENCRYPTION_KEY"];
+const KEYS: [&str; 3] = ["AUTH_KEY", "ENCRYPTION_KEY", "WEBHOOK_SENDING_KEY"];
 const ENVIRONMENT: &str = "ENVIRONMENT";
 
 pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Failure> {
@@ -125,7 +125,7 @@ mod tests {
     const EXAMPLE: &str =
         "# Your machine.\nENVIRONMENT=production\nPORT=8000\nAUTH_KEY=\n# REDIS_URL=\n";
 
-    fn keys(value: &str) -> [(&'static str, String); 2] {
+    fn keys(value: &str) -> [(&'static str, String); 3] {
         KEYS.map(|name| (name, value.to_owned()))
     }
 
@@ -134,7 +134,7 @@ mod tests {
         assert_eq!(
             new_env_file(EXAMPLE, &keys("key")),
             "# Your machine.\nENVIRONMENT=local\nPORT=8000\nAUTH_KEY=key\n# REDIS_URL=\n\
-             ENCRYPTION_KEY=key\n"
+             ENCRYPTION_KEY=key\nWEBHOOK_SENDING_KEY=key\n"
         );
     }
 
@@ -142,7 +142,7 @@ mod tests {
     fn a_project_without_example_gets_what_a_machine_needs() {
         assert_eq!(
             new_env_file("", &keys("key")),
-            "ENVIRONMENT=local\nAUTH_KEY=key\nENCRYPTION_KEY=key\n"
+            "ENVIRONMENT=local\nAUTH_KEY=key\nENCRYPTION_KEY=key\nWEBHOOK_SENDING_KEY=key\n"
         );
     }
 
@@ -150,7 +150,8 @@ mod tests {
     fn a_new_setting_is_added_and_the_others_stay() {
         assert_eq!(
             complete_env_file("PORT=9000\nAUTH_KEY=mine", EXAMPLE, &keys("key")),
-            "PORT=9000\nAUTH_KEY=mine\nENVIRONMENT=production\nENCRYPTION_KEY=key\n"
+            "PORT=9000\nAUTH_KEY=mine\nENVIRONMENT=production\nENCRYPTION_KEY=key\n\
+             WEBHOOK_SENDING_KEY=key\n"
         );
     }
 
@@ -167,14 +168,18 @@ mod tests {
     #[test]
     fn an_empty_key_is_filled() {
         assert_eq!(
-            complete_env_file("AUTH_KEY=\nENCRYPTION_KEY=\n", "", &keys("key")),
-            "AUTH_KEY=key\nENCRYPTION_KEY=key\n"
+            complete_env_file(
+                "AUTH_KEY=\nENCRYPTION_KEY=\nWEBHOOK_SENDING_KEY=\n",
+                "",
+                &keys("key")
+            ),
+            "AUTH_KEY=key\nENCRYPTION_KEY=key\nWEBHOOK_SENDING_KEY=key\n"
         );
     }
 
     #[test]
     fn a_key_written_after_its_empty_line_is_enough() {
-        let current = "AUTH_KEY=\nENCRYPTION_KEY=mine\nAUTH_KEY=mine\n";
+        let current = "AUTH_KEY=\nENCRYPTION_KEY=mine\nWEBHOOK_SENDING_KEY=mine\nAUTH_KEY=mine\n";
 
         assert_eq!(complete_env_file(current, "", &keys("key")), current);
     }

@@ -21,7 +21,7 @@ fn never_writes_through_a_link_that_leaves_the_project() {
     let answer = project.failed_start();
 
     assert_eq!(elsewhere.read("shared.env"), "AUTH_KEY=mine\n");
-    assert!(answer.contains("in a terminal: ENCRYPTION_KEY."));
+    assert!(answer.contains("in a terminal: ENCRYPTION_KEY, WEBHOOK_SENDING_KEY."));
     assert!(!answer.contains("ENCRYPTION_KEY="));
     assert!(!project.read(".orbel/start.log").contains("ENCRYPTION_KEY="));
 }
@@ -33,7 +33,7 @@ fn never_creates_the_missing_file_of_a_link() {
     let answer = project.failed_start();
 
     assert!(!elsewhere.path("shared.env").exists());
-    assert!(answer.contains("AUTH_KEY, ENCRYPTION_KEY, ENVIRONMENT."));
+    assert!(answer.contains("AUTH_KEY, ENCRYPTION_KEY, ENVIRONMENT, WEBHOOK_SENDING_KEY."));
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn reads_a_complete_file_through_a_link() {
     let (project, elsewhere) = project_with_a_link();
     elsewhere.write(
         "shared.env",
-        "AUTH_KEY=mine\nENCRYPTION_KEY=mine\nPORT=21600\n",
+        "AUTH_KEY=mine\nENCRYPTION_KEY=mine\nWEBHOOK_SENDING_KEY=mine\nPORT=21600\n",
     );
 
     stop(project.start("launches", 3));
@@ -79,7 +79,7 @@ fn a_terminal_shows_the_missing_lines() {
 #[test]
 fn starts_again_when_the_line_is_added_to_the_linked_file() {
     let (project, elsewhere) = project_with_a_link();
-    let complete = "AUTH_KEY=mine\nENCRYPTION_KEY=mine\nPORT=21800\n";
+    let complete = "AUTH_KEY=mine\nENCRYPTION_KEY=mine\nWEBHOOK_SENDING_KEY=mine\nPORT=21800\n";
     elsewhere.write("shared.env", complete);
     let start = project.start("launches", 3);
 
