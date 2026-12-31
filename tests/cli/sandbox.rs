@@ -105,9 +105,13 @@ impl Sandbox {
         let program = env!("CARGO_BIN_EXE_orbel");
         let line = format!("{program} {command}");
         let arguments = if cfg!(target_os = "macos") {
-            ["-q", "/dev/null", program, command]
+            [
+                &["-q", "/dev/null", program],
+                &*command.split(' ').collect::<Vec<_>>(),
+            ]
+            .concat()
         } else {
-            ["-q", "-e", "-c", &line]
+            vec!["-q", "-e", "-c", &line]
         };
         let mut script = self
             .in_the_project("script", &arguments)
