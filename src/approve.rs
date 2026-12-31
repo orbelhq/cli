@@ -1,6 +1,4 @@
-mod approval;
 mod changes;
-mod fingerprint;
 
 use std::ffi::OsString;
 
@@ -8,10 +6,9 @@ use crate::check;
 use crate::failure::Failure;
 use crate::print;
 use crate::project::Project;
+use crate::project::approval::Approval;
+use crate::project::approval::fingerprint::Fingerprint;
 use crate::terminal;
-
-use approval::Approval;
-use fingerprint::Fingerprint;
 
 pub(crate) fn approve(project: &Project, rest: &[OsString]) -> Result<(), Failure> {
     let is_agreed = match rest {
@@ -25,9 +22,13 @@ pub(crate) fn approve(project: &Project, rest: &[OsString]) -> Result<(), Failur
     };
 
     let code = Fingerprint::of(&project.root)?;
-    print(&check::check(project)?)?;
+    print(check::layers(project)?)?;
     let last = Approval::last(project)?;
     let now = Approval::of(project, &code)?;
+
+    if let Some(last) = &last {
+        print(&check::published(project, last, &now)?)?;
+    }
 
     if last.as_ref() == Some(&now) {
         return print("Everything is already approved.\n");

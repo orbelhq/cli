@@ -1,8 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
-use super::approval::Approval;
 use crate::check::php_code::short_name;
 use crate::failure::Failure;
+use crate::project::approval::Approval;
 use crate::routes::address::{Address, Fact, addresses_of};
 
 /// What opens, closes or changes for a caller, in plain words.

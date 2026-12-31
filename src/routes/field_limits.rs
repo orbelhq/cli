@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use range::Range;
 
 use super::address::without_names;
-use super::summary::{Choice, Document, Operation, Parameter, Place, Property, Route, Schema};
+use super::summary::Route;
+use super::summary::document::{Choice, Document, Operation, Parameter, Place, Property, Schema};
 use super::words;
 
 /// What the core accepts in a text and in a list that say nothing else.
@@ -13,12 +14,10 @@ const USUAL_TEXT: i64 = 10_000;
 const USUAL_LIST: i64 = 1_000;
 const USUAL_PAGE: i64 = 100;
 
-const SCHEMAS: &str = "#/components/schemas/";
-
 /// The limits of what each address receives.
 pub(super) struct FieldLimits<'json> {
     operations: HashMap<Address, Documented<'json>>,
-    schemas: &'json HashMap<String, Schema>,
+    document: &'json Document,
 }
 
 struct Documented<'json> {
@@ -55,7 +54,7 @@ impl<'json> FieldLimits<'json> {
 
         Self {
             operations,
-            schemas: &document.components.schemas,
+            document,
         }
     }
 
@@ -85,44 +84,74 @@ impl<'json> FieldLimits<'json> {
                     Place::Query | Place::Header => &parameter.name,
                 };
 
-                self.of_field(name, &parameter.schema)
+                self.of_field(&Inside::default(), name, &parameter.schema)
             });
         let body = operation
             .request_body
             .iter()
             .flat_map(|body| body.content.values())
-            .flat_map(|content| self.of_properties("", &content.schema));
+            .flat_map(|content| {
+                self.of_properties(&Inside::of_body(&content.schema), &content.schema)
+            });
 
         parameters.chain(body).collect()
     }
 
-    fn of_properties(&self, prefix: &str, schema: &Schema) -> Vec<String> {
-        self.resolve(schema)
+    fn of_properties(&self, inside: &Inside<'_>, schema: &Schema) -> Vec<String> {
+        self.document
+            .resolve(schema)
             .properties
             .0
             .iter()
-            .flat_map(|Property { name, schema }| self.of_field(&format!("{prefix}{name}"), schema))
+            .flat_map(|Property { name, schema }| self.of_field(inside, name, schema))
             .collect()
     }
 
-    fn of_field(&self, name: &str, schema: &Schema) -> Vec<String> {
-        let schema = self.resolve(schema);
-        let item = schema.items.as_deref().map(|item| self.resolve(item));
+    fn of_field(&self, inside: &Inside<'_>, name: &str, schema: &Schema) -> Vec<String> {
+        let item = self.document.resolve(schema).items.as_deref();
+        let form = item.unwrap_or(schema).reference.as_deref();
+        let name = format!("{}{name}", inside.prefix);
+        let schema = self.document.resolve(schema);
+        let item = item.map(|item| self.document.resolve(item));
         let of_each = item.and_then(of_value).map(|limit| format!("each {limit}"));
         let limits: Vec<String> = of_value(schema).into_iter().chain(of_each).collect();
         let own = (!limits.is_empty()).then(|| format!("{name}: {}", limits.join(", ")));
-        let inside = self.of_properties(&format!("{name}."), item.unwrap_or(schema));
+        let deeper = inside
+            .deeper(&name, form)
+            .map(|inside| self.of_properties(&inside, item.unwrap_or(schema)));
 
-        own.into_iter().chain(inside).collect()
+        own.into_iter()
+            .chain(deeper.into_iter().flatten())
+            .collect()
+    }
+}
+
+/// Where a field stands.
+#[derive(Default)]
+struct Inside<'json> {
+    prefix: String,
+    /// The forms that lead there, because a form can hold itself.
+    forms: Vec<&'json str>,
+}
+
+impl<'json> Inside<'json> {
+    fn of_body(schema: &'json Schema) -> Self {
+        Self {
+            prefix: String::new(),
+            forms: schema.reference.as_deref().into_iter().collect(),
+        }
     }
 
-    fn resolve<'schema>(&'schema self, schema: &'schema Schema) -> &'schema Schema {
-        schema
-            .reference
-            .as_deref()
-            .and_then(|reference| reference.strip_prefix(SCHEMAS))
-            .and_then(|name| self.schemas.get(name))
-            .unwrap_or(schema)
+    /// None for a form that is already open.
+    fn deeper(&self, name: &str, form: Option<&'json str>) -> Option<Self> {
+        if form.is_some_and(|form| self.forms.contains(&form)) {
+            return None;
+        }
+
+        Some(Self {
+            prefix: format!("{name}."),
+            forms: self.forms.iter().copied().chain(form).collect(),
+        })
     }
 }
 

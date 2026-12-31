@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{GUARD, MIGRATION, address, approve, project, set_routes, write_guard};
+use super::{GUARD, address, approve, project, set_routes, write_guard};
 use crate::sandbox::Sandbox;
 
 const TEAM: &str = "App\\Users\\Application\\TeamOnly";
@@ -20,7 +20,10 @@ fn changes(project: &Sandbox) -> String {
 
 #[test]
 fn says_what_opens_and_what_closes() {
-    let project = approved(&json!([address("GET", "/v1/orders", &json!({}))]));
+    let ended = json!({
+        "deprecation": {"since": "2025-01-15", "until": "2025-06-30", "guide": "https://a.test"}
+    });
+    let project = approved(&json!([address("GET", "/v1/orders", &ended)]));
     set_routes(
         &project,
         &json!([address(
@@ -33,7 +36,7 @@ fn says_what_opens_and_what_closes() {
     assert_eq!(
         changes(&project),
         "Opens\n- GET /v1/prices: public\n  - stops after 60 seconds\n\n\
-         Closes\n- GET /v1/orders: signed in\n"
+         Closes\n- GET /v1/orders: signed in\n  - ends on 2025-06-30\n"
     );
 }
 
@@ -73,13 +76,16 @@ fn says_which_guard_has_another_code() {
 }
 
 #[test]
-fn asks_again_when_only_the_code_or_a_migration_changed() {
+fn asks_again_when_only_the_code_changed() {
     for (file, content) in [
         (
             "src/Orders/Domain/Order.php",
             "<?php\nnamespace App\\Orders\\Domain;\nfinal class Order { /* new */ }",
         ),
-        (MIGRATION, "CREATE TABLE orders (id TEXT);"),
+        (
+            "migrations/20260102_000000_drop_orders.sql",
+            "DROP TABLE orders;",
+        ),
         ("composer.lock", ""),
     ] {
         let project = approved(&json!([]));

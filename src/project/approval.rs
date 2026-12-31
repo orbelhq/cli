@@ -1,26 +1,28 @@
+pub(crate) mod fingerprint;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::fingerprint::{self, Fingerprint};
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
 use crate::routes::program_answer;
 use crate::routes::summary::{Api, Summary, unreadable_answer};
+use fingerprint::Fingerprint;
 
-const FILE: &str = "approved.json";
+pub(crate) const FILE: &str = "approved.json";
 /// What the program of the project gives, and a caller or another domain counts on.
 const PROMISES: [&str; 3] = ["openapi", "routes", "events"];
 
 /// What a person accepts, as `approved.json` keeps it.
 #[derive(PartialEq)]
-pub(super) struct Approval(Map<String, Value>);
+pub(crate) struct Approval(Map<String, Value>);
 
 impl Approval {
-    pub(super) fn last(project: &Project) -> Result<Option<Self>, Failure> {
+    pub(crate) fn last(project: &Project) -> Result<Option<Self>, Failure> {
         let folder = Folder::new(&project.root);
 
         if folder.may_lead_outside(FILE) {
@@ -39,7 +41,7 @@ impl Approval {
             .transpose()
     }
 
-    pub(super) fn of(project: &Project, code: &Fingerprint) -> Result<Self, Failure> {
+    pub(crate) fn of(project: &Project, code: &Fingerprint) -> Result<Self, Failure> {
         let answer = program_answer::read(project)?;
         let summary = Summary::read(&answer)?;
         let mut content: Map<String, Value> =
@@ -63,18 +65,26 @@ impl Approval {
         Ok(Self(content))
     }
 
-    pub(super) fn api(&self) -> Result<Api, Failure> {
+    pub(crate) fn api(&self) -> Result<Api, Failure> {
         Api::deserialize(Value::Object(self.0.clone())).map_err(|_| unreadable())
     }
 
-    /// The fingerprint of the file of each guard of the project.
-    pub(super) fn guards(&self) -> Result<BTreeMap<String, String>, Failure> {
-        let guards = self.0.get("guards").cloned().unwrap_or_default();
-
-        BTreeMap::deserialize(guards).map_err(|_| unreadable())
+    pub(crate) fn migrations(&self) -> Result<BTreeMap<String, String>, Failure> {
+        self.fingerprints("migrations")
     }
 
-    pub(super) fn write(self, project: &Project) -> Result<(), Failure> {
+    /// The fingerprint of the file of each guard of the project.
+    pub(crate) fn guards(&self) -> Result<BTreeMap<String, String>, Failure> {
+        self.fingerprints("guards")
+    }
+
+    fn fingerprints(&self, name: &str) -> Result<BTreeMap<String, String>, Failure> {
+        let fingerprints = self.0.get(name).cloned().unwrap_or_default();
+
+        BTreeMap::deserialize(fingerprints).map_err(|_| unreadable())
+    }
+
+    pub(crate) fn write(self, project: &Project) -> Result<(), Failure> {
         let text = format!("{:#}\n", Value::Object(self.0));
 
         Folder::new(&project.root).write(FILE, &text)

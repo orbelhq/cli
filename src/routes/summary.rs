@@ -1,13 +1,12 @@
-mod properties;
+pub(crate) mod document;
 
-use std::collections::{BTreeMap, HashMap};
-use std::fmt::{self, Display};
+use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
 use crate::failure::Failure;
 
-pub(super) use properties::{Properties, Property};
+use document::Document;
 
 /// What `routes --json` gives.
 #[derive(Deserialize)]
@@ -34,32 +33,41 @@ pub(crate) fn unreadable_answer() -> Failure {
 /// What a caller sees, which `approved.json` keeps too.
 #[derive(Deserialize)]
 pub(crate) struct Api {
-    pub(super) openapi: Document,
+    pub(crate) openapi: Document,
     pub(crate) routes: Vec<Route>,
+    pub(crate) events: Vec<Event>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Route {
     /// None for an address of Orbel or of a package.
-    pub(super) domain: Option<String>,
-    pub(super) method: String,
-    pub(super) path: String,
-    pub(super) webhook_actions: BTreeMap<String, String>,
+    pub(crate) domain: Option<String>,
+    pub(crate) method: String,
+    pub(crate) path: String,
+    pub(crate) webhook_actions: BTreeMap<String, String>,
     pub(super) access: Access,
     pub(crate) guards: Vec<String>,
     pub(super) accepts: Vec<String>,
     pub(super) recent_login: bool,
     pub(super) without_mfa: bool,
-    pub(super) feature: Option<String>,
+    pub(crate) feature: Option<String>,
     /// The action that answers while the feature is off.
     #[serde(deserialize_with = "Option::deserialize")]
-    pub(super) otherwise: Option<String>,
+    pub(crate) otherwise: Option<String>,
     pub(super) files: Vec<ReceivedFile>,
     pub(super) max_body_bytes: u64,
     pub(super) limits: Vec<Rate>,
     pub(super) sign_in_field: Option<String>,
     pub(super) timeout_seconds: u64,
+    #[serde(deserialize_with = "Option::deserialize")]
+    pub(crate) deprecation: Option<Deprecation>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct Deprecation {
+    /// A day, such as `2026-06-30`.
+    pub(crate) until: String,
 }
 
 impl Route {
@@ -123,79 +131,17 @@ pub(super) enum Recurrence {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Document {
-    pub(super) paths: HashMap<String, HashMap<String, Operation>>,
-    pub(super) components: Components,
-}
-
-#[derive(Deserialize)]
-pub(super) struct Components {
-    pub(super) schemas: HashMap<String, Schema>,
+pub(crate) struct Event {
+    /// The full name of its class.
+    pub(crate) event: String,
+    pub(crate) fields: Vec<EventField>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Operation {
-    #[serde(default)]
-    pub(super) parameters: Vec<Parameter>,
-    pub(super) request_body: Option<RequestBody>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct Parameter {
-    pub(super) name: String,
-    #[serde(rename = "in")]
-    pub(super) place: Place,
-    pub(super) schema: Schema,
-}
-
-#[derive(PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(super) enum Place {
-    Path,
-    Query,
-    Header,
-}
-
-#[derive(Deserialize)]
-pub(super) struct RequestBody {
-    pub(super) content: HashMap<String, Content>,
-}
-
-#[derive(Deserialize)]
-pub(super) struct Content {
-    pub(super) schema: Schema,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase", default)]
-pub(super) struct Schema {
-    #[serde(rename = "$ref")]
-    pub(super) reference: Option<String>,
-    pub(super) properties: Properties,
-    pub(super) min_length: Option<i64>,
-    pub(super) max_length: Option<i64>,
-    #[serde(rename = "enum")]
-    pub(super) choices: Vec<Choice>,
-    pub(super) min_items: Option<i64>,
-    pub(super) max_items: Option<i64>,
-    pub(super) items: Option<Box<Schema>>,
-    pub(super) minimum: Option<i64>,
-    pub(super) maximum: Option<i64>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(super) enum Choice {
-    Text(String),
-    Number(i64),
-}
-
-impl Display for Choice {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Text(text) => formatter.write_str(text),
-            Self::Number(number) => write!(formatter, "{number}"),
-        }
-    }
+pub(crate) struct EventField {
+    pub(crate) name: String,
+    #[serde(rename = "type")]
+    pub(crate) kind: String,
+    pub(crate) is_nullable: bool,
 }

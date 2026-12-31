@@ -71,7 +71,7 @@ fn full_name(class: &str) -> &str {
 }
 
 /// The name of a part changes nothing for a caller: `/orders/{id}` is `/orders/{orderId}`.
-pub(super) fn without_names(path: &str) -> String {
+pub(crate) fn without_names(path: &str) -> String {
     let parts: Vec<&str> = path
         .split('/')
         .map(|part| if part.starts_with('{') { "{}" } else { part })
