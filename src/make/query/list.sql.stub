@@ -1,0 +1,5 @@
+    #[Override]
+    public function {query}(Caller $caller, PageRequest $page): Page
+    {
+        throw new \LogicException('Write what {query} reads, for the caller only.');
+    }

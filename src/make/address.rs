@@ -1,8 +1,8 @@
 use std::cmp::Reverse;
 
+use super::words;
 use crate::check::php_code::Route;
 use crate::failure::Failure;
-use crate::make::words;
 
 /// The address of one aggregate, such as `/v1/invoices/{invoiceId}`.
 #[derive(Clone, Copy)]
@@ -57,6 +57,16 @@ impl<'code> Address<'code> {
             version: version.parse().ok()?,
             after_the_version,
         })
+    }
+
+    /// `invoices`.
+    pub(super) fn several(self) -> &'code str {
+        self.path.rsplit('/').nth(1).unwrap_or_default()
+    }
+
+    /// The address of another list, in the same version.
+    pub(super) fn beside(self, list: &str) -> String {
+        format!("/v{}/{list}", self.version)
     }
 
     fn depth(self) -> usize {

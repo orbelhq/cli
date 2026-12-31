@@ -5,59 +5,16 @@ mod refusals;
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 
-use super::{make, make_domain, project};
-use crate::sandbox::{Sandbox, text};
+use super::invoices::{ENTITY, ROUTES, assert_check_accepts, project_with_invoices};
+use super::make;
+use crate::sandbox::Sandbox;
 
-const ENTITY: &str = "src/Invoices/Domain/Invoice.php";
-const ROUTES: &str = "src/Invoices/EntryPoints/InvoiceRoutes.php";
 const ACTION: &str = "src/Invoices/Application/CancelInvoice.php";
 const INPUT: &str = "src/Invoices/Application/CancelInvoiceInput.php";
 const TEST: &str = "tests/Invoices/EntryPoints/CancelInvoiceTest.php";
 
-fn project_with_invoices() -> Sandbox {
-    let project = project();
-    let (code, answer) = make_domain(&project, &["Invoice"]);
-    assert_eq!(code, 0, "{answer}");
-
-    project
-}
-
 fn make_action(project: &Sandbox, name: &str) -> (i32, String) {
     make(project, &["action", name, "--domain", "Invoices"])
-}
-
-fn change(project: &Sandbox, file: &str, texts: [&str; 2]) {
-    let [old, new] = texts;
-    let text = project.read(file);
-    assert!(text.contains(old), "{file} does not have {old}");
-
-    project.write(file, &text.replace(old, new));
-}
-
-/// A second aggregate, with what its action needs.
-fn add_aggregate(project: &Sandbox, name: &str, address: &str) {
-    for file in [
-        "Domain/{}.php",
-        "Domain/{}Repository.php",
-        "Application/{}View.php",
-    ] {
-        let place = |name| format!("src/Invoices/{}", file.replace("{}", name));
-        let text = project.read(&place("Invoice"));
-        let text = ["Id", " ", "View", "Repository"]
-            .iter()
-            .fold(text, |text, end| {
-                text.replace(&format!("Invoice{end}"), &format!("{name}{end}"))
-            });
-
-        project.write(&place(name), &text);
-    }
-    add_address(project, address);
-}
-
-fn add_address(project: &Sandbox, address: &str) {
-    let line = format!("Route::get('{address}', InvoiceQueries::class);\n");
-
-    project.write(ROUTES, &(project.read(ROUTES) + &line));
 }
 
 #[test]
@@ -158,10 +115,7 @@ fn check_refuses_nothing_in_the_new_action() {
     let project = project_with_invoices();
     make_action(&project, "CancelInvoice");
 
-    let output = project.orbel(&["check"]).output().unwrap();
-
-    let refusals = text(&output.stderr);
-    assert!(!refusals.contains("src/Invoices"), "{refusals}");
+    assert_check_accepts(&project);
 }
 
 #[test]

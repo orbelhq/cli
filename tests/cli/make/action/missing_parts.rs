@@ -1,11 +1,14 @@
 use super::refusals::refused;
-use super::{ENTITY, ROUTES, add_address, add_aggregate, change, make, project_with_invoices};
+use crate::make::invoices::{
+    ENTITY, MissingPart, ROUTES, add_address, add_aggregate, assert_refused_without, change,
+    project_with_invoices,
+};
+use crate::make::make;
 
 const REPOSITORY: &str = "src/Invoices/Domain/InvoiceRepository.php";
 const VIEW: &str = "src/Invoices/Application/InvoiceView.php";
 
-/// The file, what changes in it, and the reason that the person reads.
-const MISSING_PARTS: [(&str, [&str; 2], &str); 18] = [
+const MISSING_PARTS: [MissingPart; 18] = [
     (
         REPOSITORY,
         ["InvoiceId $id, OwnerId $ownerId", "InvoiceId $id"],
@@ -99,15 +102,7 @@ const MISSING_PARTS: [(&str, [&str; 2], &str); 18] = [
 
 #[test]
 fn refuses_a_domain_where_a_part_is_missing() {
-    for (file, texts, reason) in MISSING_PARTS {
-        let project = project_with_invoices();
-        change(&project, file, texts);
-
-        let (code, answer) = refused(&project, "CancelInvoice");
-
-        assert_eq!(code, 1, "{answer}");
-        assert!(answer.contains(reason), "{answer}");
-    }
+    assert_refused_without(&MISSING_PARTS, &["action", "CancelInvoice"]);
 }
 
 #[test]

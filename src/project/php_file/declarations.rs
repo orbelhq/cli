@@ -49,6 +49,26 @@ impl Declarations {
         declarations
     }
 
+    /// An import gives the short name of a class, and so does its own namespace.
+    pub(super) fn sees(&self, class: &str) -> bool {
+        let is_imported = self
+            .imports
+            .iter()
+            .any(|import| import.name == class && import.alias == short_name(class));
+        let is_beside = self
+            .classes
+            .first()
+            .is_some_and(|first| namespace(&first.name) == namespace(class));
+
+        is_imported || (is_beside && !self.imports_the_name(short_name(class)))
+    }
+
+    fn imports_the_name(&self, short_name: &str) -> bool {
+        self.imports
+            .iter()
+            .any(|import| import.alias.eq_ignore_ascii_case(short_name))
+    }
+
     pub(super) fn short_names(&self) -> impl Iterator<Item = &str> {
         let imports = self.imports.iter().map(|import| import.alias.as_str());
         let classes = self.classes.iter().map(|class| short_name(&class.name));
@@ -67,6 +87,12 @@ impl DeclaredClass {
     pub(crate) fn short_name(&self) -> &str {
         short_name(&self.name)
     }
+}
+
+fn namespace(class: &str) -> &str {
+    class
+        .rsplit_once('\\')
+        .map_or("", |(namespace, _)| namespace)
 }
 
 fn imports(statement: &Stmt) -> Vec<Import> {

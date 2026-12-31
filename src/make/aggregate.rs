@@ -1,9 +1,9 @@
+use super::domain_files::DomainFiles;
+use super::words;
 use crate::check::parser;
 use crate::check::php_code::{Role, short_name};
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
-use crate::make::domain_files::DomainFiles;
-use crate::make::words;
 use crate::project::php_file::{DeclaredClass, PhpFile};
 
 const VIEW: &str = "Orbel\\Application\\View";
@@ -57,7 +57,7 @@ impl<'domain> Aggregate<'domain> {
             field: field_of(&repository.name, domain)
                 .unwrap_or_else(|| words::plural_variable(class.short_name())),
             repository,
-            view: view(domain, class.short_name())?,
+            view: view(domain, class.short_name(), "action")?,
         })
     }
 
@@ -142,19 +142,24 @@ fn field_of(repository: &str, domain: &DomainFiles) -> Option<String> {
     })
 }
 
-fn view(domain: &DomainFiles, aggregate: &str) -> Result<String, Failure> {
+/// `subject` is what needs it, for the person who reads the refusal.
+pub(super) fn view(
+    domain: &DomainFiles,
+    aggregate: &str,
+    subject: &str,
+) -> Result<String, Failure> {
     let view = domain
         .class(Layer::Application, &format!("{aggregate}View"))?
         .filter(|class| class.parent.as_deref() == Some(VIEW));
 
     view.map(|class| class.name.clone()).ok_or_else(|| {
         missing(&format!(
-            "The action needs {aggregate}View, a class of src/{}/Application that extends View.",
+            "The {subject} needs {aggregate}View, a class of src/{}/Application that extends View.",
             domain.name
         ))
     })
 }
 
-fn missing(what: &str) -> Failure {
+pub(super) fn missing(what: &str) -> Failure {
     Failure::refused(format!("{what} Nothing was written."))
 }

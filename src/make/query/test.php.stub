@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\{Domain}\EntryPoints;
+
+use PHPUnit\Framework\TestCase;
+
+final class {Query}Test extends TestCase
+{
+    public function testShowsWhatIsTheirs(): void
+    {
+        self::fail('Write this test: the owner calls GET {path}, and receives {seen}.');
+    }
+
+    public function testHidesItFromSomeoneElse(): void
+    {
+        self::fail('Write this test: another user calls GET {path}, and receives {hidden}.');
+    }
+}

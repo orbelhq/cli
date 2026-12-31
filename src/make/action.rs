@@ -1,21 +1,18 @@
-mod address;
-mod aggregate;
 mod gesture;
-mod routes;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
-use aggregate::Aggregate;
 use gesture::Gesture;
-use routes::NewRoute;
 
+use super::aggregate::Aggregate;
+use super::changes::Changes;
 use super::domain_files::DomainFiles;
 use super::forbidden_names::{fault_of_a_class, is_an_empty_word};
+use super::routes::{NewRoute, Routes};
 use super::taken_names;
 use super::words::{self, Words};
 use crate::check::php_code::short_name;
 use crate::failure::Failure;
-use crate::folder::prepared_files::PreparedFiles;
 use crate::project::Project;
 use crate::project::php_file::PhpFile;
 
@@ -30,9 +27,8 @@ struct NewAction<'domain> {
     route: NewRoute<'domain>,
 }
 
-pub(super) fn make(project: &Project, name: &str, domain: &str) -> Result<String, Failure> {
-    let files = DomainFiles::read(project, domain)?;
-    let gesture = Gesture::of(name, &files)?;
+pub(super) fn make(project: &Project, name: &str, files: &DomainFiles) -> Result<String, Failure> {
+    let gesture = Gesture::of(name, files)?;
     refuse_the_name(name)?;
     for class in [name.to_owned(), format!("{name}Input")] {
         taken_names::refuse_an_action(project, &class)?;
@@ -42,14 +38,28 @@ pub(super) fn make(project: &Project, name: &str, domain: &str) -> Result<String
         name,
         domain: &files.name,
         gesture: &gesture,
-        aggregate: Aggregate::read(&files, &gesture.aggregate)?,
-        route: NewRoute::of(&gesture, &files)?,
+        aggregate: Aggregate::read(files, &gesture.aggregate)?,
+        route: new_route(name, &gesture, files)?,
     };
     action.aggregate.refuse_method(&gesture.method())?;
 
-    action.write(project)?;
+    action.changes()?.write(project)?;
 
     Ok(action.answer())
+}
+
+fn new_route<'domain>(
+    name: &str,
+    gesture: &Gesture,
+    domain: &'domain DomainFiles,
+) -> Result<NewRoute<'domain>, Failure> {
+    let routes = Routes::of(domain)?;
+    let parent = routes.address_of_one(short_name(&gesture.aggregate))?;
+
+    routes.new_action(
+        format!("{}/{}", parent.path, gesture.address()),
+        format!("App\\{}\\Application\\{name}", domain.name),
+    )
 }
 
 fn refuse_the_name(name: &str) -> Result<(), Failure> {
@@ -68,31 +78,23 @@ fn refuse_the_name(name: &str) -> Result<(), Failure> {
 }
 
 impl NewAction<'_> {
-    fn write(&self, project: &Project) -> Result<(), Failure> {
+    fn changes(&self) -> Result<Changes, Failure> {
         let new = [
             (
                 self.place("Application", ""),
-                self.fill(include_str!("action/action.php.stub")),
+                include_str!("action/action.php.stub"),
             ),
             (
                 self.place("Application", "Input"),
-                self.fill(include_str!("action/input.php.stub")),
+                include_str!("action/input.php.stub"),
             ),
-            (self.test(), self.fill(include_str!("action/test.php.stub"))),
+            (self.test(), include_str!("action/test.php.stub")),
         ];
-        let places = new.each_ref().map(|(place, _)| place.clone());
-        places
-            .iter()
-            .try_for_each(|place| taken_names::refuse_what_is_there(project, place))?;
 
-        let aggregate = self.changed_aggregate()?;
-        let routes = self.route.write(&self.class())?;
-        let changed = [aggregate.path.clone(), routes.path.clone()];
-        let mut files = BTreeMap::from(new);
-        files.extend([aggregate, routes].map(|file| (file.path, file.text)));
-
-        PreparedFiles::write(&project.root, &files)?
-            .move_to(&places, &changed.each_ref().map(String::as_str))
+        Ok(Changes {
+            new: new.map(|(place, text)| (place, self.fill(text))).into(),
+            changed: vec![self.changed_aggregate()?, self.route.write()?],
+        })
     }
 
     fn changed_aggregate(&self) -> Result<PhpFile, Failure> {
@@ -100,16 +102,7 @@ impl NewAction<'_> {
         let file = self.aggregate.file;
 
         file.with_method(self.aggregate.name(), &method)
-            .ok_or_else(|| {
-                Failure::refused(format!(
-                    "orbel cannot add a method to {}, so nothing was written.",
-                    file.path
-                ))
-            })
-    }
-
-    fn class(&self) -> String {
-        format!("App\\{}\\Application\\{}", self.domain, self.name)
+            .ok_or_else(|| file.refused_method())
     }
 
     fn place(&self, layer: &str, end: &str) -> String {
@@ -175,7 +168,7 @@ impl NewAction<'_> {
             self.aggregate.file.path,
             self.gesture.method(),
             self.route.file_path(),
-            self.route.line(name),
+            self.route.line,
             self.test(),
             short_name(&self.aggregate.repository.owner)
         )

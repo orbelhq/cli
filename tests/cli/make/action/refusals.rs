@@ -1,27 +1,19 @@
 use std::fs;
 use std::os::unix::fs::symlink;
 
-use super::{
-    ACTION, ENTITY, ROUTES, TEST, add_aggregate, change, make_action, project_with_invoices,
+use super::{ACTION, TEST, make_action};
+use crate::make::invoices::{
+    self, ENTITY, ROUTES, add_aggregate, assert_already_there, change, project_with_invoices,
 };
 use crate::sandbox::Sandbox;
 
-/// Runs the command, which must leave the project as it was.
 pub(super) fn refused(project: &Sandbox, name: &str) -> (i32, String) {
-    let files = [ENTITY, ROUTES];
-    let before = files.map(|file| project.read(file));
+    let answer = invoices::refused(project, &["action", name]);
+    let input = format!("src/Invoices/Application/{name}Input.php");
 
-    let (code, answer) = make_action(project, name);
+    assert!(!project.path(&input).exists());
 
-    assert_ne!(code, 0, "{name} is accepted");
-    assert_eq!(files.map(|file| project.read(file)), before, "{name}");
-    assert!(
-        !project
-            .path(&format!("src/Invoices/Application/{name}Input.php"))
-            .exists()
-    );
-
-    (code, answer)
+    answer
 }
 
 #[test]
@@ -71,25 +63,24 @@ fn project_with_other_actions() -> Sandbox {
 fn refuses_what_the_project_already_has() {
     let project = project_with_other_actions();
 
-    for (name, reason) in [
-        ("PayInvoice", "Invoice already has the method pay()"),
-        ("RecordInvoice", "Invoice already has the method record()"),
-        (
-            "SendInvoice",
-            "already has POST /v1/invoices/{invoiceId}/send",
-        ),
-        ("CloseInvoice", "in src/Orders/Application/CloseInvoice.php"),
-        ("OpenInvoice", "already has OpenInvoiceInput"),
-        ("RecordedeventsInvoice", "the method recordedevents()"),
-        ("SignInvoice", "SignInvoiceTest.php is already there"),
-        ("InvoiceId", "in src/Invoices/Domain/InvoiceId.php"),
-        ("Route", "already uses another class named Route"),
-    ] {
-        let (code, answer) = refused(&project, name);
-
-        assert_eq!(code, 1, "{name}: {answer}");
-        assert!(answer.contains(reason), "{name}: {answer}");
-    }
+    assert_already_there(
+        &project,
+        "action",
+        &[
+            ("PayInvoice", "Invoice already has the method pay()"),
+            ("RecordInvoice", "Invoice already has the method record()"),
+            (
+                "SendInvoice",
+                "already has POST /v1/invoices/{invoiceId}/send",
+            ),
+            ("CloseInvoice", "in src/Orders/Application/CloseInvoice.php"),
+            ("OpenInvoice", "already has OpenInvoiceInput"),
+            ("RecordedeventsInvoice", "the method recordedevents()"),
+            ("SignInvoice", "SignInvoiceTest.php is already there"),
+            ("InvoiceId", "in src/Invoices/Domain/InvoiceId.php"),
+            ("Route", "already uses another class named Route"),
+        ],
+    );
 }
 
 #[test]
