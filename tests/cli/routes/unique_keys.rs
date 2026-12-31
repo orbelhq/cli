@@ -59,11 +59,12 @@ fn shows_the_key_that_a_later_migration_adds_to_the_table() {
 
 #[test]
 fn keeps_the_key_after_a_change_that_does_not_touch_it() {
-    let later = "-- The readers of the loans are kept elsewhere.
-         ALTER TABLE loans ADD COLUMN note TEXT; CREATE INDEX by_day ON loans (day);
+    let later = "ALTER TABLE loans ADD COLUMN note TEXT; CREATE INDEX by_day ON loans (day);
          ALTER TABLE loans ADD CONSTRAINT reader FOREIGN KEY (day) REFERENCES days (id);
          INSERT INTO loans (book_id) VALUES ('1'); UPDATE loans SET note = '';
-         CREATE VIEW lent AS SELECT book_id FROM loans; DROP TABLE readers; /* loans */";
+         CREATE VIEW lent AS SELECT book_id FROM loans;
+         -- The readers of the loans are kept elsewhere.
+         DROP TABLE readers; /* loans */";
 
     assert_eq!(
         list_after(&[("1.sql", TABLE), ("2.sql", KEY), ("3.sql", later)]),
