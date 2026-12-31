@@ -4,7 +4,7 @@ use crate::check::class_index::{CHANNEL_MESSAGE, ClassIndex};
 use crate::check::input_output;
 use crate::check::literals;
 use crate::check::origin::{self, Origin};
-use crate::check::php_code::{PhpCode, ReferenceKind};
+use crate::check::php_code::{PhpCode, ReferenceKind, RouteClass};
 use crate::check::randomness;
 use crate::check::rules::{addresses, cache};
 use crate::check::source_file::{Layer, SourceFile};
@@ -24,7 +24,7 @@ pub(super) fn check(
     let checker = Checker {
         file,
         classes,
-        guards: code.guards().collect(),
+        classes_of_routes: code.classes_of_routes().collect(),
     };
 
     code.references
@@ -36,19 +36,15 @@ pub(super) fn check(
 struct Checker<'check> {
     file: &'check SourceFile,
     classes: &'check ClassIndex<'check>,
-    guards: HashSet<&'check str>,
+    classes_of_routes: HashSet<&'check str>,
 }
 
 impl Checker<'_> {
     fn check_reference(&self, kind: &ReferenceKind) -> Option<Violation> {
         match kind {
             ReferenceKind::Import(name) => self.check_import(name),
-            ReferenceKind::Guard(name) if self.file.layer == Layer::EntryPoints => {
-                self.check_guard(name)
-            }
-            ReferenceKind::Class(name) | ReferenceKind::Guard(name) => self
-                .check_dependency(name)
-                .or_else(|| self.check_writer_in_a_read(name)),
+            ReferenceKind::OfRoute(class) => self.check_class_of_route(class),
+            ReferenceKind::Class(name) => self.check_class(name),
             ReferenceKind::ClassMember { class, member } => self.check_class_member(class, member),
             ReferenceKind::Function(name) => self.check_function(name),
             ReferenceKind::CurrentTime(name) => self
@@ -63,9 +59,24 @@ impl Checker<'_> {
         }
     }
 
+    fn check_class_of_route(&self, class: &RouteClass) -> Option<Violation> {
+        match class {
+            RouteClass::Guard(name) if self.file.layer == Layer::EntryPoints => {
+                self.check_guard(name)
+            }
+            RouteClass::Callers(name) if self.can_accept(name) => None,
+            RouteClass::Guard(name) | RouteClass::Callers(name) => self.check_class(name),
+        }
+    }
+
+    fn check_class(&self, name: &str) -> Option<Violation> {
+        self.check_dependency(name)
+            .or_else(|| self.check_writer_in_a_read(name))
+    }
+
     fn check_import(&self, name: &str) -> Option<Violation> {
-        // The line that gives it to `->guard(…)` has its own answer.
-        let is_checked_elsewhere = self.guards.contains(name);
+        // The line that gives it to `->guard(…)` or `->accepts(…)` has its own answer.
+        let is_checked_elsewhere = self.classes_of_routes.contains(name);
 
         (!is_checked_elsewhere && !origin::is_allowed_namespace(name))
             .then(|| self.check_dependency(name))
@@ -86,7 +97,7 @@ impl Checker<'_> {
             | Origin::Project {
                 domain: "Shared", ..
             } => None,
-            Origin::Project { domain, .. } if domain != self.file.domain => {
+            Origin::Project { .. } if self.is_in_another_domain(name) => {
                 self.check_other_domain(name)
             }
             Origin::Project { layer, .. } => self.check_own_domain(name, layer),
@@ -97,12 +108,8 @@ impl Checker<'_> {
     }
 
     fn check_guard(&self, name: &str) -> Option<Violation> {
-        let is_in_another_domain = matches!(
-            Origin::of(name),
-            Origin::Project { domain, .. } if domain != self.file.domain
-        );
         // Only the guard of another domain has an exception to the rules of the layers.
-        let forbidden = (!is_in_another_domain)
+        let forbidden = (!self.is_in_another_domain(name))
             .then(|| self.check_dependency(name))
             .flatten();
 
@@ -113,6 +120,19 @@ impl Checker<'_> {
         let is_allowed = self.file.is_notification() && self.classes.is_channel_message(name);
 
         (!is_allowed).then(|| Violation::other_domain(&self.file.domain, name))
+    }
+
+    fn can_accept(&self, name: &str) -> bool {
+        self.file.layer == Layer::EntryPoints
+            && !self.is_in_another_domain(name)
+            && self.classes.is_callers(name)
+    }
+
+    fn is_in_another_domain(&self, name: &str) -> bool {
+        matches!(
+            Origin::of(name),
+            Origin::Project { domain, .. } if domain != self.file.domain
+        )
     }
 
     fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {

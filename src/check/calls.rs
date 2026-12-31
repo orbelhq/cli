@@ -1,6 +1,6 @@
 use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name, StaticMethodCallExpr};
 
-use crate::check::php_code::{FieldCall, ReferenceKind, Route};
+use crate::check::php_code::{FieldCall, ReferenceKind, Route, RouteClass};
 use crate::check::{clock, input_output, literals};
 
 /// Without arguments, the code only names the function, like `time(...)`.
@@ -120,8 +120,17 @@ fn known_text(argument: &Arg) -> Option<String> {
     Some(literals::text_of_pieces(&pieces)).filter(|text| !text.contains(literals::UNKNOWN))
 }
 
-pub(crate) fn adds_a_guard(method: &Expr) -> bool {
-    matches!(&method.kind, ExprKind::Identifier(name) if name.eq_ignore_ascii_case("guard"))
+/// What the class that this method receives is for a route.
+pub(crate) fn role_in_a_route(method: &Expr) -> Option<fn(String) -> RouteClass> {
+    let ExprKind::Identifier(name) = &method.kind else {
+        return None;
+    };
+
+    match name.to_ascii_lowercase().as_str() {
+        "guard" => Some(RouteClass::Guard),
+        "accepts" => Some(RouteClass::Callers),
+        _ => None,
+    }
 }
 
 /// The class of `TeamOnly::class`.

@@ -4,7 +4,7 @@ use php_ast::owned::visitor::OwnedVisitor;
 use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name, StaticMethodCallExpr};
 
 use crate::check::calls;
-use crate::check::php_code::ReferenceKind;
+use crate::check::php_code::{ReferenceKind, RouteClass};
 use crate::check::reference_collector::{ReferenceCollector, VisitResult};
 
 impl ReferenceCollector<'_> {
@@ -16,13 +16,10 @@ impl ReferenceCollector<'_> {
             self.add(call.method.span, kind);
         }
 
-        let adds_a_guard = calls::adds_a_guard(&call.method);
-        call.args.iter().try_for_each(|argument| {
-            if adds_a_guard {
-                self.guard(argument)
-            } else {
-                self.visit_arg(argument)
-            }
+        let role = calls::role_in_a_route(&call.method);
+        call.args.iter().try_for_each(|argument| match role {
+            Some(role) => self.class_of_route(argument, role),
+            None => self.visit_arg(argument),
         })
     }
 
@@ -50,15 +47,15 @@ impl ReferenceCollector<'_> {
         }
     }
 
-    fn guard(&mut self, argument: &Arg) -> VisitResult {
-        let guard = argument
+    fn class_of_route(&mut self, argument: &Arg, role: fn(String) -> RouteClass) -> VisitResult {
+        let class = argument
             .value()
             .and_then(calls::named_class)
             .and_then(|name| Some((name.span, self.scope.class(name)?)));
 
-        match guard {
+        match class {
             Some((span, class)) => {
-                self.add(span, ReferenceKind::Guard(class));
+                self.add(span, ReferenceKind::OfRoute(role(class)));
                 ControlFlow::Continue(())
             }
             None => self.visit_arg(argument),
