@@ -51,6 +51,7 @@ fn writes_one_test_that_accepts_and_one_that_refuses() {
 
     let test = project.read(TEST);
     assert!(test.contains("namespace App\\Tests\\Invoices\\Domain;"));
+    assert!(test.contains("final class InvoiceAlreadyPaidTest extends TestCase"));
     for side in ["Accepts", "Rejects"] {
         let name = format!("public function testInvoiceAlreadyPaid{side}(): void");
         assert!(test.contains(&name), "{test}");
@@ -117,6 +118,9 @@ fn refuses_what_cannot_be_a_code() {
     let (code, answer) = refused(&project, SENTENCE, "invoice_data");
     assert_eq!(code, 2, "{answer}");
     assert!(answer.contains("The word Data does not say what is refused."));
+    let (code, answer) = refused(&project, SENTENCE, "read_only");
+    assert_eq!(code, 2, "{answer}");
+    assert!(answer.contains("PHP keeps the word ReadOnly for itself"));
 }
 
 #[test]

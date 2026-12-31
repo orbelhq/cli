@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use super::changes::Changes;
 use super::domain_files::DomainFiles;
-use super::forbidden_names::refuse_an_empty_word;
+use super::forbidden_names::refuse_a_wrong_class;
 use super::taken_names;
 use super::words::{self, Words};
 use crate::failure::Failure;
@@ -30,7 +30,7 @@ pub(super) fn make(
 ) -> Result<String, Failure> {
     refuse_the_sentence(rule.sentence)?;
     let class = class_of(rule.code)?;
-    refuse_an_empty_word(&class, "what is refused")?;
+    refuse_a_wrong_class(&class, "what is refused")?;
     taken_names::refuse_a_class(project, &class)?;
 
     let refusal = NewRefusal {
