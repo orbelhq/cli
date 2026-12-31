@@ -1,27 +1,24 @@
-use std::collections::BTreeMap;
 use std::fs;
 use std::io::ErrorKind;
 
-use super::domain_name::{DomainName, USERS};
+use super::domain_name::DomainName;
 use super::migrations::Migrations;
+use super::new_users::NewUsers;
 use crate::composer;
 use crate::failure::Failure;
-use crate::file;
 use crate::folder::Folder;
 use crate::project::Project;
 
-const PACKAGE: &str = "orbel/auth";
+pub(super) const PACKAGE: &str = "orbel/auth";
 /// Each project that signs its users in has this file, and only one domain has it.
 const SIGN_IN_METHODS: &str = "EntryPoints/SignInMethods.php";
-const USERS_TABLE: &str = "users";
-const CODES_TABLE: &str = "otps";
-const CORE_TABLES: [&str; 6] = [
+const PACKAGE_TABLES: [&str; 2] = ["users", "otps"];
+const SESSION_TABLES: [&str; 5] = [
     "user_sessions",
     "session_revocations",
     "session_store",
     "pending_sign_ins",
     "mfa_enrollments",
-    "background_jobs",
 ];
 const NEXT_STEPS: &str = "\
 Now start the project, then create the first user. Its temporary password is shown once.
@@ -34,13 +31,20 @@ pub(super) fn add(project: &Project, domain: &DomainName) -> Result<String, Fail
     let migrations = Migrations::new(project);
     refuse_a_second_domain(project)?;
     refuse_existing_folders(project, domain)?;
-    migrations.refuse_existing(USERS_TABLE)?;
+    for table in PACKAGE_TABLES.iter().chain(&SESSION_TABLES) {
+        migrations.refuse_existing(table)?;
+    }
+    let mut tables = migrations.prepare_missing(&SESSION_TABLES)?;
+    tables.extend(migrations.prepare_missing(&["background_jobs"])?);
 
     if !project.has_installed(PACKAGE)? {
         composer::require(project, PACKAGE)?;
     }
 
-    write(project, domain)
+    let users = NewUsers::read(project, domain, tables)?;
+    users.write()?;
+
+    Ok(users.answer() + NEXT_STEPS)
 }
 
 fn refuse_a_second_domain(project: &Project) -> Result<(), Failure> {
@@ -83,56 +87,4 @@ fn refuse_existing_folders(project: &Project, domain: &DomainName) -> Result<(),
     }
 
     Ok(())
-}
-
-fn write(project: &Project, domain: &DomainName) -> Result<String, Failure> {
-    let migrations = Migrations::new(project);
-    let files = files_of_the_domain(project, domain)?;
-    let mut tables = vec![migrations.prepare_with(
-        USERS_TABLE,
-        project.stub(PACKAGE, "stubs/project/migrations/create_users.sql")?,
-    )?];
-    if migrations.file_that_creates(CODES_TABLE)?.is_none() {
-        let text = project.stub(PACKAGE, "stubs/create_otps.sql")?;
-        tables.push(migrations.prepare_with(CODES_TABLE, text)?);
-    }
-    tables.extend(migrations.prepare_missing(&CORE_TABLES)?);
-
-    let mut answer = format!(
-        "src/{domain} and tests/{domain} are written: your users, their roles and their sign in.\n"
-    );
-    for table in tables {
-        answer += &table.write()?;
-    }
-    for (name, text) in files {
-        Folder::new(&project.root).write(&name, &text)?;
-    }
-
-    Ok(answer + NEXT_STEPS)
-}
-
-fn files_of_the_domain(
-    project: &Project,
-    domain: &DomainName,
-) -> Result<BTreeMap<String, String>, Failure> {
-    let delivered = project.package_folder(PACKAGE).join("stubs/project");
-    let mut files = BTreeMap::new();
-
-    for parent in ["tests", "src"] {
-        let folder = delivered.join(parent).join(USERS);
-        file::read_below(&folder, &format!("{parent}/{domain}/"), &mut files)?;
-    }
-
-    Ok(files
-        .into_iter()
-        .map(|(name, text)| (name, in_the_namespace_of(domain, &text)))
-        .collect())
-}
-
-fn in_the_namespace_of(domain: &DomainName, text: &str) -> String {
-    text.replace(&format!("App\\{USERS}"), &format!("App\\{domain}"))
-        .replace(
-            &format!("App\\Tests\\{USERS}"),
-            &format!("App\\Tests\\{domain}"),
-        )
 }

@@ -3,6 +3,8 @@ use std::fmt::{self, Display};
 use crate::failure::Failure;
 
 pub(super) const USERS: &str = "Users";
+/// It holds the values that several domains share.
+const SHARED: &str = "Shared";
 
 /// The name of a folder of `src/`, and of a part of a namespace.
 #[derive(Debug)]
@@ -15,7 +17,8 @@ impl DomainName {
 
     pub(super) fn parse(name: &str) -> Result<Self, Failure> {
         let is_accepted = name.starts_with(|first: char| first.is_ascii_uppercase())
-            && name.bytes().all(|letter| letter.is_ascii_alphanumeric());
+            && name.bytes().all(|letter| letter.is_ascii_alphanumeric())
+            && name != SHARED;
 
         if is_accepted {
             return Ok(Self(name.to_owned()));

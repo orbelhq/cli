@@ -51,7 +51,9 @@ pub(crate) fn read_below(
         if entry.path().is_dir() {
             read_below(&entry.path(), &format!("{path}/"), files)?;
         } else {
-            let text = fs::read_to_string(entry.path()).map_err(read_failure())?;
+            let file = entry.path();
+            let text = fs::read_to_string(&file)
+                .map_err(Failure::during(format!("Cannot read {}", file.display())))?;
             files.insert(path, text);
         }
     }

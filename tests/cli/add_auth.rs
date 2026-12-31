@@ -109,15 +109,38 @@ fn keeps_the_tables_that_the_project_already_has() {
 #[test]
 fn does_not_install_the_package_twice() {
     let project = project();
-    assert!(
-        project
-            .in_the_project("composer", &[])
-            .status()
-            .unwrap()
-            .success()
-    );
+    let installed = project.in_the_project("composer", &[]).status();
+    assert!(installed.unwrap().success());
 
     assert_eq!(add(&project, &["auth"]).0, 0);
 
     assert_eq!(project.read("composer.log").lines().count(), 1);
+}
+
+#[test]
+fn installs_a_package_that_is_only_half_there() {
+    let folder_only = project();
+    folder_only.write("vendor/orbel/auth/README.md", "Old.");
+    let line_only = project();
+    line_only.write(
+        "composer.json",
+        r#"{"require": {"orbel/framework": "4", "orbel/auth": "4"}}"#,
+    );
+
+    for project in [folder_only, line_only] {
+        add(&project, &["auth"]);
+
+        assert_eq!(project.read("composer.log").lines().count(), 1);
+    }
+}
+
+#[test]
+fn works_from_a_folder_of_the_project() {
+    let project = project();
+    let mut command = project.orbel(&["add", "auth"]);
+
+    let status = command.current_dir(project.path("src/Orders")).status();
+
+    assert!(status.unwrap().success());
+    assert!(project.path("src/Users/Domain/User.php").exists());
 }

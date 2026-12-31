@@ -111,12 +111,25 @@ pub(super) struct NewMigration<'project> {
 
 impl NewMigration<'_> {
     pub(super) fn write(&self) -> Result<String, Failure> {
-        Folder::new(&self.project.root).write(&self.file, &self.text)?;
+        self.create()?;
 
-        Ok(format!(
-            "{} is written. orbel start creates its table.\n",
-            self.file
-        ))
+        Ok(self.answer())
+    }
+
+    pub(super) fn create(&self) -> Result<(), Failure> {
+        Folder::new(&self.project.root).write(&self.file, &self.text)
+    }
+
+    pub(super) fn answer(&self) -> String {
+        format!("{} is written. orbel start creates its table.\n", self.file)
+    }
+
+    pub(super) fn delete(&self) -> Result<(), Failure> {
+        if self.project.root.join(&self.file).exists() {
+            return Folder::new(&self.project.root).delete(&self.file);
+        }
+
+        Ok(())
     }
 }
 

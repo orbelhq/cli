@@ -2,6 +2,7 @@ mod api_keys;
 mod auth;
 mod domain_name;
 mod migrations;
+mod new_users;
 mod setting_files;
 mod store;
 

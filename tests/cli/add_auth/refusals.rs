@@ -1,3 +1,4 @@
+use std::fs;
 use std::os::unix::fs::symlink;
 
 use super::{project, tables};
@@ -39,28 +40,66 @@ fn never_writes_in_a_folder_that_exists() {
 
 #[test]
 fn never_writes_through_a_link() {
-    let project = project();
-    let elsewhere = Sandbox::with_program("4.0.0", "");
-    symlink(&elsewhere.root, project.path("tests")).unwrap();
+    for (link, refusal) in [
+        ("tests", "tests/Users is a link, so it stays as it is."),
+        ("migrations", "migrations is a link, so it stays as it is."),
+    ] {
+        let project = project();
+        let elsewhere = Sandbox::with_program("4.0.0", "");
+        symlink(&elsewhere.root, project.path(link)).unwrap();
 
-    let (code, answer) = add(&project, &["auth"]);
+        let (code, answer) = add(&project, &["auth"]);
 
-    assert_eq!(code, 1);
-    assert!(answer.contains("tests/Users is a link, so it stays as it is."));
-    assert!(!elsewhere.path("Users").exists());
-    assert_nothing_is_written(&project);
+        assert_eq!(code, 1);
+        assert!(answer.contains(refusal), "{answer}");
+        assert!(!elsewhere.path("Users").exists());
+        assert_nothing_is_written(&project);
+    }
 }
 
 #[test]
-fn never_takes_the_table_of_other_users() {
+fn never_takes_a_table_that_exists() {
+    for table in ["users", "otps", "user_sessions"] {
+        let project = project();
+        let mine = format!("migrations/create_{table}.sql");
+        project.write(&mine, "-- Mine.");
+
+        let (code, answer) = add(&project, &["auth"]);
+
+        assert_eq!(code, 1);
+        assert!(answer.contains(&format!("The table {table} is already in {mine}")));
+        assert_nothing_is_written(&project);
+    }
+}
+
+#[test]
+fn leaves_nothing_behind_when_it_cannot_write_everything() {
     let project = project();
-    project.write("migrations/create_users.sql", "-- Mine.");
+    project.write("tests", "Not a folder.");
 
     let (code, answer) = add(&project, &["auth"]);
 
     assert_eq!(code, 1);
-    assert!(answer.contains("The table users is already in migrations/create_users.sql"));
-    assert_nothing_is_written(&project);
+    assert!(
+        answer.contains("Cannot write tests/Users/UserTest.php"),
+        "{answer}"
+    );
+    assert_eq!(tables(&project), Vec::<String>::new());
+    assert!(!project.path("src/Users").exists());
+    assert!(project.path("src/Orders/Domain/Order.php").exists());
+
+    fs::remove_file(project.path("tests")).unwrap();
+    assert_eq!(add(&project, &["auth"]).0, 0);
+}
+
+#[test]
+fn refuses_an_option_that_it_does_not_know() {
+    for options in [["auth", "--name"].as_slice(), &["auth", "--domain"]] {
+        let project = project();
+
+        assert_eq!(add(&project, options).0, 2);
+        assert_nothing_is_written(&project);
+    }
 }
 
 #[test]
