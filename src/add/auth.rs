@@ -1,10 +1,10 @@
-mod copied_code;
 mod countries;
 mod domain_name;
 mod end_of_file;
 mod new_methods;
 mod new_users;
 mod options;
+mod package;
 mod package_tables;
 mod requested_methods;
 mod sign_in_method;
@@ -14,20 +14,20 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 
-use copied_code::CopiedCode;
 use domain_name::DomainName;
 use new_methods::NewMethods;
 use new_users::NewUsers;
 use options::Options;
+use package::{Package, PackageCode};
 use requested_methods::RequestedMethods;
 use sign_in_method::SignInMethod;
 use sign_in_methods_file::SignInMethodsFile;
 
 use super::migrations::{Migrations, MissingTables};
-use crate::composer;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
+use crate::project::copied_code::CopiedCode;
 
 const PACKAGE: &str = "orbel/auth";
 const TABLES_OF_THE_CORE: [&str; 6] = [
@@ -46,28 +46,43 @@ orbel run CreateUser email=you@example.com role=admin
 
 /// `None` when the options are not written as the help says.
 pub(super) fn add(project: &Project, options: &[OsString]) -> Result<Option<String>, Failure> {
-    let Some(Options { domain, methods }) = Options::parse(options)? else {
+    let Some(Options {
+        domain,
+        methods,
+        code,
+    }) = Options::parse(options)?
+    else {
         return Ok(None);
     };
+    let package = Package { project, code };
+    package.refuse()?;
     let Some(existing) = domain_of_the_users(project)? else {
         let domain = domain.unwrap_or_else(DomainName::of_the_users);
 
-        return add_users(project, &domain, methods).map(Some);
+        return add_users(&package, &domain, methods).map(Some);
     };
     let is_the_same = domain.is_none_or(|domain| domain.to_string() == existing);
 
-    if methods.methods.is_empty() || !is_the_same {
+    let has_no_method = methods.methods.is_empty();
+
+    if !is_the_same || (has_no_method && code == PackageCode::InVendor) {
         return Err(already_in(&existing));
     }
+    if has_no_method {
+        package.install()?;
 
-    add_methods(project, &existing, methods).map(Some)
+        return package.copy().map(Some);
+    }
+
+    add_methods(&package, &existing, methods).map(Some)
 }
 
 fn add_methods(
-    project: &Project,
+    package: &Package<'_>,
     domain: &str,
     mut requested: RequestedMethods,
 ) -> Result<String, Failure> {
+    let project = package.project;
     let file = SignInMethodsFile::read(project, domain)?;
     Migrations::new(project).refuse_a_link()?;
     refuse_what_is_there(project, &file, &requested)?;
@@ -76,10 +91,14 @@ fn add_methods(
         requested = requested.with_countries()?;
     }
     file.with(&requested)?;
-    install(project)?;
+    package.install()?;
 
+    NewMethods::read(project, domain, &requested)?;
+    let copied = package.copy()?;
+
+    // Composer takes time, and the project can change meanwhile.
     let new = NewMethods::read(project, domain, &requested)?;
-    let answer = new.answer();
+    let answer = new.answer() + &copied;
     new.write()?;
 
     Ok(answer)
@@ -103,29 +122,22 @@ fn refuse_what_is_there(
 }
 
 fn add_users(
-    project: &Project,
+    package: &Package<'_>,
     domain: &DomainName,
     requested: RequestedMethods,
 ) -> Result<String, Failure> {
+    let project = package.project;
     prepare_the_tables_of_the_core(project, domain)?;
     let requested = requested.with_countries()?;
-    install(project)?;
+    package.install()?;
 
     // Composer takes time, and the project can change meanwhile.
     let tables = prepare_the_tables_of_the_core(project, domain)?;
     let users = NewUsers::read(project, domain, &requested, tables)?;
-    let answer = users.answer() + NEXT_STEPS;
+    let answer = users.answer() + &package.copy()? + NEXT_STEPS;
     users.write()?;
 
     Ok(answer)
-}
-
-fn install(project: &Project) -> Result<(), Failure> {
-    if project.has_installed(PACKAGE)? {
-        return Ok(());
-    }
-
-    composer::require(project, PACKAGE)
 }
 
 /// Every refusal is here, before Composer changes the project.
@@ -135,7 +147,7 @@ fn prepare_the_tables_of_the_core<'project>(
 ) -> Result<MissingTables<'project>, Failure> {
     domain_of_the_users(project)?.map_or(Ok(()), |existing| Err(already_in(&existing)))?;
     refuse_existing_folders(project, domain)?;
-    CopiedCode::read(project)?;
+    CopiedCode::read(&project.root)?;
     let migrations = Migrations::new(project);
     migrations.refuse_a_link()?;
 

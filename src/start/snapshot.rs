@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 use std::{fs, io};
 
+use crate::project::copied_code::{PACKAGES, is_left_alone};
+
 const WATCHED_PATHS: [&str; 6] = [
     "src",
     "migrations",
@@ -24,11 +26,35 @@ impl Snapshot {
             // A file that goes away during the reading counts as a change.
             files.extend(files_in(&root.join(name)).unwrap_or_default());
         }
+        for path in paths_in_production(&root.join(PACKAGES)).unwrap_or_default() {
+            files.extend(files_in(&path).unwrap_or_default());
+        }
 
         files.sort();
 
         Self { files }
     }
+}
+
+fn paths_in_production(packages: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut paths = Vec::new();
+
+    for package in fs::read_dir(packages)? {
+        let Ok(entries) = fs::read_dir(package?.path()) else {
+            continue;
+        };
+        let entries = entries.collect::<io::Result<Vec<_>>>()?.into_iter();
+        let in_production = entries.filter(|entry| {
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+
+            !name.starts_with('.') && !is_left_alone(&name)
+        });
+
+        paths.extend(in_production.map(|entry| entry.path()));
+    }
+
+    Ok(paths)
 }
 
 fn files_in(path: &Path) -> io::Result<Vec<(PathBuf, SystemTime, u64)>> {
@@ -76,5 +102,24 @@ mod tests {
         assert!(added != changed);
         assert!(changed == changed && Snapshot::take(&root) == empty);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn follows_a_copied_package_without_its_tests() {
+        let root = std::env::temp_dir().join(format!("orbel-packages-{}", std::process::id()));
+        fs::create_dir_all(root.join("packages/auth/src")).unwrap();
+        fs::create_dir_all(root.join("packages/auth/tests")).unwrap();
+        fs::write(root.join("packages/README.md"), "").unwrap();
+
+        let before = Snapshot::take(&root);
+        fs::write(root.join("packages/auth/tests/OtpTest.php"), "").unwrap();
+        fs::write(root.join("packages/auth/.phpunit.cache"), "").unwrap();
+        let tested = Snapshot::take(&root);
+        fs::write(root.join("packages/auth/src/Otp.php"), "").unwrap();
+        let changed = Snapshot::take(&root);
+
+        fs::remove_dir_all(&root).unwrap();
+        assert!(before == tested);
+        assert!(tested != changed);
     }
 }

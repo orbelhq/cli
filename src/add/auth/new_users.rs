@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use super::copied_code::{CopiedCode, FILE, Origin};
 use super::domain_name::{DomainName, USERS};
 use super::requested_methods::RequestedMethods;
 use super::sign_in_methods_file::{self, SignInMethodsFile};
@@ -10,6 +9,7 @@ use crate::add::prepared_files::PreparedFiles;
 use crate::failure::Failure;
 use crate::file;
 use crate::project::Project;
+use crate::project::copied_code::{CopiedCode, FILE, Origin};
 
 /// What the package delivers, once it belongs to the project.
 pub(super) struct NewUsers<'project> {
@@ -20,7 +20,6 @@ pub(super) struct NewUsers<'project> {
     sign_in_methods: String,
     tables: MissingTables<'project>,
     origin: Origin,
-    copied_code: String,
 }
 
 impl<'project> NewUsers<'project> {
@@ -45,7 +44,6 @@ impl<'project> NewUsers<'project> {
 
         Ok(Self {
             project,
-            copied_code: CopiedCode::read(project)?.with(&source, &origin),
             source,
             origin,
             tests: format!("tests/{domain}"),
@@ -68,12 +66,14 @@ impl<'project> NewUsers<'project> {
     }
 
     pub(super) fn write(self) -> Result<(), Failure> {
+        let root = &self.project.root;
+        let copied_code = CopiedCode::read(root)?.with(&self.source, &self.origin);
         let mut files = self.files;
         let mut places = self.tables.move_into(&mut files);
         places.extend([self.source, self.tests]);
-        files.insert(FILE.to_owned(), self.copied_code);
+        files.insert(FILE.to_owned(), copied_code);
 
-        PreparedFiles::write(&self.project.root, &files)?.move_to(&places, FILE)
+        PreparedFiles::write(root, &files)?.move_to(&places, FILE)
     }
 }
 

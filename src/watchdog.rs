@@ -1,3 +1,5 @@
+pub(crate) mod interruption;
+
 use std::io::Write;
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, Stdio};

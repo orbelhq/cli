@@ -1,19 +1,27 @@
+use std::path::Path;
+
 use serde_json::{Map, Value, json};
 
+use super::Project;
 use crate::failure::Failure;
 use crate::folder::Folder;
-use crate::project::Project;
 
-pub(super) const FILE: &str = "copied-code.json";
+pub(crate) const FILE: &str = "copied-code.json";
+pub(crate) const PACKAGES: &str = "packages";
+
+/// Production never runs these folders of a copied package.
+pub(crate) fn is_left_alone(folder: &str) -> bool {
+    matches!(folder, "tests" | "vendor")
+}
 
 /// The corrections of a package no longer reach the code that the project copied from it.
-pub(super) struct CopiedCode {
+pub(crate) struct CopiedCode {
     copies: Map<String, Value>,
 }
 
 impl CopiedCode {
-    pub(super) fn read(project: &Project) -> Result<Self, Failure> {
-        let folder = Folder::new(&project.root);
+    pub(crate) fn read(root: &Path) -> Result<Self, Failure> {
+        let folder = Folder::new(root);
 
         if folder.may_lead_outside(FILE) {
             return Err(Failure::refused(format!(
@@ -28,7 +36,11 @@ impl CopiedCode {
         Ok(Self { copies })
     }
 
-    pub(super) fn with(mut self, folder: &str, origin: &Origin) -> String {
+    pub(crate) fn names(&self, folder: &str) -> bool {
+        self.copies.contains_key(folder)
+    }
+
+    pub(crate) fn with(mut self, folder: &str, origin: &Origin) -> String {
         self.copies.insert(
             folder.to_owned(),
             json!({"package": origin.package, "version": origin.version}),
@@ -38,13 +50,13 @@ impl CopiedCode {
     }
 }
 
-pub(super) struct Origin {
-    pub(super) package: &'static str,
-    pub(super) version: String,
+pub(crate) struct Origin {
+    pub(crate) package: &'static str,
+    pub(crate) version: String,
 }
 
 impl Origin {
-    pub(super) fn of(package: &'static str, project: &Project) -> Result<Self, Failure> {
+    pub(crate) fn of(package: &'static str, project: &Project) -> Result<Self, Failure> {
         let version = project.installed_version(package)?;
 
         Ok(Self {
@@ -53,7 +65,7 @@ impl Origin {
         })
     }
 
-    pub(super) fn answer(&self, folder: &str) -> String {
+    pub(crate) fn answer(&self, folder: &str) -> String {
         let Self { package, version } = self;
 
         format!("{FILE} is written: {folder} comes from {package} {version}.\n")

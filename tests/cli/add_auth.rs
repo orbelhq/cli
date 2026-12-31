@@ -1,3 +1,5 @@
+mod copy;
+mod copy_failures;
 mod failures;
 mod methods;
 mod refusals;
