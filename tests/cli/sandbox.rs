@@ -84,6 +84,17 @@ impl Sandbox {
         fs::read_to_string(self.path(name)).unwrap_or_default()
     }
 
+    pub(crate) fn migrations(&self) -> Vec<String> {
+        let mut names: Vec<_> = fs::read_dir(self.path("migrations"))
+            .into_iter()
+            .flatten()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        names.sort();
+
+        names
+    }
+
     /// On macOS, `script` has other options, and writes `^D` when its input ends.
     pub(crate) fn screen_of_orbel(&self, command: &str) -> String {
         let program = env!("CARGO_BIN_EXE_orbel");
@@ -108,7 +119,7 @@ impl Sandbox {
         self.in_the_project(env!("CARGO_BIN_EXE_orbel"), arguments)
     }
 
-    fn in_the_project(&self, program: &str, arguments: &[&str]) -> Command {
+    pub(crate) fn in_the_project(&self, program: &str, arguments: &[&str]) -> Command {
         let path = format!(
             "{}:{}",
             self.path("vendor/bin").display(),

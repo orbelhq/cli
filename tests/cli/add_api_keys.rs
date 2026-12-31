@@ -1,5 +1,3 @@
-use std::fs;
-
 use crate::add_store::{EXAMPLE, add};
 use crate::sandbox::Sandbox;
 
@@ -19,19 +17,8 @@ fn project() -> Sandbox {
     project
 }
 
-fn migrations(project: &Sandbox) -> Vec<String> {
-    let mut names: Vec<_> = fs::read_dir(project.path("migrations"))
-        .into_iter()
-        .flatten()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
-    names.sort();
-
-    names
-}
-
 fn assert_has_both_tables(project: &Sandbox) {
-    let names = migrations(project);
+    let names = project.migrations();
 
     assert_eq!(names.len(), TABLES.len(), "{names:?}");
     for (name, table) in names.iter().zip(TABLES) {
@@ -155,7 +142,7 @@ fn writes_nothing_beside_a_prefix_that_the_core_refuses() {
         assert_eq!(code, 1);
         assert!(answer.contains(&refusal), "{answer}");
         assert_eq!(project.read(".env.example"), example);
-        assert_eq!(migrations(&project), Vec::<String>::new());
+        assert_eq!(project.migrations(), Vec::<String>::new());
     }
 }
 

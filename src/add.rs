@@ -1,10 +1,13 @@
 mod api_keys;
+mod auth;
+mod domain_name;
 mod migrations;
 mod setting_files;
 mod store;
 
 use std::ffi::OsString;
 
+use domain_name::DomainName;
 use migrations::Migrations;
 use store::{CACHE, IDEMPOTENCY, Store, StoredFeature};
 
@@ -14,6 +17,8 @@ use crate::project::Project;
 
 const USAGE: &str = "\
 Write one of these lines:
+orbel add auth
+orbel add auth --domain Members
 orbel add jobs
 orbel add feature-flags
 orbel add files
@@ -34,6 +39,7 @@ pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, F
     match name.as_ref() {
         "idempotency" => turn_on(project, &IDEMPOTENCY, options),
         "cache" => turn_on(project, &CACHE, options),
+        "auth" => add_auth(project, options),
         _ if !options.is_empty() => Err(wrong_usage()),
         "api-keys" => api_keys::turn_on(project),
         service if Service::parse(service).is_ok() => Err(Failure::WrongUsage(format!(
@@ -69,6 +75,16 @@ fn turn_on(
     feature.turn_on(project, store.ok_or_else(wrong_usage)?)
 }
 
+fn add_auth(project: &Project, options: &[OsString]) -> Result<String, Failure> {
+    let domain = match options {
+        [] => DomainName::of_the_users(),
+        [option, name] if option == "--domain" => DomainName::parse(&name.to_string_lossy())?,
+        _ => return Err(wrong_usage()),
+    };
+
+    auth::add(project, &domain)
+}
+
 fn wrong_usage() -> Failure {
     Failure::WrongUsage(USAGE.to_owned())
 }
@@ -76,11 +92,6 @@ fn wrong_usage() -> Failure {
 fn add_table(project: &Project, table: &str) -> Result<String, Failure> {
     let migrations = Migrations::new(project);
 
-    if let Some(file) = migrations.file_that_creates(table)? {
-        return Err(Failure::refused(format!(
-            "The table {table} is already in {file}, so nothing was written."
-        )));
-    }
-
+    migrations.refuse_existing(table)?;
     migrations.prepare(table)?.write()
 }

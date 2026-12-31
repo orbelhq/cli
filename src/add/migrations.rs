@@ -33,7 +33,14 @@ impl<'project> Migrations<'project> {
 
     /// The core reads the table, and the project owns the migration that creates it.
     pub(super) fn prepare(&self, table: &str) -> Result<NewMigration<'project>, Failure> {
-        let text = self.project.migration_stub(table)?;
+        self.prepare_with(table, self.project.migration_stub(table)?)
+    }
+
+    pub(super) fn prepare_with(
+        &self,
+        table: &str,
+        text: String,
+    ) -> Result<NewMigration<'project>, Failure> {
         let folder = self.folder();
 
         if Folder::new(&self.project.root).may_lead_outside(&folder) {
@@ -49,6 +56,29 @@ impl<'project> Migrations<'project> {
                 date(OffsetDateTime::now_utc())
             ),
             text,
+        })
+    }
+
+    pub(super) fn prepare_missing(
+        &self,
+        tables: &[&str],
+    ) -> Result<Vec<NewMigration<'project>>, Failure> {
+        let mut missing = Vec::new();
+
+        for table in tables {
+            if self.file_that_creates(table)?.is_none() {
+                missing.push(self.prepare(table)?);
+            }
+        }
+
+        Ok(missing)
+    }
+
+    pub(super) fn refuse_existing(&self, table: &str) -> Result<(), Failure> {
+        self.file_that_creates(table)?.map_or(Ok(()), |file| {
+            Err(Failure::refused(format!(
+                "The table {table} is already in {file}, so nothing was written."
+            )))
         })
     }
 
