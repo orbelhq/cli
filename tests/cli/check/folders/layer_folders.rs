@@ -23,8 +23,8 @@ fn lets_a_project_arrange_the_inside_of_a_layer() {
          final class ParcelLost extends \\Orbel\\Domain\\Error\\Missing {}",
     );
     shop.write(
-        "src/Orders/EntryPoints/Checkout/CheckoutRoutes.php",
-        "<?php",
+        "src/Orders/EntryPoints/Checkout/CheckoutListeners.php",
+        "<?php Orbel\\Jobs\\Listen::to('OrderPlaced', App\\Orders\\Application\\ShipOrder::class);",
     );
     shop.write("src/Notifications/Infrastructure/Sms/Channels.php", "<?php");
 

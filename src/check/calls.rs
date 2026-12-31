@@ -1,7 +1,7 @@
 use php_ast::owned::{Arg, Expr, ExprKind, MethodCallExpr, Name, StaticMethodCallExpr};
 
 use crate::check::php_code::{FieldCall, ReferenceKind, Route, RouteClass};
-use crate::check::{clock, input_output, literals};
+use crate::check::{clock, events, input_output, literals};
 
 /// Without arguments, the code only names the function, like `time(...)`.
 pub(crate) fn function_reference(
@@ -86,7 +86,7 @@ pub(crate) fn route(class: &str, call: &StaticMethodCallExpr) -> Option<Referenc
     };
 
     (class == "Orbel\\Routing\\Route")
-        .then(|| path_of(&call.args))
+        .then(|| text_named("path", &call.args))
         .flatten()
         .map(|path| {
             ReferenceKind::Route(Route {
@@ -96,15 +96,26 @@ pub(crate) fn route(class: &str, call: &StaticMethodCallExpr) -> Option<Referenc
         })
 }
 
-/// PHP takes `path: '/v1/orders'` in any place.
-fn path_of(arguments: &[Arg]) -> Option<String> {
+pub(crate) fn listened_event(class: &str, call: &StaticMethodCallExpr) -> Option<ReferenceKind> {
+    let ExprKind::Identifier(method) = &call.method.kind else {
+        return None;
+    };
+
+    events::is_listening(class, method)
+        .then(|| text_named("event", &call.args))
+        .flatten()
+        .map(ReferenceKind::ListenedEvent)
+}
+
+/// PHP takes `path: '/v1/orders'` in any place, and the first argument without a name.
+fn text_named(name: &str, arguments: &[Arg]) -> Option<String> {
     arguments
         .iter()
         .find(|argument| {
             argument
                 .name
                 .as_ref()
-                .is_some_and(|name| name.text.as_ref() as &str == "path")
+                .is_some_and(|written| written.text.as_ref() as &str == name)
         })
         .or_else(|| arguments.first())
         .and_then(known_text)

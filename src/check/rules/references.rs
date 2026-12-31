@@ -55,7 +55,9 @@ impl Checker<'_> {
                 self.check_outside_the_infrastructure("SQL")
             }
             ReferenceKind::Route(route) => addresses::check(route),
-            ReferenceKind::FieldCall(_) | ReferenceKind::Text(_) => None,
+            ReferenceKind::FieldCall(_)
+            | ReferenceKind::ListenedEvent(_)
+            | ReferenceKind::Text(_) => None,
         }
     }
 

@@ -1,3 +1,5 @@
+mod events;
+
 use crate::check::shop::{ACTION, ENTITY, action, assert_accepted, assert_refused, entity, shop};
 
 #[test]

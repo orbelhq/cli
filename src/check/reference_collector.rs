@@ -53,7 +53,13 @@ impl OwnedVisitor for ReferenceCollector<'_> {
                 let definition = self.reader(Some(&interface.name)).interface(interface);
                 self.declare(Some(&interface.name), definition);
             }
-            StmtKind::Trait(r#trait) => self.declare(Some(&r#trait.name), Definition::default()),
+            StmtKind::Trait(r#trait) => {
+                let definition = Definition {
+                    is_trait: true,
+                    ..Definition::default()
+                };
+                self.declare(Some(&r#trait.name), definition);
+            }
             StmtKind::Enum(r#enum) => self.declare(Some(&r#enum.name), Definition::default()),
             _ => {}
         }

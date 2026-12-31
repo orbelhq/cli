@@ -28,6 +28,7 @@ impl DeclarationReader<'_> {
                 .and_then(|name| self.scope.class(name)),
             interfaces: self.complete_names(&class.implements),
             is_abstract: class.modifiers.is_abstract,
+            is_trait: false,
             has_run_method: methods(&class.body.members).any(|method| is_public(method, "run")),
             types: self.types(&class.body.members),
             lists: self.lists(&class.body.members),
