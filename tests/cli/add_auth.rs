@@ -73,6 +73,9 @@ fn installs_the_package_and_writes_the_users() {
     let mut expected = [&CORE_TABLES[..], &["otps", "users"]].concat();
     expected.sort_unstable();
     assert_eq!(tables(&project), expected);
+    let names = project.root.read_dir().unwrap();
+    let mut names = names.map(|entry| entry.unwrap().file_name());
+    assert!(!names.any(|name| name.to_string_lossy().starts_with(".orbel")));
     assert!(answer.starts_with("Installing.\nsrc/Users and tests/Users are written:"));
     assert!(answer.ends_with("orbel run CreateUser email=you@example.com role=admin\n"));
 }

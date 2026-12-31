@@ -95,5 +95,8 @@ fn add_table(project: &Project, table: &str) -> Result<String, Failure> {
     let migrations = Migrations::new(project);
 
     migrations.refuse_existing(table)?;
-    migrations.prepare(table)?.write()
+    let migration = migrations.prepare(table)?;
+    migration.write()?;
+
+    Ok(migration.answer())
 }

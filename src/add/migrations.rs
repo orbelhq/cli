@@ -37,18 +37,13 @@ impl<'project> Migrations<'project> {
     }
 
     fn prepare_with(&self, table: &str, text: String) -> Result<NewMigration<'project>, Failure> {
-        let folder = self.folder();
-
-        if Folder::new(&self.project.root).may_lead_outside(&folder) {
-            return Err(Failure::refused(format!(
-                "{folder} is a link, so it stays as it is."
-            )));
-        }
+        self.refuse_a_link()?;
 
         Ok(NewMigration {
             project: self.project,
             file: format!(
-                "{folder}/{}_create_{table}.sql",
+                "{}/{}_create_{table}.sql",
+                self.folder(),
                 date(OffsetDateTime::now_utc())
             ),
             text,
@@ -72,6 +67,18 @@ impl<'project> Migrations<'project> {
         }
 
         Ok(missing)
+    }
+
+    pub(super) fn refuse_a_link(&self) -> Result<(), Failure> {
+        let folder = self.folder();
+
+        if Folder::new(&self.project.root).may_lead_outside(&folder) {
+            return Err(Failure::refused(format!(
+                "{folder} is a link, so it stays as it is."
+            )));
+        }
+
+        Ok(())
     }
 
     pub(super) fn refuse_existing(&self, table: &str) -> Result<(), Failure> {
@@ -132,13 +139,11 @@ pub(super) struct NewMigration<'project> {
 }
 
 impl NewMigration<'_> {
-    pub(super) fn write(&self) -> Result<String, Failure> {
-        Folder::new(&self.project.root).write(&self.file, &self.text)?;
-
-        Ok(self.answer())
+    pub(super) fn write(&self) -> Result<(), Failure> {
+        Folder::new(&self.project.root).write(&self.file, &self.text)
     }
 
-    fn answer(&self) -> String {
+    pub(super) fn answer(&self) -> String {
         format!("{} is written. orbel start creates its table.\n", self.file)
     }
 }

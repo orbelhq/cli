@@ -49,9 +49,10 @@ fn prepare_the_tables_of_the_core<'project>(
 ) -> Result<MissingTables<'project>, Failure> {
     refuse_a_second_domain(project)?;
     refuse_existing_folders(project, domain)?;
+    let migrations = Migrations::new(project);
+    migrations.refuse_a_link()?;
 
-    Migrations::new(project)
-        .prepare_missing(&TABLES_OF_THE_CORE, |table| project.migration_stub(table))
+    migrations.prepare_missing(&TABLES_OF_THE_CORE, |table| project.migration_stub(table))
 }
 
 fn write(

@@ -1,6 +1,6 @@
 use std::os::unix::fs::symlink;
 
-use super::{project, tables};
+use super::{CORE_TABLES, project, tables};
 use crate::add_store::add;
 use crate::sandbox::{Sandbox, run, wait_until};
 
@@ -45,6 +45,9 @@ fn never_writes_through_a_link() {
     ] {
         let project = project();
         let elsewhere = Sandbox::with_program("4.0.0", "");
+        for table in CORE_TABLES {
+            elsewhere.write(&format!("create_{table}.sql"), "-- Mine.");
+        }
         symlink(&elsewhere.root, project.path(link)).unwrap();
 
         let (code, answer) = add(&project, &["auth"]);
