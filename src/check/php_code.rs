@@ -7,11 +7,14 @@ pub(crate) struct PhpCode {
 }
 
 impl PhpCode {
-    pub(crate) fn guards(&self) -> impl Iterator<Item = &str> {
+    /// Those that a route names in `->guard(…)` and `->accepts(…)`.
+    pub(crate) fn classes_of_routes(&self) -> impl Iterator<Item = &str> {
         self.references
             .iter()
             .filter_map(|reference| match &reference.kind {
-                ReferenceKind::Guard(name) => Some(name.as_str()),
+                ReferenceKind::OfRoute(RouteClass::Guard(name) | RouteClass::Callers(name)) => {
+                    Some(name.as_str())
+                }
                 _ => None,
             })
     }
@@ -104,14 +107,22 @@ pub(crate) enum ReferenceKind {
         class: String,
         member: String,
     },
-    /// What `->guard(…)` receives.
-    Guard(String),
+    OfRoute(RouteClass),
     FieldCall(FieldCall),
     Route(Route),
     Function(String),
     CurrentTime(String),
     Superglobal(String),
     Text(String),
+}
+
+/// The class that a route names.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum RouteClass {
+    /// What `->guard(…)` receives.
+    Guard(String),
+    /// What `->accepts(…)` receives.
+    Callers(String),
 }
 
 /// `$this->database->save('orders', $order)`.

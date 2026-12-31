@@ -73,6 +73,11 @@ impl<'code> ClassIndex<'code> {
         self.descends_from(name, "\\WebhookSignature")
     }
 
+    /// What recognizes who calls, in the way of the project.
+    pub(crate) fn is_callers(&self, name: &str) -> bool {
+        is_in(Layer::Infrastructure, name) && self.descends_from(name, "\\Http\\Server\\Callers")
+    }
+
     pub(crate) fn is_guard(&self, name: &str) -> bool {
         is_in(Layer::Application, name) && self.descends_from(name, "\\Security\\Guard")
     }

@@ -92,7 +92,11 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
 
 #[test]
 fn refuses_the_classes_near_the_words_that_the_kernel_gives_to_an_action() {
-    for class in ["Orbel\\Validation\\File", "Orbel\\SignIn\\SignInMethod"] {
+    for class in [
+        "Orbel\\Lock\\Lock",
+        "Orbel\\Validation\\File",
+        "Orbel\\SignIn\\SignInMethod",
+    ] {
         let import = format!("use {class};");
         assert_refused(ACTION, &action(&import, ""), &[class, "(S3)"]);
     }
@@ -102,10 +106,11 @@ fn refuses_the_classes_near_the_words_that_the_kernel_gives_to_an_action() {
 fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
     let import = "use Orbel\\ApiKeys\\ApiKeys;\nuse Orbel\\Application\\{Page, UnitOfWork, View};\n\
-        use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\{File, Files};\n\
+        use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\{File, FileContent, Files};\n\
         use Orbel\\SignIn\\Credentials;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Decimal\\Decimal;\n\
         use Orbel\\Observability\\Log;\nuse Orbel\\Security\\{Crypt, Password, WrongCredentials};\n\
+        use Orbel\\Security\\DecryptionFailed;\n\
         use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
     shop.write(
         ACTION,
@@ -192,25 +197,6 @@ fn lets_the_channels_name_their_providers() {
         "src/Notifications/Infrastructure/Channels.php",
         "<?php use App\\Notifications\\Infrastructure\\OrangeSms; \
          Orbel\\Notifications\\Channel::sms(OrangeSms::class);",
-    );
-
-    assert_accepted(&shop);
-}
-
-#[test]
-fn lets_a_webhook_name_its_signature() {
-    let shop = shop();
-    shop.write(
-        "src/Orders/Infrastructure/BankSignature.php",
-        "<?php namespace App\\Orders\\Infrastructure; final class BankSignature implements \
-         \\Orbel\\Webhooks\\WebhookSignature {}",
-    );
-    shop.write(
-        ROUTES,
-        &routes(
-            "use App\\Orders\\Infrastructure\\BankSignature;\n\
-        $webhook->signedBy(BankSignature::class);",
-        ),
     );
 
     assert_accepted(&shop);
