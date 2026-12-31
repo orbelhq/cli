@@ -28,7 +28,7 @@ fn lets_a_route_name_the_callers_that_it_accepts() {
     for (import, class) in [
         (IMPORT, "BadgeCallers"),
         ("", "\\App\\Orders\\Infrastructure\\BadgeCallers"),
-        ("use Orbel\\ApiKeys\\ApiKeys;", "ApiKeys"),
+        ("use Orbel\\Security\\ApiKeys\\ApiKeys;", "ApiKeys"),
     ] {
         let shop = shop_with_callers("Orders", "implements Callers");
         shop.write(ROUTES, &accepting_route(import, class));
