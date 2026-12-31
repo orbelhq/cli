@@ -102,6 +102,11 @@ impl SourceFile {
             .starts_with(&format!("src/{}/Domain/Errors/", self.domain))
     }
 
+    pub(crate) fn is_among_the_events(&self) -> bool {
+        self.path
+            .starts_with(&format!("src/{}/Domain/Events/", self.domain))
+    }
+
     pub(crate) fn is_notification(&self) -> bool {
         self.layer == Layer::Application && self.path.ends_with("Notification.php")
     }

@@ -1,6 +1,7 @@
 mod calls;
 mod class_index;
 mod clock;
+mod events;
 mod input_output;
 mod literals;
 pub(crate) mod name_scope;
@@ -70,6 +71,7 @@ pub(crate) fn layers(project: &Project) -> Result<&'static str, Failure> {
         diagnostics.extend(rules::check(file, code, &classes));
     }
 
+    diagnostics.extend(events::check(&files));
     diagnostics.extend(tables::check(&project.root, &files, &classes)?);
 
     if diagnostics.is_empty() {

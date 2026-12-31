@@ -27,6 +27,10 @@ fn writes_the_event_with_its_identifier() {
          public function __construct(\n        public InvoiceId $invoiceId,\n    ) {}\n}\n"
     );
     assert_eq!(project.read(ENTITY), entity);
+    project.write(
+        "src/Invoices/EntryPoints/InvoiceListeners.php",
+        "<?php Orbel\\Jobs\\Listen::to('InvoiceCancelled', 'Any');",
+    );
     assert_check_accepts(&project);
 }
 

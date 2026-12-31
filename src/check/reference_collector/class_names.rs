@@ -25,7 +25,7 @@ impl ReferenceCollector<'_> {
 
     pub(super) fn static_method_call(&mut self, call: &StaticMethodCallExpr) -> VisitResult {
         self.date(&call.class, Some(&call.method), &call.args);
-        self.route(call);
+        self.declared_in_the_entry_points(call);
         self.class_member(&call.class, &call.method)?;
 
         call.args
@@ -33,16 +33,14 @@ impl ReferenceCollector<'_> {
             .try_for_each(|argument| self.visit_arg(argument))
     }
 
-    fn route(&mut self, call: &StaticMethodCallExpr) {
+    fn declared_in_the_entry_points(&mut self, call: &StaticMethodCallExpr) {
         let ExprKind::Name(name) = &call.class.kind else {
             return;
         };
 
-        if let Some(kind) = self
-            .scope
-            .class(name)
-            .and_then(|class| calls::route(&class, call))
-        {
+        if let Some(kind) = self.scope.class(name).and_then(|class| {
+            calls::route(&class, call).or_else(|| calls::listened_event(&class, call))
+        }) {
             self.add(name.span, kind);
         }
     }

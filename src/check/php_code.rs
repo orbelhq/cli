@@ -63,6 +63,7 @@ pub(crate) struct Definition {
     /// Those that a class implements, or that an interface extends.
     pub(crate) interfaces: Vec<String>,
     pub(crate) is_abstract: bool,
+    pub(crate) is_trait: bool,
     pub(crate) has_run_method: bool,
     pub(crate) types: Vec<NamedType>,
     /// The fields that hold a list of objects.
@@ -113,6 +114,8 @@ pub(crate) enum ReferenceKind {
     OfRoute(RouteClass),
     FieldCall(FieldCall),
     Route(Route),
+    /// The event that `Listen::to('OrderPlaced', WriteReceipt::class)` names.
+    ListenedEvent(String),
     Function(String),
     CurrentTime(String),
     Superglobal(String),
