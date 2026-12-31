@@ -78,6 +78,7 @@ fn refuses_what_no_address_says() {
         ("getInvoiceSearch", "search"),
         ("getInvoiceList", "list"),
         ("listDeleteInvoices", "delete"),
+        ("listDeleteOldInvoices", "delete"),
     ] {
         let (code, answer) = refused(&project, name);
 
