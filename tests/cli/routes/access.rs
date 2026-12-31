@@ -2,8 +2,8 @@ use serde_json::{Value, json};
 
 use super::lines_of_an_address;
 
-const API_KEYS: &str = "Orbel\\ApiKeys\\ApiKeys";
-const SIGNED_REQUESTS: &str = "Orbel\\ApiKeys\\SignedRequests";
+const API_KEYS: &str = "Orbel\\Security\\ApiKeys\\ApiKeys";
+const SIGNED_REQUESTS: &str = "Orbel\\Security\\ApiKeys\\SignedRequests";
 const TEAM: &str = "App\\Users\\Application\\TeamOnly";
 const ADMIN: &str = "App\\Users\\Application\\AdminOnly";
 const BADGES: &str = "App\\Badges\\Infrastructure\\BadgeCallers";

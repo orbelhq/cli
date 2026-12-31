@@ -10,7 +10,7 @@ fn lets_a_webhook_name_its_signature() {
     shop.write(
         "src/Orders/Infrastructure/BankSignature.php",
         "<?php namespace App\\Orders\\Infrastructure; final class BankSignature implements \
-         \\Orbel\\Webhooks\\WebhookSignature {}",
+         \\Orbel\\Http\\Webhooks\\WebhookSignature {}",
     );
     shop.write(
         ROUTES,
