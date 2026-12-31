@@ -1,6 +1,7 @@
 //! Runs the real `orbel` on a small project whose program is a shell script.
 
 mod add;
+mod add_api_keys;
 mod add_store;
 mod add_store_server;
 mod ai;

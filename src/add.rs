@@ -1,4 +1,6 @@
+mod api_keys;
 mod migrations;
+mod setting_files;
 mod store;
 
 use std::ffi::OsString;
@@ -17,6 +19,7 @@ orbel add feature-flags
 orbel add files
 orbel add webhooks
 orbel add push
+orbel add api-keys
 orbel add idempotency
 orbel add idempotency --store redis
 orbel add cache
@@ -26,19 +29,29 @@ orbel add cache --store memcached";
 pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, Failure> {
     let (name, options) = arguments.split_first().ok_or_else(wrong_usage)?;
 
-    match name.to_string_lossy().as_ref() {
+    let name = name.to_string_lossy();
+
+    match name.as_ref() {
         "idempotency" => turn_on(project, &IDEMPOTENCY, options),
         "cache" => turn_on(project, &CACHE, options),
         _ if !options.is_empty() => Err(wrong_usage()),
-        "jobs" => add_table(project, "background_jobs"),
-        "feature-flags" => add_table(project, "feature_flags"),
-        "files" => add_table(project, "stored_files"),
-        "webhooks" => add_table(project, "received_webhooks"),
-        "push" => add_table(project, "push_devices"),
+        "api-keys" => api_keys::turn_on(project),
         service if Service::parse(service).is_ok() => Err(Failure::WrongUsage(format!(
             "{service} is a Docker service. Run: orbel docker add {service}"
         ))),
-        _ => Err(wrong_usage()),
+        feature => add_table(project, only_table_of(feature).ok_or_else(wrong_usage)?),
+    }
+}
+
+/// These features need one table, and no setting.
+fn only_table_of(feature: &str) -> Option<&'static str> {
+    match feature {
+        "jobs" => Some("background_jobs"),
+        "feature-flags" => Some("feature_flags"),
+        "files" => Some("stored_files"),
+        "webhooks" => Some("received_webhooks"),
+        "push" => Some("push_devices"),
+        _ => None,
     }
 }
 
