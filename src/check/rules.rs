@@ -1,4 +1,4 @@
-mod addresses;
+pub(crate) mod addresses;
 mod cache;
 mod class_place;
 mod entities;

@@ -1,8 +1,9 @@
+mod imports;
 mod refusals;
+mod several_aggregates;
 
 use super::invoices::{
-    CONTRACT, ROUTES, SQL, add_address, add_aggregate, assert_check_accepts, change,
-    project_with_invoices,
+    CONTRACT, ROUTES, SQL, add_address, assert_check_accepts, change, project_with_invoices,
 };
 use super::make;
 use crate::sandbox::Sandbox;
@@ -130,19 +131,6 @@ fn says_what_is_written_and_what_remains() {
 }
 
 #[test]
-fn adds_only_the_imports_that_are_missing() {
-    let project = project_with_invoices();
-    let import = "use Orbel\\Application\\PageRequest;\n";
-    change(&project, CONTRACT, [import, ""]);
-
-    make_query(&project, "listUnpaidInvoices");
-
-    for file in [CONTRACT, SQL] {
-        assert_eq!(project.read(file).matches(import).count(), 1, "{file}");
-    }
-}
-
-#[test]
 fn check_refuses_nothing_in_the_new_methods() {
     let project = project_with_invoices();
     make_query(&project, "getInvoiceHistory");
@@ -164,39 +152,6 @@ fn follows_the_words_of_the_address() {
     let routes = project.read(ROUTES);
     assert!(routes.contains("'/v2/unpaid-bills'"));
     assert!(routes.contains("'/v2/bills/{invoiceId}/history'"));
-}
-
-#[test]
-fn reads_the_longest_name() {
-    let project = project_with_invoices();
-    let address = "/v1/invoice-payments/{invoicePaymentId}";
-    add_aggregate(&project, "InvoicePayment", address);
-    for file in [
-        "Domain/{}Id",
-        "Application/{}Queries",
-        "Infrastructure/Sql{}Queries",
-    ] {
-        let place = |name| format!("src/Invoices/{}.php", file.replace("{}", name));
-        let text = project.read(&place("Invoice"));
-        project.write(
-            &place("InvoicePayment"),
-            &text
-                .replace("Invoice", "InvoicePayment")
-                .replace("App\\InvoicePayments", "App\\Invoices"),
-        );
-    }
-    let import = "use App\\Invoices\\Application\\InvoiceQueries;\n";
-    let other = "use App\\Invoices\\Application\\InvoicePaymentQueries;\n";
-    change(&project, ROUTES, [import, &format!("{other}{import}")]);
-    let before = project.read(CONTRACT);
-
-    let (code, answer) = make_query(&project, "getInvoicePaymentHistory");
-
-    assert_eq!(code, 0, "{answer}");
-    assert!(project.read(ROUTES).contains(&format!(
-        "'{address}/history', InvoicePaymentQueries::class"
-    )));
-    assert_eq!(project.read(CONTRACT), before);
 }
 
 #[test]

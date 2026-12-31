@@ -32,12 +32,14 @@ pub(super) fn refuse_what_is_there(project: &Project, place: &str) -> Result<(),
     Folder::new(&project.root).refuse_a_link(place)?;
 
     if project.root.join(place).exists() {
-        return Err(Failure::refused(format!(
-            "{place} is already there, so nothing was written."
-        )));
+        return Err(already_there(place));
     }
 
     Ok(())
+}
+
+pub(super) fn already_there(place: &str) -> Failure {
+    Failure::refused(format!("{place} is already there, so nothing was written."))
 }
 
 /// The core refuses two actions of the same name, even in two domains (L26).

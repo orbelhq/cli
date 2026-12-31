@@ -5,15 +5,8 @@ const MAX_LEVELS: usize = 2;
 
 /// The last name of a `POST` says what it does: `/v1/orders/{orderId}/ship`.
 pub(super) fn check(route: &Route) -> Option<Violation> {
-    let parts: Vec<&str> = route
-        .path
-        .split('/')
-        .filter(|part| !part.is_empty())
-        .collect();
-    let (version, resources) = match parts.as_slice() {
-        [version, resources @ ..] if is_version(version) => (format!("/{version}"), resources),
-        resources => (String::new(), resources),
-    };
+    let parts = parts(route);
+    let (version, resources) = version_and_resources(&parts);
     let levels = levels(route, resources);
     let too_many = levels
         .len()
@@ -30,6 +23,26 @@ pub(super) fn check(route: &Route) -> Option<Violation> {
         ),
         format!("Keep the last two, like {version}/{shorter}"),
     ))
+}
+
+pub(crate) fn has_too_many_levels(route: &Route) -> bool {
+    let parts = parts(route);
+    let (_, resources) = version_and_resources(&parts);
+
+    levels(route, resources).len() > MAX_LEVELS
+}
+
+fn parts(route: &Route) -> Vec<&str> {
+    let parts = route.path.split('/');
+
+    parts.filter(|part| !part.is_empty()).collect()
+}
+
+fn version_and_resources<'parts>(parts: &'parts [&str]) -> (String, &'parts [&'parts str]) {
+    match parts {
+        [version, resources @ ..] if is_version(version) => (format!("/{version}"), resources),
+        resources => (String::new(), resources),
+    }
 }
 
 /// The positions of the names.

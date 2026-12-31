@@ -70,10 +70,55 @@ fn refuses_a_name_that_says_nothing() {
     );
 }
 
+#[test]
+fn refuses_what_no_address_says() {
+    let project = project_with_invoices();
+
+    for (name, word) in [
+        ("getInvoiceSearch", "search"),
+        ("getInvoiceList", "list"),
+        ("listDeleteInvoices", "delete"),
+    ] {
+        let (code, answer) = refused(&project, name);
+
+        assert_eq!(code, 2, "{name}: {answer}");
+        let reason = format!("An address never says \"{word}\", so {name} is not written.");
+        assert!(answer.contains(&reason), "{answer}");
+    }
+}
+
+#[test]
+fn refuses_an_address_with_three_levels() {
+    let project = project_with_invoices();
+    change(&project, ROUTES, ["/v1/invoices", "/v1/me/invoices"]);
+
+    let (code, answer) = refused(&project, "getInvoiceHistory");
+
+    assert_eq!(code, 1, "{answer}");
+    let reason = "two levels at most, and /v1/me/invoices/{invoiceId}/history has more";
+    assert!(answer.contains(reason), "{answer}");
+}
+
+#[test]
+fn says_that_a_list_needs_its_view() {
+    let project = project_with_invoices();
+    fs::remove_file(project.path("src/Invoices/Application/InvoiceView.php")).unwrap();
+
+    let (code, answer) = refused(&project, "listUnpaidInvoices");
+
+    assert_eq!(code, 1, "{answer}");
+    assert!(
+        answer.contains("The method needs InvoiceView, a class of"),
+        "{answer}"
+    );
+}
+
 fn project_with_other_files() -> Sandbox {
     let project = project_with_invoices();
     add_address(&project, "/v1/invoices/{invoiceId}/notes");
-    project.write("src/Invoices/Application/InvoiceOwnerView.php", "<?php\n");
+    for view in ["InvoiceOwnerView", "Shown/InvoicePlanView"] {
+        project.write(&format!("src/Invoices/Application/{view}.php"), "<?php\n");
+    }
     project.write(
         "tests/Invoices/EntryPoints/ListLateInvoicesTest.php",
         "mine",
@@ -103,6 +148,10 @@ fn refuses_what_the_project_already_has() {
                 "already has GET /v1/invoices/{invoiceId}/notes",
             ),
             ("getInvoiceOwner", "InvoiceOwnerView.php is already there"),
+            (
+                "getInvoicePlan",
+                "Shown/InvoicePlanView.php is already there",
+            ),
             (
                 "getInvoicePlace",
                 "InvoiceQueries already has the method getInvoicePlace()",

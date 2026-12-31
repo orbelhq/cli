@@ -2,6 +2,7 @@ use super::address::Address;
 use super::domain_files::DomainFiles;
 use crate::check::parser;
 use crate::check::php_code::{PhpCode, ReferenceKind, Route, short_name};
+use crate::check::rules::addresses;
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::project::php_file::PhpFile;
@@ -84,6 +85,7 @@ impl<'domain> Routes<'domain> {
             short_name(class)
         );
 
+        refuse_too_many_levels(&path)?;
         self.refuse_the_same("GET", &path)?;
 
         Ok(NewRoute {
@@ -118,6 +120,22 @@ impl<'domain> Routes<'domain> {
                 _ => None,
             })
     }
+}
+
+fn refuse_too_many_levels(path: &str) -> Result<(), Failure> {
+    let route = Route {
+        method: "get".to_owned(),
+        path: path.to_owned(),
+    };
+
+    if addresses::has_too_many_levels(&route) {
+        return Err(Failure::refused(format!(
+            "An address has two levels at most, and {path} has more, so nothing was written. Write \
+             this method yourself, with a shorter address."
+        )));
+    }
+
+    Ok(())
 }
 
 /// The complete name of a class, with one of its methods.

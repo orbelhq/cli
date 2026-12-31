@@ -176,6 +176,15 @@ mod tests {
     }
 
     #[test]
+    fn refuses_an_import_with_the_name_of_a_class_of_the_file() {
+        let file = file("<?php\nnamespace A;\nuse App\\Pay;\nclass Bill {}\n");
+
+        assert!(file.with_class("App\\Bill").is_none());
+        assert!(file.with_class("App\\bill").is_none());
+        assert!(file.with_class("App\\Sale").is_some());
+    }
+
+    #[test]
     fn knows_the_names_that_the_file_already_uses() {
         let file = file("<?php\nuse App\\Send as Mail;\nuse App\\Pay;\nclass Bill {}\n");
 

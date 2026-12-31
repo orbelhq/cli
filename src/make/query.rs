@@ -8,7 +8,7 @@ use super::aggregate;
 use super::changes::Changes;
 use super::domain_files::DomainFiles;
 use super::routes::{ClassMethod, NewRoute, Routes};
-use super::words;
+use super::{taken_names, words};
 use crate::check::php_code::short_name;
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
@@ -54,12 +54,8 @@ impl<'domain> NewQuery<'domain> {
         let class = main_class(contract)?;
         refuse_the_same_method(class, name)?;
         let view = match question.kind {
-            Kind::One => format!(
-                "App\\{}\\Application\\{}View",
-                domain.name,
-                name.trim_start_matches("get")
-            ),
-            Kind::List => aggregate::view(domain, aggregate)?,
+            Kind::One => new_view(domain, name)?,
+            Kind::List => aggregate::view(domain, aggregate, "method")?,
         };
         let method = ClassMethod {
             class: &class.name,
@@ -184,6 +180,18 @@ impl<'domain> NewQuery<'domain> {
             self.route.line,
             self.test()
         )
+    }
+}
+
+fn new_view(domain: &DomainFiles, name: &str) -> Result<String, Failure> {
+    let view = name.trim_start_matches("get").to_owned() + "View";
+    let other = domain
+        .in_layer(Layer::Application)
+        .find(|file| file.name() == view);
+
+    match other {
+        Some(file) => Err(taken_names::already_there(&file.path)),
+        None => Ok(format!("App\\{}\\Application\\{view}", domain.name)),
     }
 }
 

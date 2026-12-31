@@ -3,13 +3,9 @@ use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::aggregate;
 use crate::make::domain_files::DomainFiles;
+use crate::make::forbidden_names::is_refused_in_an_address;
 use crate::make::words::Words;
 use crate::project::php_file::PhpFile;
-
-/// H1 refuses these words in an address, and H2 keeps `search` for a search.
-const WORDS_THAT_NO_ADDRESS_SAYS: [&str; 7] = [
-    "create", "read", "get", "list", "update", "delete", "search",
-];
 
 /// `CancelInvoice` asks an `Invoice` to `cancel`.
 pub(super) struct Gesture {
@@ -29,12 +25,10 @@ impl Gesture {
                  Cancel{action} --domain {}",
                 domain.name
             ))),
-            Some(word) if WORDS_THAT_NO_ADDRESS_SAYS.contains(&word.as_str()) => {
-                Err(Failure::WrongUsage(format!(
-                    "An address never says \"{word}\", so {action} is not written. Name what your \
+            Some(word) if is_refused_in_an_address(&word) => Err(Failure::WrongUsage(format!(
+                "An address never says \"{word}\", so {action} is not written. Name what your \
                      business does, like CancelInvoice."
-                )))
-            }
+            ))),
             Some(_) => Ok(gesture),
         }
     }

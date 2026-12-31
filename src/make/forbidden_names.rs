@@ -19,6 +19,11 @@ const EMPTY_WORDS: [&str; 8] = [
     "Manager", "Helper", "Util", "Common", "Misc", "Data", "Impl", "Base",
 ];
 
+/// H1 refuses these words in an address, and H2 keeps `search` for a search.
+const WORDS_THAT_NO_ADDRESS_SAYS: [&str; 7] = [
+    "create", "read", "get", "list", "update", "delete", "search",
+];
+
 /// Why PHP refuses a class with this name.
 pub(super) fn fault_of_a_class(name: &str) -> Option<String> {
     if is_in(WORDS_OF_PHP, name) {
@@ -46,6 +51,10 @@ pub(super) fn is_an_empty_word(word: &str) -> bool {
     EMPTY_WORDS
         .iter()
         .any(|empty| empty.eq_ignore_ascii_case(word))
+}
+
+pub(super) fn is_refused_in_an_address(word: &str) -> bool {
+    WORDS_THAT_NO_ADDRESS_SAYS.contains(&word)
 }
 
 fn is_in(words: &str, name: &str) -> bool {

@@ -11,7 +11,7 @@ mod published;
 mod randomness;
 mod reference_collector;
 pub(crate) mod refusals;
-mod rules;
+pub(crate) mod rules;
 pub(crate) mod source_file;
 pub(crate) mod source_tree;
 mod tables;
