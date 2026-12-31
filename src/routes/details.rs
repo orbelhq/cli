@@ -28,6 +28,7 @@ pub(super) fn of(route: &Route, class_name: ClassName) -> Vec<String> {
         .chain(feature(route, class_name))
         .chain(route.limits.iter().map(ToString::to_string))
         .chain(timeout(route))
+        .chain(end(route))
         .chain(webhooks)
         .collect()
 }
@@ -58,6 +59,12 @@ fn feature(route: &Route, class_name: ClassName) -> Option<String> {
         ),
         None => format!("only while the feature {feature} is on"),
     })
+}
+
+fn end(route: &Route) -> Option<String> {
+    let deprecation = route.deprecation.as_ref()?;
+
+    Some(format!("ends on {}", deprecation.until))
 }
 
 fn timeout(route: &Route) -> Option<String> {

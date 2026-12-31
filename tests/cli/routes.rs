@@ -18,7 +18,8 @@ pub(crate) fn address(method: &str, path: &str, differences: &Value) -> Value {
         "webhookActions": {}, "access": "signed_in", "guards": [], "accepts": [],
         "recentLogin": false, "withoutMfa": false, "feature": null, "limits": [],
         "signInField": null,
-        "otherwise": null, "files": [], "maxBodyBytes": 1_048_576, "timeoutSeconds": 30
+        "otherwise": null, "files": [], "maxBodyBytes": 1_048_576, "timeoutSeconds": 30,
+        "deprecation": null
     });
 
     for (name, value) in differences.as_object().unwrap() {

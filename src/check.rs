@@ -7,6 +7,7 @@ mod name_scope;
 mod origin;
 pub(crate) mod parser;
 pub(crate) mod php_code;
+mod published;
 mod randomness;
 mod reference_collector;
 pub(crate) mod refusals;
@@ -27,8 +28,39 @@ use violation::Diagnostic;
 
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::project::approval::Approval;
+use crate::project::approval::fingerprint::Fingerprint;
 
 pub(crate) fn check(project: &Project) -> Result<String, Failure> {
+    let layers = layers(project)?;
+    let Some(last) = Approval::last(project)? else {
+        return Ok(layers.to_owned());
+    };
+    let now = Approval::of(project, &Fingerprint::of(&project.root)?)?;
+    let reminders = published(project, &last, &now)?;
+
+    Ok(format!("{layers}compatibility: OK\n{reminders}"))
+}
+
+/// Refuses what breaks a version that was approved, and gives what a person can remove.
+pub(crate) fn published(
+    project: &Project,
+    last: &Approval,
+    now: &Approval,
+) -> Result<String, Failure> {
+    let compatibility = published::compare(&project.root, last, now)?;
+
+    if !compatibility.broken.is_empty() {
+        return Err(Failure::refused(report(compatibility.broken)));
+    }
+    if compatibility.reminders.is_empty() {
+        return Ok(String::new());
+    }
+
+    Ok(report(compatibility.reminders) + "\n")
+}
+
+pub(crate) fn layers(project: &Project) -> Result<&'static str, Failure> {
     let tree = SourceTree::read(&project.root)?;
     let mut diagnostics = tree.diagnostics;
     let files = parse_each(&project.root, tree.files)?;
@@ -41,7 +73,7 @@ pub(crate) fn check(project: &Project) -> Result<String, Failure> {
     diagnostics.extend(tables::check(&project.root, &files, &classes)?);
 
     if diagnostics.is_empty() {
-        return Ok("layers: OK\n".to_owned());
+        return Ok("layers: OK\n");
     }
 
     Err(Failure::refused(report(diagnostics)))

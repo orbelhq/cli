@@ -1,4 +1,5 @@
 mod changes;
+mod compatibility;
 mod refusals;
 
 use serde_json::{Value, json};
@@ -7,15 +8,15 @@ use crate::routes::{address, project_summary};
 use crate::sandbox::{Sandbox, text};
 
 const GUARD: &str = "src/Users/Application/TeamOnly.php";
-const MIGRATION: &str = "migrations/20260101_000000_create_orders.sql";
+pub(crate) const MIGRATION: &str = "migrations/20260101_000000_create_orders.sql";
 
-struct Answer {
-    code: Option<i32>,
-    output: String,
-    errors: String,
+pub(crate) struct Answer {
+    pub(crate) code: Option<i32>,
+    pub(crate) output: String,
+    pub(crate) errors: String,
 }
 
-fn project(routes: &Value) -> Sandbox {
+pub(crate) fn project(routes: &Value) -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "cat answer.json");
     project.write(
         "src/Orders/Domain/Order.php",
@@ -46,7 +47,7 @@ fn set_routes(project: &Sandbox, routes: &Value) {
     project.write("answer.json", &project_summary(&summary));
 }
 
-fn approve(project: &Sandbox, options: &[&str]) -> Answer {
+pub(crate) fn approve(project: &Sandbox, options: &[&str]) -> Answer {
     let output = project
         .orbel(&[&["approve"], options].concat())
         .output()

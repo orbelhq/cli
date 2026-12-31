@@ -12,13 +12,13 @@ const VERSIONS: &str = "composer.lock";
 
 /// What a server compares with its own files (G10).
 #[derive(PartialEq)]
-pub(super) struct Fingerprint {
-    pub(super) code: String,
-    pub(super) migrations: BTreeMap<String, String>,
+pub(crate) struct Fingerprint {
+    pub(crate) code: String,
+    pub(crate) migrations: BTreeMap<String, String>,
 }
 
 impl Fingerprint {
-    pub(super) fn of(root: &Path) -> Result<Self, Failure> {
+    pub(crate) fn of(root: &Path) -> Result<Self, Failure> {
         Ok(Self {
             code: of_code(root)?,
             migrations: of_migrations(root)?,
@@ -65,7 +65,7 @@ fn of_migrations(root: &Path) -> Result<BTreeMap<String, String>, Failure> {
         .collect()
 }
 
-pub(super) fn of_file(root: &Path, file: &Path) -> Result<String, Failure> {
+pub(crate) fn of_file(root: &Path, file: &Path) -> Result<String, Failure> {
     refuse_link(root, file)?;
 
     fs::read(root.join(file))

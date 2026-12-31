@@ -1,3 +1,4 @@
+pub(crate) mod approval;
 pub(crate) mod copied_code;
 pub(crate) mod migration_folders;
 mod version;

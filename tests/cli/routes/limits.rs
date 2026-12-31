@@ -88,3 +88,13 @@ fn shows_how_often_an_address_can_be_called() {
         "2 requests per minute for each set of phone, code and IP address",
     );
 }
+
+#[test]
+fn shows_the_day_when_an_address_ends() {
+    let end = json!({"since": "2026-01-15", "until": "2026-06-30", "guide": "https://a.test"});
+
+    assert_eq!(
+        lines_of_an_address(&json!({"deprecation": end})),
+        "signed in\n  - ends on 2026-06-30"
+    );
+}

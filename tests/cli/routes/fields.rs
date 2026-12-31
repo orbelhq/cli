@@ -10,7 +10,9 @@ const PATH: &str = "/v1/orders/{orderId}";
 fn lines_of_a_body(properties: &str) -> Vec<String> {
     let input = json!({"schema": {"$ref": "#/components/schemas/Input"}});
     let project = project_with(&json!({
-        "paths": {PATH: {"post": {"requestBody": {"content": {"application/json": input}}}}},
+        "paths": {PATH: {"post": {
+            "requestBody": {"content": {"application/json": input}}, "responses": {}
+        }}},
         "components": {"schemas": {
             "Input": {"type": "object", "properties": "PROPERTIES"},
             "Line": {"properties": {"quantity": {"minimum": 1, "maximum": 99}}},
@@ -113,7 +115,7 @@ fn shows_the_fields_inside_a_field_in_the_order_of_the_code() {
 
 fn lines_with(path: &str, parameters: &Value) -> Vec<String> {
     lines_of(&project_with(&json!({
-        "paths": {path: {"post": {"parameters": parameters}}},
+        "paths": {path: {"post": {"parameters": parameters, "responses": {}}}},
         "components": {"schemas": {}}
     })))
 }
