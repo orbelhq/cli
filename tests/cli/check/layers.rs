@@ -85,18 +85,16 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
             "SqlOrderRepository",
         ),
         ("use Stripe\\StripeClient;", "", "Stripe\\StripeClient"),
-        (
-            "use Orbel\\Validation\\File;",
-            "",
-            "Orbel\\Validation\\File",
-        ),
-        (
-            "use Orbel\\SignIn\\SignInMethod;",
-            "",
-            "Orbel\\SignIn\\SignInMethod",
-        ),
     ] {
         assert_refused(ACTION, &action(import, code), &[name, "(S3)"]);
+    }
+}
+
+#[test]
+fn refuses_the_classes_near_the_words_that_the_kernel_gives_to_an_action() {
+    for class in ["Orbel\\Validation\\File", "Orbel\\SignIn\\SignInMethod"] {
+        let import = format!("use {class};");
+        assert_refused(ACTION, &action(&import, ""), &[class, "(S3)"]);
     }
 }
 
