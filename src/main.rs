@@ -2,10 +2,10 @@
 
 mod add;
 mod ai;
+mod approve;
 mod check;
 mod docker;
 mod failure;
-mod file;
 mod folder;
 mod program;
 mod project;
@@ -15,7 +15,6 @@ mod self_update;
 mod settings;
 mod start;
 mod terminal;
-mod version;
 mod watchdog;
 
 use std::env;
@@ -35,6 +34,8 @@ orbel jobs       Show the background work: what waits, what is planned, what is 
 orbel feature    Open or close an address that has a switch: orbel feature instant-refund on
 orbel test       Run the tests.
 orbel check      Check that each layer uses only what it can.
+orbel approve    Check everything, show which addresses open, close or change, then write what
+                 you approve in approved.json.
 orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
 orbel add        Turn on a part of Orbel: orbel add auth, jobs, feature-flags, files,
@@ -72,6 +73,10 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         return print(&report(&Project::find()?)?);
     }
 
+    if let Some(change) = change_named(&command) {
+        return change(&Project::find()?, rest);
+    }
+
     match command.as_ref() {
         "" | "--help" | "-h" => print(HELP),
         "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
@@ -80,8 +85,6 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         "self-update" => {
             refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
         }
-        "add" => print(&add::add(&Project::find()?, rest)?),
-        "docker" => docker::run(&Project::find()?, rest),
         "test" => Err(program::replace_process(program::phpunit(
             &Project::find()?,
             rest,
@@ -101,6 +104,18 @@ fn report_named(command: &str) -> Option<Report> {
     match command {
         "check" => Some(check::check),
         "routes" => Some(routes::show),
+        _ => None,
+    }
+}
+
+type Change = fn(&Project, &[OsString]) -> Result<(), Failure>;
+
+/// A command that writes in the project, and reads its own options.
+fn change_named(command: &str) -> Option<Change> {
+    match command {
+        "add" => Some(|project, rest| print(&add::add(project, rest)?)),
+        "approve" => Some(approve::approve),
+        "docker" => Some(docker::run),
         _ => None,
     }
 }

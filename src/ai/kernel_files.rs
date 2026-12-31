@@ -3,7 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::failure::Failure;
-use crate::file;
+use crate::folder::file;
 
 pub(super) const SKILLS_FOLDER: &str = ".agents/skills/";
 

@@ -12,7 +12,7 @@ const LONGEST_WAIT: Duration = Duration::from_secs(60);
 const UNREADABLE: &str = "Cannot read the answer of the program";
 
 /// The JSON of the project. The person sees the errors of the program.
-pub(super) fn read(project: &Project) -> Result<String, Failure> {
+pub(crate) fn read(project: &Project) -> Result<String, Failure> {
     let (reader, output) = io::pipe().map_err(Failure::during(UNREADABLE))?;
     let mut command = program::summary_command(project);
     command.stdout(output);

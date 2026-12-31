@@ -7,9 +7,7 @@ use time::OffsetDateTime;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
-
-const FOLDER: &str = "migrations";
-const DATABASES: [&str; 3] = ["postgresql", "mysql", "sqlite"];
+use crate::project::migration_folders::{MIGRATIONS, database_folders};
 
 pub(super) struct Migrations<'project> {
     project: &'project Project,
@@ -21,7 +19,7 @@ impl<'project> Migrations<'project> {
     }
 
     pub(super) fn file_that_creates(&self, table: &str) -> Result<Option<String>, Failure> {
-        for folder in database_folders().chain([FOLDER.to_owned()]) {
+        for folder in database_folders().chain([MIGRATIONS.to_owned()]) {
             let names = self.file_names(&folder)?;
 
             if let Some(name) = names.iter().find(|name| creates(name, table)) {
@@ -94,7 +92,7 @@ impl<'project> Migrations<'project> {
     fn folder(&self) -> String {
         database_folders()
             .find(|folder| self.project.root.join(folder).is_dir())
-            .unwrap_or_else(|| FOLDER.to_owned())
+            .unwrap_or_else(|| MIGRATIONS.to_owned())
     }
 
     fn file_names(&self, folder: &str) -> Result<Vec<String>, Failure> {
@@ -159,12 +157,6 @@ impl NewMigration<'_> {
     pub(super) fn answer(&self) -> String {
         format!("{} is written. orbel start creates its table.\n", self.file)
     }
-}
-
-fn database_folders() -> impl Iterator<Item = String> {
-    DATABASES
-        .iter()
-        .map(|database| format!("{FOLDER}/{database}"))
 }
 
 /// The name of a database can stand before `.sql`, in a migration that is only for this one.

@@ -5,7 +5,7 @@ use std::process::Command;
 use semver::Version;
 
 use crate::failure::Failure;
-use crate::file::checksum;
+use crate::folder::file::checksum;
 
 const RELEASES_URL: &str = "https://github.com/orbelhq/cli/releases";
 const CHECKSUMS_FILE: &str = "SHA256SUMS";

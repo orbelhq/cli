@@ -11,46 +11,65 @@ pub(super) use properties::{Properties, Property};
 
 /// What `routes --json` gives.
 #[derive(Deserialize)]
-pub(super) struct Summary {
-    pub(super) openapi: Document,
-    pub(super) routes: Vec<Route>,
+pub(crate) struct Summary {
+    #[serde(flatten)]
+    pub(crate) api: Api,
     pub(super) listeners: Vec<Listener>,
     pub(super) schedules: Vec<Schedule>,
 }
 
 impl Summary {
-    pub(super) fn read(json: &str) -> Result<Self, Failure> {
-        serde_json::from_str(json).map_err(|_| {
-            Failure::refused(
-                "orbel cannot read the addresses that the program of the project gives. Run: \
-                 orbel self-update",
-            )
-        })
+    pub(crate) fn read(json: &str) -> Result<Self, Failure> {
+        serde_json::from_str(json).map_err(|_| unreadable_answer())
     }
+}
+
+pub(crate) fn unreadable_answer() -> Failure {
+    Failure::refused(
+        "orbel cannot read the addresses that the program of the project gives. Run: \
+         orbel self-update",
+    )
+}
+
+/// What a caller sees, which `approved.json` keeps too.
+#[derive(Deserialize)]
+pub(crate) struct Api {
+    pub(super) openapi: Document,
+    pub(crate) routes: Vec<Route>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(super) struct Route {
+pub(crate) struct Route {
     /// None for an address of Orbel or of a package.
     pub(super) domain: Option<String>,
     pub(super) method: String,
     pub(super) path: String,
     pub(super) webhook_actions: BTreeMap<String, String>,
     pub(super) access: Access,
-    pub(super) guards: Vec<String>,
+    pub(crate) guards: Vec<String>,
     pub(super) accepts: Vec<String>,
     pub(super) recent_login: bool,
     pub(super) without_mfa: bool,
     pub(super) feature: Option<String>,
     /// The action that answers while the feature is off.
+    #[serde(deserialize_with = "Option::deserialize")]
     pub(super) otherwise: Option<String>,
-    #[serde(default)]
     pub(super) files: Vec<ReceivedFile>,
-    pub(super) max_body_bytes: Option<u64>,
+    pub(super) max_body_bytes: u64,
     pub(super) limits: Vec<Rate>,
     pub(super) sign_in_field: Option<String>,
     pub(super) timeout_seconds: u64,
+}
+
+impl Route {
+    pub(super) fn classes(&self) -> impl Iterator<Item = &String> {
+        self.guards
+            .iter()
+            .chain(&self.accepts)
+            .chain(&self.otherwise)
+            .chain(self.webhook_actions.values())
+    }
 }
 
 #[derive(Deserialize)]

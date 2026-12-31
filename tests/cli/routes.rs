@@ -11,13 +11,14 @@ use serde_json::{Value, json};
 use crate::sandbox::{Sandbox, run, text, wait_until};
 
 /// An address of the domain Orders, with what is usual changed by `differences`.
-fn address(method: &str, path: &str, differences: &Value) -> Value {
+pub(crate) fn address(method: &str, path: &str, differences: &Value) -> Value {
     let mut address = json!({
         "domain": "Orders", "method": method, "path": path,
         "action": "App\\Orders\\Application\\PlaceOrder", "actionMethod": "run",
         "webhookActions": {}, "access": "signed_in", "guards": [], "accepts": [],
         "recentLogin": false, "withoutMfa": false, "feature": null, "limits": [],
-        "signInField": null, "timeoutSeconds": 30
+        "signInField": null,
+        "otherwise": null, "files": [], "maxBodyBytes": 1_048_576, "timeoutSeconds": 30
     });
 
     for (name, value) in differences.as_object().unwrap() {
@@ -27,7 +28,7 @@ fn address(method: &str, path: &str, differences: &Value) -> Value {
     address
 }
 
-fn project_summary(differences: &Value) -> String {
+pub(crate) fn project_summary(differences: &Value) -> String {
     let mut summary = json!({
         "openapi": {"paths": {}, "components": {"schemas": {}}},
         "routes": [], "listeners": [], "schedules": [], "events": []

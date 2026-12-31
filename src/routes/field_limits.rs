@@ -4,6 +4,7 @@ use std::collections::HashMap;
 
 use range::Range;
 
+use super::address::without_names;
 use super::summary::{Choice, Document, Operation, Parameter, Place, Property, Route, Schema};
 use super::words;
 
@@ -33,14 +34,9 @@ struct Address {
 
 impl Address {
     fn new(method: &str, path: &str) -> Self {
-        let parts: Vec<&str> = path
-            .split('/')
-            .map(|part| if part.starts_with('{') { "{}" } else { part })
-            .collect();
-
         Self {
             method: method.to_lowercase(),
-            path: parts.join("/"),
+            path: without_names(path),
         }
     }
 }

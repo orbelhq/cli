@@ -1,4 +1,6 @@
 pub(crate) mod copied_code;
+pub(crate) mod migration_folders;
+mod version;
 
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
@@ -9,7 +11,6 @@ use serde_json::Value;
 
 use crate::failure::Failure;
 use crate::settings::Settings;
-use crate::version;
 
 pub(crate) const KERNEL: &str = "orbel/framework";
 

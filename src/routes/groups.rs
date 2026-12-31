@@ -3,9 +3,9 @@ use std::fmt::{self, Display};
 
 use crate::check::php_code::short_name;
 use crate::check::refusals::Refusal;
-use crate::routes::field_limits::FieldLimits;
-use crate::routes::summary::{Listener, Schedule, Summary};
-use crate::routes::{access, details, words};
+use crate::routes::address::Address;
+use crate::routes::summary::{Listener, Schedule};
+use crate::routes::words;
 
 /// The lines of each domain, then those of Orbel and of its packages.
 #[derive(Default)]
@@ -19,19 +19,10 @@ impl Groups {
         self.domains.is_empty() && self.added_by_orbel.is_empty()
     }
 
-    pub(super) fn add_routes(&mut self, summary: &Summary) {
-        let limits = FieldLimits::new(&summary.openapi);
-
-        for route in &summary.routes {
-            let lines = self.lines_of(route.domain.as_deref());
-            lines.push(format!(
-                "- {} {}: {}",
-                route.method,
-                route.path,
-                access::describe(route)
-            ));
-            let details = limits.of(route).into_iter().chain(details::of(route));
-            lines.extend(details.map(|detail| format!("  - {detail}")));
+    pub(super) fn add_addresses(&mut self, addresses: &[Address]) {
+        for address in addresses {
+            self.lines_of(address.domain.as_deref())
+                .extend(address.lines());
         }
     }
 

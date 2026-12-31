@@ -4,7 +4,7 @@ use std::{fs, process};
 
 use super::copy::stopped;
 use crate::failure::Failure;
-use crate::file;
+use crate::folder::file;
 use crate::watchdog::interruption::Interruption;
 
 /// Composer can stop anywhere, so it works on a copy, and `vendor` waits in a folder of its own.
