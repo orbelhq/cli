@@ -13,7 +13,7 @@ use sqlparser::ast::{
 use sqlparser::dialect::{Dialect, GenericDialect};
 use sqlparser::keywords::Keyword;
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
 
 use crate::check::literals;
 use named_tables::NamedTables;
@@ -29,6 +29,62 @@ pub(crate) fn parse(dialect: &dyn Dialect, sql: &str) -> Vec<Statement> {
         .collect()
 }
 
+/// A statement as somebody wrote it, even when nobody can read it to its end.
+pub(crate) struct WrittenStatement {
+    pub(crate) whole: Option<Statement>,
+    /// Each word, also those of the SQL that a text holds.
+    pub(crate) names: BTreeSet<String>,
+}
+
+/// Nobody knows what a file does after a character that the tokenizer refuses.
+pub(crate) fn written_statements(dialect: &dyn Dialect, sql: &str) -> Vec<WrittenStatement> {
+    let (tokens, is_known_to_the_end) = tokens_of(dialect, sql);
+
+    if !is_known_to_the_end {
+        return vec![WrittenStatement {
+            whole: None,
+            names: words_of(sql).collect(),
+        }];
+    }
+
+    tokens
+        .split(|token| token.token == Token::SemiColon)
+        .map(|statement| WrittenStatement {
+            whole: read_statement(dialect, statement)
+                .filter(|read| read.is_whole)
+                .map(|read| read.statement),
+            names: statement
+                .iter()
+                .filter(|token| !is_a_comment(&token.token))
+                .flat_map(|token| words_of(&token.token.to_string()).collect::<Vec<_>>())
+                .collect(),
+        })
+        .collect()
+}
+
+/// MySQL runs what `/*! … */` holds.
+fn is_a_comment(token: &Token) -> bool {
+    match token {
+        Token::Whitespace(Whitespace::MultiLineComment(text)) => !text.starts_with('!'),
+        Token::Whitespace(_) => true,
+        _ => false,
+    }
+}
+
+pub(crate) fn words_of(sql: &str) -> impl Iterator<Item = String> {
+    sql.split(|letter: char| !letter.is_alphanumeric() && letter != '_')
+        .map(str::to_lowercase)
+}
+
+fn tokens_of(dialect: &dyn Dialect, sql: &str) -> (Vec<TokenWithSpan>, bool) {
+    let mut tokens = Vec::new();
+    let is_known_to_the_end = Tokenizer::new(dialect, sql)
+        .tokenize_with_location_into_buf(&mut tokens)
+        .is_ok();
+
+    (tokens, is_known_to_the_end)
+}
+
 struct ReadStatement {
     statement: Statement,
     /// The parser stops at the first word that it does not know.
@@ -36,10 +92,7 @@ struct ReadStatement {
 }
 
 fn read_statements(dialect: &dyn Dialect, sql: &str) -> Vec<Option<ReadStatement>> {
-    let mut tokens = Vec::new();
-    let is_known_to_the_end = Tokenizer::new(dialect, sql)
-        .tokenize_with_location_into_buf(&mut tokens)
-        .is_ok();
+    let (tokens, is_known_to_the_end) = tokens_of(dialect, sql);
 
     tokens
         .split(|token| token.token == Token::SemiColon)

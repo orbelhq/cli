@@ -1,3 +1,5 @@
+mod server;
+
 use std::os::unix::fs::symlink;
 use std::process::Command;
 

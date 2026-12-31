@@ -9,6 +9,13 @@ const VALUE: &str = "Orbel\\Domain\\ValueObject";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
 pub(crate) const CHANNEL_MESSAGE: &str = "Orbel\\Notifications\\Message";
 
+/// The parents of what the business refuses.
+const REFUSALS: [&str; 3] = [
+    "Orbel\\Domain\\Error\\Invalid",
+    "Orbel\\Domain\\Error\\Conflict",
+    "Orbel\\Domain\\Error\\Missing",
+];
+
 pub(crate) struct ClassIndex<'code> {
     by_name: HashMap<&'code str, &'code Class>,
 }
@@ -37,6 +44,13 @@ impl<'code> ClassIndex<'code> {
 
     pub(crate) fn is_aggregate(&self, name: &str) -> bool {
         self.descends_from(name, AGGREGATE)
+    }
+
+    /// What the business refuses.
+    pub(crate) fn is_refusal(&self, name: &str) -> bool {
+        REFUSALS
+            .iter()
+            .any(|parent| self.descends_from(name, parent))
     }
 
     /// What a table keeps: an aggregate, its entities and its values.

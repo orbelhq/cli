@@ -62,10 +62,13 @@ pub(crate) struct Definition {
     pub(crate) parent: Option<String>,
     /// Those that a class implements, or that an interface extends.
     pub(crate) interfaces: Vec<String>,
+    pub(crate) is_abstract: bool,
     pub(crate) has_run_method: bool,
     pub(crate) types: Vec<NamedType>,
     /// The fields that hold a list of objects.
     pub(crate) lists: Vec<String>,
+    /// The sentence of an error, when it is written there.
+    pub(crate) message: Option<String>,
 }
 
 /// A class that the type of a field or of a method names.
