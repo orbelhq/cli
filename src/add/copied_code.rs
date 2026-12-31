@@ -22,8 +22,7 @@ impl CopiedCode {
         }
 
         let copies = folder.read(FILE)?.map_or(Ok(Map::new()), |text| {
-            serde_json::from_str(&text)
-                .map_err(Failure::during(format!("{FILE} is not valid JSON")))
+            serde_json::from_str(&text).map_err(Failure::during(format!("Cannot read {FILE}")))
         })?;
 
         Ok(Self { copies })

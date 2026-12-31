@@ -83,10 +83,7 @@ fn refuses_a_note_of_the_copies_that_it_cannot_read() {
     let (code, answer) = add(&project, &["auth"]);
 
     assert_eq!(code, 1);
-    assert!(
-        answer.contains("copied-code.json is not valid JSON"),
-        "{answer}"
-    );
+    assert!(answer.contains("Cannot read copied-code.json"), "{answer}");
     assert_eq!(project.read("copied-code.json"), "[]");
     assert_nothing_is_written(&project);
 }

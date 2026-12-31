@@ -17,8 +17,8 @@ echo "composer $*" >> composer.log
 echo 'Installing.'
 mkdir -p vendor/orbel && cp -R registry/auth vendor/orbel/auth
 echo '{"require": {"orbel/framework": "4", "orbel/auth": "4"}}' > composer.json
-echo '{"packages": [{"name": "orbel/framework", "version": "4.0.0"},
-{"name": "orbel/auth", "version": "v4.0.1"}]}' > composer.lock
+mkdir -p vendor/composer
+echo '{"packages": [{"name": "orbel/auth", "version": "v4.0.1"}]}' > vendor/composer/installed.json
 "#;
 const USER: &str = "<?php\nnamespace App\\Users\\Domain;\nuse App\\Users\\Domain\\Role;\n";
 const USER_TEST: &str = "<?php\nnamespace App\\Tests\\Users;\nuse App\\Users\\Domain\\User;\n";

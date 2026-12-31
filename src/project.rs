@@ -33,7 +33,7 @@ impl Project {
 
     fn open(root: &Path) -> Result<Self, Failure> {
         let kernel = root.join("vendor").join(KERNEL);
-        let version = locked_version(root, KERNEL)?
+        let version = version_in(&root.join("composer.lock"), KERNEL)?
             .filter(|_| kernel.is_dir())
             .ok_or_else(not_installed)?;
 
@@ -75,8 +75,11 @@ impl Project {
             && requires(&self.root.join("composer.json"), package)?)
     }
 
+    /// The lock file can be ahead of the code in `vendor`.
     pub(crate) fn installed_version(&self, package: &str) -> Result<String, Failure> {
-        locked_version(&self.root, package)?.ok_or_else(not_installed)
+        let installed = self.root.join("vendor/composer/installed.json");
+
+        version_in(&installed, package)?.ok_or_else(not_installed)
     }
 
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {
@@ -100,24 +103,22 @@ fn not_installed() -> Failure {
     Failure::refused("The packages of this project are not installed. Run: composer install")
 }
 
-fn locked_version(root: &Path, name: &str) -> Result<Option<String>, Failure> {
-    let lock = root.join("composer.lock");
-
-    if !lock.is_file() {
+fn version_in(list: &Path, name: &str) -> Result<Option<String>, Failure> {
+    if !list.is_file() {
         return Ok(None);
     }
 
-    let lock = read(&lock)?;
-    let packages = lock
+    let list = read(list)?;
+    let packages = list
         .get("packages")
         .and_then(Value::as_array)
         .into_iter()
         .flatten();
-    let locked = packages
+    let package = packages
         .into_iter()
         .find(|package| string_field(package, "name") == Some(name));
 
-    Ok(locked
+    Ok(package
         .and_then(|package| string_field(package, "version"))
         .map(str::to_owned))
 }

@@ -33,11 +33,13 @@ impl<'project> PreparedFiles<'project> {
         }
     }
 
-    /// Only the last place may be a file that the project already has.
-    pub(super) fn move_to(self, places: &[String]) -> Result<(), Failure> {
-        for (position, place) in places.iter().enumerate() {
+    /// The replaced file moves last: taking it back would lose the one of the project.
+    pub(super) fn move_to(self, new: &[String], replaced: &str) -> Result<(), Failure> {
+        let places = new.iter().map(String::as_str).chain([replaced]);
+
+        for (position, place) in places.enumerate() {
             if let Err(failure) = self.move_one(place) {
-                let moved = places.iter().take(position);
+                let moved = new.iter().take(position);
                 let returned = moved
                     .map(|place| fs::rename(self.root.join(place), self.folder.join(place)))
                     .fold(Ok(()), Result::and)
@@ -90,19 +92,27 @@ mod tests {
         let root = std::env::temp_dir().join(format!("orbel-prepared-{}", process::id()));
         fs::create_dir_all(&root)?;
         fs::write(root.join("migrations"), "Not a folder.")?;
-        let files = ["src/Users/User.php", "migrations/create_users.sql"]
-            .map(|name| (name.to_owned(), "new".to_owned()))
-            .into();
+        fs::write(root.join("note.json"), "mine")?;
+        let files = [
+            "src/Users/User.php",
+            "migrations/create_users.sql",
+            "note.json",
+        ]
+        .map(|name| (name.to_owned(), "new".to_owned()))
+        .into();
         let places = ["src/Users", "migrations/create_users.sql"].map(str::to_owned);
 
-        let result = PreparedFiles::write(&root, &files).and_then(|files| files.move_to(&places));
+        let result = PreparedFiles::write(&root, &files)
+            .and_then(|files| files.move_to(&places, "note.json"));
 
         let users_remain = root.join("src/Users").exists();
         let names = fs::read_dir(&root)?.count();
+        let note = fs::read_to_string(root.join("note.json"))?;
         fs::remove_dir_all(&root)?;
         assert!(result.is_err());
         assert!(!users_remain);
-        assert_eq!(names, 2, "only migrations and the empty src stay");
+        assert_eq!(names, 3, "only migrations, the note and the empty src stay");
+        assert_eq!(note, "mine");
         Ok(())
     }
 }
