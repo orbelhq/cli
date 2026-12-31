@@ -65,11 +65,9 @@ impl<'project> NewUsers<'project> {
             places.push(table.file.clone());
             files.insert(table.file, table.text);
         }
-        // It may exist: the last place is the only one that is never taken back.
-        places.push(FILE.to_owned());
         files.insert(FILE.to_owned(), self.copied_code);
 
-        PreparedFiles::write(&self.project.root, &files)?.move_to(&places)
+        PreparedFiles::write(&self.project.root, &files)?.move_to(&places, FILE)
     }
 }
 
