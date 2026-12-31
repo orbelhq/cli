@@ -9,7 +9,10 @@ use crate::project::{KERNEL, Project};
 const FRANKENPHP: &str = "frankenphp";
 /// `PHPUnit` gives an isolated test only the values that differ from `php.ini`, so this one is not
 /// the usual 1: without any option, `frankenphp` shows its help instead of running the test.
-const APCU_IN_A_TERMINAL: &str = "apc.enable_cli=2";
+const APCU_IN_A_TERMINAL: &str = "-dapc.enable_cli=2";
+/// In one piece: with PHP 8.5, `frankenphp php-cli` ignores it, but would run the value of a
+/// separate `-d` as a file.
+const ERRORS_APART: &str = "-ddisplay_errors=stderr";
 
 pub(crate) fn kernel_command(
     project: &Project,
@@ -28,7 +31,7 @@ pub(crate) fn kernel_command(
 pub(crate) fn summary_command(project: &Project) -> Command {
     let mut command = php(project);
     command
-        .args(["-d", "display_errors=stderr"])
+        .arg(ERRORS_APART)
         .arg(format!("vendor/{KERNEL}/bin/console.php"))
         .args(["routes", "--json"]);
 
@@ -39,7 +42,7 @@ pub(crate) fn summary_command(project: &Project) -> Command {
 pub(crate) fn phpunit(project: &Project, arguments: &[OsString]) -> Command {
     let mut command = php(project);
     command
-        .args(["-d", APCU_IN_A_TERMINAL, "vendor/bin/phpunit"])
+        .args([APCU_IN_A_TERMINAL, "vendor/bin/phpunit"])
         .args(arguments);
 
     command
