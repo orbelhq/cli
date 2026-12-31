@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, process};
 
 use crate::failure::Failure;
+use crate::file;
 use crate::folder::Folder;
 
 /// The files wait in a folder of their own, so a failure never leaves half of them in the project.
@@ -34,6 +35,17 @@ impl<'project> PreparedFiles<'project> {
         }
     }
 
+    pub(super) fn copy_folder(self, from: &Path, to: &str) -> Result<Self, Failure> {
+        match file::copy_below(from, &self.folder.join(to)) {
+            Ok(()) => Ok(self),
+            Err(error) => {
+                let failure = Failure::during(format!("Cannot copy {}", from.display()))(error);
+
+                Err(self.delete_after(failure))
+            }
+        }
+    }
+
     /// The replaced file moves last: taking it back would lose the one of the project.
     pub(super) fn move_to(self, new: &[String], replaced: &str) -> Result<(), Failure> {
         if let Err(failure) = self.keep_the_permissions_of(replaced) {
@@ -49,7 +61,7 @@ impl<'project> PreparedFiles<'project> {
                     .fold(Ok(()), Result::and)
                     .map_err(Failure::during("Cannot take back the new files"));
 
-                return Err(self.delete_after(both(failure, returned)));
+                return Err(self.delete_after(failure.and(returned)));
             }
         }
 
@@ -78,7 +90,7 @@ impl<'project> PreparedFiles<'project> {
     }
 
     fn delete_after(self, failure: Failure) -> Failure {
-        both(failure, self.delete())
+        failure.and(self.delete())
     }
 
     fn delete(self) -> Result<(), Failure> {
@@ -86,13 +98,6 @@ impl<'project> PreparedFiles<'project> {
             "Cannot delete {}",
             self.folder.display()
         )))
-    }
-}
-
-fn both(first: Failure, second: Result<(), Failure>) -> Failure {
-    match second {
-        Ok(()) => first,
-        Err(second) => Failure::refused(format!("{first}\n{second}")),
     }
 }
 

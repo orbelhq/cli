@@ -1,5 +1,4 @@
 mod docker_services;
-mod interruption;
 mod linked_env;
 mod local_settings;
 mod log_line;
@@ -15,8 +14,8 @@ use std::sync::Arc;
 use std::thread::{self, sleep};
 use std::time::Duration;
 
+use crate::watchdog::interruption::Interruption;
 use docker_services::DockerServices;
-use interruption::Interruption;
 use ports::Ports;
 use process_group::ProcessGroup;
 use snapshot::Snapshot;

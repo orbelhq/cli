@@ -7,13 +7,13 @@ use signal_hook::flag;
 
 use crate::failure::Failure;
 
-pub(super) struct Interruption {
+pub(crate) struct Interruption {
     signal: Arc<AtomicBool>,
     is_received: Cell<bool>,
 }
 
 impl Interruption {
-    pub(super) fn listen() -> Result<Self, Failure> {
+    pub(crate) fn listen() -> Result<Self, Failure> {
         let signal = Arc::new(AtomicBool::new(false));
 
         for number in [SIGINT, SIGTERM, SIGHUP] {
@@ -27,14 +27,14 @@ impl Interruption {
         })
     }
 
-    pub(super) fn is_received(&self) -> bool {
+    pub(crate) fn is_received(&self) -> bool {
         let is_received = self.is_received.get() || self.signal.swap(false, Ordering::Relaxed);
         self.is_received.set(is_received);
 
         is_received
     }
 
-    pub(super) fn is_repeated(&self) -> bool {
+    pub(crate) fn is_repeated(&self) -> bool {
         let was_received = self.is_received.get();
 
         was_received && self.signal.load(Ordering::Relaxed)

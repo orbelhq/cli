@@ -18,6 +18,13 @@ impl Failure {
         move |error| Self::Refused(format!("{what}: {error}"))
     }
 
+    pub(crate) fn and(self, second: Result<(), Self>) -> Self {
+        match second {
+            Ok(()) => self,
+            Err(second) => Self::refused(format!("{self}\n{second}")),
+        }
+    }
+
     pub(crate) fn code(&self) -> ExitCode {
         match self {
             Self::Refused(_) => ExitCode::from(1),

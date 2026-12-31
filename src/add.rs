@@ -20,6 +20,7 @@ orbel add auth
 orbel add auth --domain Members
 orbel add auth --with pin,mfa
 orbel add auth --with sms-otp --countries CI,FR
+orbel add auth --copy
 orbel add jobs
 orbel add feature-flags
 orbel add files

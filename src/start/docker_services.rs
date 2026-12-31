@@ -5,13 +5,13 @@ use std::sync::Arc;
 use std::thread::sleep;
 
 use super::POLL_INTERVAL;
-use super::interruption::Interruption;
 use super::process_group::ProcessGroup;
 use super::start_log::StartLog;
 use crate::docker::compose_file::ComposeFile;
 use crate::docker::service::Service;
 use crate::docker::{LOG_FILE, compose};
 use crate::failure::Failure;
+use crate::watchdog::interruption::Interruption;
 
 const PORT_TAKEN: [&str; 2] = ["address already in use", "port is already allocated"];
 

@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 
 use super::domain_name::DomainName;
+use super::package::PackageCode;
 use super::requested_methods::RequestedMethods;
 use crate::failure::Failure;
 
@@ -8,15 +9,22 @@ use crate::failure::Failure;
 pub(super) struct Options {
     pub(super) domain: Option<DomainName>,
     pub(super) methods: RequestedMethods,
+    pub(super) code: PackageCode,
 }
 
 impl Options {
     /// `None` when they are not written as the help says.
     pub(super) fn parse(words: &[OsString]) -> Result<Option<Self>, Failure> {
         let [mut domain, mut methods, mut countries] = [None, None, None];
+        let mut code = PackageCode::InVendor;
+        let mut words = words.iter();
 
-        for pair in words.chunks(2) {
-            let [name, value] = pair else {
+        while let Some(name) = words.next() {
+            if name == "--copy" && code == PackageCode::InVendor {
+                code = PackageCode::Copied;
+                continue;
+            }
+            let Some(value) = words.next() else {
                 return Ok(None);
             };
             let option = match name.to_string_lossy().as_ref() {
@@ -34,6 +42,10 @@ impl Options {
         let domain = domain.as_deref().map(DomainName::parse).transpose()?;
         let methods = RequestedMethods::parse(methods.as_deref(), countries.as_deref())?;
 
-        Ok(Some(Self { domain, methods }))
+        Ok(Some(Self {
+            domain,
+            methods,
+            code,
+        }))
     }
 }

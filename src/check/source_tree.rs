@@ -1,3 +1,4 @@
+mod copied_packages;
 mod empty_layers;
 mod public_folder;
 
@@ -8,9 +9,10 @@ use std::path::{Path, PathBuf};
 use crate::check::source_file::SourceFile;
 use crate::check::violation::{Diagnostic, Violation};
 use crate::failure::Failure;
+use crate::project::copied_code::PACKAGES;
 
 /// The folders of a PHP project, then those that Git ignores.
-const KNOWN_FOLDERS: [&str; 12] = [
+const KNOWN_FOLDERS: [&str; 13] = [
     "src",
     "public",
     "tests",
@@ -18,6 +20,7 @@ const KNOWN_FOLDERS: [&str; 12] = [
     "docs",
     "deploy",
     "observability",
+    PACKAGES,
     "data",
     "vendor",
     "node_modules",
@@ -35,6 +38,7 @@ impl SourceTree {
         let mut diagnostics = misplaced_at_the_root(root)?;
         diagnostics.extend(public_folder::check(root)?);
         diagnostics.extend(empty_layers::check(root)?);
+        diagnostics.extend(copied_packages::check(root)?);
         let mut tree = Self {
             files: Vec::new(),
             diagnostics,
@@ -44,7 +48,7 @@ impl SourceTree {
             let path = file.strip_prefix(root).unwrap_or(&file).to_string_lossy();
 
             if is_hidden(&path) {
-                tree.diagnostics.push(hidden_code().at(&path, None));
+                tree.diagnostics.push(hidden_code("src").at(&path, None));
                 continue;
             }
 
@@ -131,11 +135,13 @@ fn is_hidden(path: &str) -> bool {
     path.split('/').any(|name| name.starts_with('.'))
 }
 
-fn hidden_code() -> Violation {
+fn hidden_code(folder: &str) -> Violation {
     Violation::new(
         "G10",
-        "no check reads a name that starts with a dot, so PHP code in src/ cannot have one",
-        "Remove the dot, or take the file out of src/",
+        format!(
+            "no check reads a name that starts with a dot, so PHP code in {folder}/ cannot have one"
+        ),
+        format!("Remove the dot, or take the file out of {folder}/"),
     )
 }
 

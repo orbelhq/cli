@@ -1,3 +1,6 @@
+pub(crate) mod copied_code;
+
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::{env, fs};
@@ -33,7 +36,8 @@ impl Project {
 
     fn open(root: &Path) -> Result<Self, Failure> {
         let kernel = root.join("vendor").join(KERNEL);
-        let version = version_in(&root.join("composer.lock"), KERNEL)?
+        let version = versions_in(&root.join("composer.lock"))?
+            .remove(KERNEL)
             .filter(|_| kernel.is_dir())
             .ok_or_else(not_installed)?;
 
@@ -77,9 +81,13 @@ impl Project {
 
     /// The lock file can be ahead of the code in `vendor`.
     pub(crate) fn installed_version(&self, package: &str) -> Result<String, Failure> {
-        let installed = self.root.join("vendor/composer/installed.json");
+        self.versions_in_vendor()?
+            .remove(package)
+            .ok_or_else(not_installed)
+    }
 
-        version_in(&installed, package)?.ok_or_else(not_installed)
+    pub(crate) fn versions_in_vendor(&self) -> Result<BTreeMap<String, String>, Failure> {
+        versions_in(&self.root.join("vendor/composer/installed.json"))
     }
 
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {
@@ -103,24 +111,24 @@ fn not_installed() -> Failure {
     Failure::refused("The packages of this project are not installed. Run: composer install")
 }
 
-fn version_in(list: &Path, name: &str) -> Result<Option<String>, Failure> {
+fn versions_in(list: &Path) -> Result<BTreeMap<String, String>, Failure> {
     if !list.is_file() {
-        return Ok(None);
+        return Ok(BTreeMap::new());
     }
 
     let list = read(list)?;
-    let packages = list
-        .get("packages")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten();
-    let package = packages
-        .into_iter()
-        .find(|package| string_field(package, "name") == Some(name));
+    let packages = list.get("packages").and_then(Value::as_array);
 
-    Ok(package
-        .and_then(|package| string_field(package, "version"))
-        .map(str::to_owned))
+    Ok(packages
+        .into_iter()
+        .flatten()
+        .filter_map(|package| {
+            let name = string_field(package, "name")?;
+            let version = string_field(package, "version")?;
+
+            Some((name.to_owned(), version.to_owned()))
+        })
+        .collect())
 }
 
 fn string_field<'json>(object: &'json Value, name: &str) -> Option<&'json str> {
