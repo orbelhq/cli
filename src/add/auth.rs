@@ -1,6 +1,5 @@
 mod countries;
 mod domain_name;
-mod end_of_file;
 mod new_methods;
 mod new_users;
 mod options;

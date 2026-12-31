@@ -1,6 +1,4 @@
-use super::forbidden_names::{
-    is_a_class_of_the_files, is_a_word_of_php, is_a_word_of_sql, is_an_empty_word,
-};
+use super::forbidden_names::{fault_of_a_class, is_a_word_of_sql, is_an_empty_word};
 use super::words::Words;
 use crate::failure::Failure;
 use crate::project::shared_folder;
@@ -57,14 +55,7 @@ impl Names {
             return Some(format!("The word {word} does not say what the thing is."));
         }
 
-        if is_a_word_of_php(&name) {
-            return Some(format!(
-                "PHP keeps the word {name} for itself, so no class can have this name."
-            ));
-        }
-
-        is_a_class_of_the_files(&name)
-            .then(|| format!("The files of a domain already use another class named {name}."))
+        fault_of_a_class(&name)
     }
 
     fn fault_of_the_table(&self) -> Option<String> {

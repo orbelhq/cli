@@ -104,7 +104,7 @@ impl<'project> PackageCopy<'project> {
 
         PreparedFiles::write(&self.project.root, &files)?
             .copy_folder(&self.project.package_folder(PACKAGE), FOLDER)?
-            .move_to(&[FOLDER.to_owned()], copied_code::FILE)
+            .move_to(&[FOLDER.to_owned()], &[copied_code::FILE])
     }
 
     fn name_the_copy(&self, interruption: &Interruption) -> Result<(), Failure> {

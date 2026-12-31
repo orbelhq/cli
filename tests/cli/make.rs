@@ -1,3 +1,4 @@
+mod action;
 mod refusals;
 
 use crate::sandbox::{Sandbox, text};
@@ -44,9 +45,9 @@ fn project() -> Sandbox {
 }
 
 /// The exit code, then what the command says.
-fn make_domain(project: &Sandbox, words: &[&str]) -> (i32, String) {
+fn make(project: &Sandbox, words: &[&str]) -> (i32, String) {
     let output = project
-        .orbel(&[&["make", "domain"], words].concat())
+        .orbel(&[&["make"], words].concat())
         .output()
         .unwrap();
 
@@ -54,6 +55,10 @@ fn make_domain(project: &Sandbox, words: &[&str]) -> (i32, String) {
         output.status.code().unwrap(),
         text(&output.stdout) + &text(&output.stderr),
     )
+}
+
+fn make_domain(project: &Sandbox, words: &[&str]) -> (i32, String) {
+    make(project, &[&["domain"], words].concat())
 }
 
 fn migration_of(project: &Sandbox, table: &str) -> String {

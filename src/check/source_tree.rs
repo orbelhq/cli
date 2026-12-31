@@ -84,7 +84,7 @@ fn misplaced_at_the_root(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
     Ok(misplaced.collect())
 }
 
-fn php_files(start: &Path) -> Result<Vec<PathBuf>, Failure> {
+pub(crate) fn php_files(start: &Path) -> Result<Vec<PathBuf>, Failure> {
     let mut files = files_below(start)?;
     files.retain(|path| is_code(path));
 

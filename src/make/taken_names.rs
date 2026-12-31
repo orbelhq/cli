@@ -45,7 +45,7 @@ fn refuse_a_folder(project: &Project, folder: &str) -> Result<(), Failure> {
 }
 
 /// The core refuses two actions of the same name, even in two domains (L26).
-fn refuse_an_action(project: &Project, action: &str) -> Result<(), Failure> {
+pub(super) fn refuse_an_action(project: &Project, action: &str) -> Result<(), Failure> {
     let source = project.root.join("src");
 
     if !source.is_dir() {

@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
-use std::{fs, process};
+use std::{fs, io, process};
 
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::folder::file;
+
+const KEPT_FILES: &str = ".kept";
 
 /// The files wait in a folder of their own, so a failure never leaves half of them in the project.
 pub(crate) struct PreparedFiles<'project> {
@@ -46,13 +47,21 @@ impl<'project> PreparedFiles<'project> {
         }
     }
 
-    /// The replaced file moves last: taking it back would lose the one of the project.
-    pub(crate) fn move_to(self, new: &[String], replaced: &str) -> Result<(), Failure> {
-        if let Err(failure) = self.keep_the_permissions_of(replaced) {
+    /// Each replaced file keeps its permissions, and comes back when a later one cannot be written.
+    pub(crate) fn move_to(self, new: &[String], replaced: &[&str]) -> Result<(), Failure> {
+        let kept = replaced
+            .iter()
+            .try_for_each(|place| self.keep_what_is_at(place));
+
+        if let Err(failure) = kept {
             return Err(self.delete_after(failure));
         }
 
-        self.move_all(new.iter().map(String::as_str).chain([replaced]))
+        self.move_all(
+            new.iter()
+                .map(String::as_str)
+                .chain(replaced.iter().copied()),
+        )
     }
 
     pub(crate) fn move_to_new(self, places: &[String]) -> Result<(), Failure> {
@@ -77,20 +86,39 @@ impl<'project> PreparedFiles<'project> {
     fn take_back(&self, moved: &[&str]) -> Result<(), Failure> {
         moved
             .iter()
-            .map(|place| fs::rename(self.root.join(place), self.folder.join(place)))
+            .map(|place| self.take_one_back(place))
             .fold(Ok(()), Result::and)
             .map_err(Failure::during("Cannot take back the new files"))
     }
 
-    fn keep_the_permissions_of(&self, replaced: &str) -> Result<(), Failure> {
-        match fs::metadata(self.root.join(replaced)) {
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-            metadata => metadata
-                .and_then(|file| {
-                    fs::set_permissions(self.folder.join(replaced), file.permissions())
-                })
-                .map_err(Failure::during(format!("Cannot write {replaced}"))),
+    fn take_one_back(&self, place: &str) -> io::Result<()> {
+        let before = self.kept(place);
+
+        if before.exists() {
+            return fs::rename(before, self.root.join(place));
         }
+
+        fs::rename(self.root.join(place), self.folder.join(place))
+    }
+
+    fn keep_what_is_at(&self, replaced: &str) -> Result<(), Failure> {
+        let original = self.root.join(replaced);
+        let kept = self.kept(replaced);
+
+        if !original.exists() {
+            return Ok(());
+        }
+
+        kept.parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::copy(&original, &kept))
+            .and_then(|_| fs::metadata(&original))
+            .and_then(|file| fs::set_permissions(self.folder.join(replaced), file.permissions()))
+            .map_err(Failure::during(format!("Cannot write {replaced}")))
+    }
+
+    fn kept(&self, replaced: &str) -> PathBuf {
+        self.folder.join(KEPT_FILES).join(replaced)
     }
 
     fn move_one(&self, place: &str) -> Result<(), Failure> {
@@ -137,7 +165,7 @@ mod tests {
         let places = ["src/Users", "migrations/create_users.sql"].map(str::to_owned);
 
         let result = PreparedFiles::write(&root, &files)
-            .and_then(|files| files.move_to(&places, "note.json"));
+            .and_then(|files| files.move_to(&places, &["note.json"]));
 
         let users_remain = root.join("src/Users").exists();
         let names = fs::read_dir(&root)?.count();
@@ -147,6 +175,26 @@ mod tests {
         assert!(!users_remain);
         assert_eq!(names, 3, "only migrations, the note and the empty src stay");
         assert_eq!(note, "mine");
+        Ok(())
+    }
+
+    #[test]
+    fn brings_a_replaced_file_back_when_the_next_one_is_refused() -> io::Result<()> {
+        let root = std::env::temp_dir().join(format!("orbel-replaced-{}", process::id()));
+        fs::create_dir_all(&root)?;
+        fs::write(root.join("first.php"), "mine")?;
+        fs::write(root.join("folder"), "Not a folder.")?;
+        let files = ["first.php", "folder/second.php"]
+            .map(|name| (name.to_owned(), "new".to_owned()))
+            .into();
+
+        let result = PreparedFiles::write(&root, &files)
+            .and_then(|files| files.move_to(&[], &["first.php", "folder/second.php"]));
+
+        let first = fs::read_to_string(root.join("first.php"))?;
+        fs::remove_dir_all(&root)?;
+        assert!(result.is_err());
+        assert_eq!(first, "mine");
         Ok(())
     }
 }

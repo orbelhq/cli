@@ -19,12 +19,20 @@ const EMPTY_WORDS: [&str; 8] = [
     "Manager", "Helper", "Util", "Common", "Misc", "Data", "Impl", "Base",
 ];
 
-pub(super) fn is_a_word_of_php(name: &str) -> bool {
-    is_in(WORDS_OF_PHP, name)
+/// Why PHP refuses a class with this name.
+pub(super) fn fault_of_a_class(name: &str) -> Option<String> {
+    if is_in(WORDS_OF_PHP, name) {
+        return Some(format!(
+            "PHP keeps the word {name} for itself, so no class can have this name."
+        ));
+    }
+
+    is_a_class_of_the_files(name)
+        .then(|| format!("The files of a domain already use another class named {name}."))
 }
 
 /// PHP does not see the difference between `DataBase` and `Database`.
-pub(super) fn is_a_class_of_the_files(name: &str) -> bool {
+fn is_a_class_of_the_files(name: &str) -> bool {
     CLASSES_OF_THE_FILES
         .iter()
         .any(|class| class.eq_ignore_ascii_case(name))

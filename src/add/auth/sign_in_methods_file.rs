@@ -1,4 +1,3 @@
-use super::end_of_file;
 use super::requested_methods::RequestedMethods;
 use super::sign_in_method::SignInMethod;
 use crate::check::parser;
@@ -6,6 +5,7 @@ use crate::check::php_code::{PhpCode, ReferenceKind};
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
+use crate::project::php_file::{PhpFile, end_of_file};
 
 /// Each project that signs its users in has this file, and only one domain has it.
 pub(super) const FILE: &str = "EntryPoints/SignInMethods.php";
@@ -37,19 +37,12 @@ impl SignInMethodsFile {
     }
 
     pub(super) fn parse(path: String, text: String) -> Result<Self, Failure> {
-        let code = parser::parse(&text);
-
-        if let Some(error) = code.syntax_errors.first() {
-            return Err(Failure::refused(format!(
-                "Cannot read {path}: {}",
-                error.message
-            )));
-        }
+        let file = PhpFile::parse(path, text)?;
 
         Ok(Self {
-            path,
-            text,
-            code,
+            code: parser::parse(&file.text),
+            path: file.path,
+            text: file.text,
             answers: Vec::new(),
         })
     }
