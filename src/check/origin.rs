@@ -104,11 +104,6 @@ pub(crate) fn is_allowed_in(layer: Layer, kernel_class: &str) -> bool {
     }
 }
 
-/// Where the project writes the messages of the channels that it adds.
-pub(crate) fn holds_channel_messages(domain: &str, layer: Layer) -> bool {
-    domain == "Notifications" && layer == Layer::Application
-}
-
 /// `use Orbel\Validation;` names no class: each use of `Validation\Length` is checked by itself.
 pub(crate) fn is_allowed_namespace(name: &str) -> bool {
     application_classes().any(|class| {

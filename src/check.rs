@@ -1,4 +1,5 @@
 mod calls;
+mod class_index;
 mod clock;
 mod input_output;
 mod literals;
@@ -17,7 +18,8 @@ mod violation;
 use std::fs;
 use std::path::Path;
 
-use php_code::{ClassIndex, PhpCode};
+use class_index::ClassIndex;
+use php_code::PhpCode;
 use source_file::SourceFile;
 use source_tree::SourceTree;
 use violation::Diagnostic;

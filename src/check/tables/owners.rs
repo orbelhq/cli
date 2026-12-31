@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::check::php_code::{Class, ClassIndex, PhpCode, short_name};
+use crate::check::class_index::ClassIndex;
+use crate::check::php_code::{Class, PhpCode, short_name};
 use crate::check::source_file::SourceFile;
 use crate::check::tables::schema::{ForeignKey, Schema};
 
