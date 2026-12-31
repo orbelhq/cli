@@ -91,10 +91,19 @@ fn keeps_http_sql_and_settings_out_of_the_application() {
 }
 
 #[test]
+fn refuses_the_classes_near_the_words_that_the_kernel_gives_to_an_action() {
+    for class in ["Orbel\\Validation\\File", "Orbel\\SignIn\\SignInMethod"] {
+        let import = format!("use {class};");
+        assert_refused(ACTION, &action(&import, ""), &[class, "(S3)"]);
+    }
+}
+
+#[test]
 fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
     let import = "use Orbel\\ApiKeys\\ApiKeys;\nuse Orbel\\Application\\{Page, UnitOfWork, View};\n\
-        use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\Files;\n\
+        use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\{File, Files};\n\
+        use Orbel\\SignIn\\Credentials;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Decimal\\Decimal;\n\
         use Orbel\\Observability\\Log;\nuse Orbel\\Security\\{Crypt, Password, WrongCredentials};\n\
         use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";

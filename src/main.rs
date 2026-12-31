@@ -35,7 +35,8 @@ orbel test       Run the tests.
 orbel check      Check that each layer uses only what it can.
 orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
-orbel add        Turn on a part of Orbel: orbel add jobs, feature-flags, idempotency or cache
+orbel add        Turn on a part of Orbel: orbel add jobs, feature-flags, files, webhooks,
+                 push, idempotency or cache
 orbel docker     Run your database, Redis or Memcached in Docker: orbel docker init --with redis
 orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 
