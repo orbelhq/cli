@@ -2,6 +2,7 @@
 
 mod add;
 mod add_api_keys;
+mod add_auth;
 mod add_store;
 mod add_store_server;
 mod ai;

@@ -3,6 +3,7 @@
 mod add;
 mod ai;
 mod check;
+mod composer;
 mod docker;
 mod failure;
 mod file;
@@ -15,6 +16,7 @@ mod self_update;
 mod settings;
 mod start;
 mod version;
+mod watchdog;
 
 use std::env;
 use std::ffi::{OsStr, OsString};
@@ -35,8 +37,8 @@ orbel test       Run the tests.
 orbel check      Check that each layer uses only what it can.
 orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
-orbel add        Turn on a part of Orbel: orbel add jobs, feature-flags, files, webhooks,
-                 push, api-keys, idempotency or cache
+orbel add        Turn on a part of Orbel: orbel add auth, jobs, feature-flags, files,
+                 webhooks, push, api-keys, idempotency or cache
 orbel docker     Run your database, Redis or Memcached in Docker: orbel docker init --with redis
 orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 

@@ -1,4 +1,4 @@
-use super::migrations::{Migrations, NewMigration};
+use super::migrations::Migrations;
 use super::setting_files::{EXAMPLE, SettingFiles, already_says};
 use crate::failure::Failure;
 use crate::project::Project;
@@ -23,9 +23,10 @@ pub(super) fn turn_on(project: &Project) -> Result<String, Failure> {
         |(_, value)| value.to_owned(),
     );
     let is_chosen = files.example_says(PREFIX);
-    let migrations = missing_migrations(project)?;
+    let migrations =
+        Migrations::new(project).prepare_missing(&TABLES, |table| project.migration_stub(table))?;
 
-    if is_chosen && migrations.is_empty() {
+    if is_chosen && migrations.new.is_empty() {
         return Err(already_says(EXAMPLE, PREFIX, &prefix));
     }
 
@@ -34,24 +35,11 @@ pub(super) fn turn_on(project: &Project) -> Result<String, Failure> {
     if !is_chosen {
         answer += &files.add(PREFIX, &prefix)?;
     }
-    for migration in migrations {
-        answer += &migration.write()?;
+    for migration in &migrations.new {
+        migration.write()?;
     }
 
-    Ok(answer)
-}
-
-fn missing_migrations(project: &Project) -> Result<Vec<NewMigration<'_>>, Failure> {
-    let migrations = Migrations::new(project);
-    let mut missing = Vec::new();
-
-    for table in TABLES {
-        if migrations.file_that_creates(table)?.is_none() {
-            missing.push(migrations.prepare(table)?);
-        }
-    }
-
-    Ok(missing)
+    Ok(answer + &migrations.answer())
 }
 
 fn refuse_a_wrong_prefix(prefix: &str) -> Result<(), Failure> {

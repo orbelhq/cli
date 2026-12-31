@@ -77,7 +77,8 @@ impl StoredFeature {
             answer += &files.add(self.setting, store.name())?;
         }
         if let Some(migration) = migration {
-            answer += &migration.write()?;
+            migration.write()?;
+            answer += &migration.answer();
         }
         if let Some((server, service)) = store.server() {
             answer += &files.advice_without_address(server, service)?;

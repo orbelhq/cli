@@ -49,15 +49,18 @@ impl Project {
     }
 
     pub(crate) fn kernel_folder(&self) -> PathBuf {
-        self.root.join("vendor").join(KERNEL)
+        self.package_folder(KERNEL)
     }
 
     /// The core keeps the text that creates each of its tables, and never runs it itself.
     pub(crate) fn migration_stub(&self, table: &str) -> Result<String, Failure> {
-        let stub = self
-            .kernel_folder()
-            .join("src/Persistence/Migration/stubs")
-            .join(format!("create_{table}.sql"));
+        let folder = "src/Persistence/Migration/stubs";
+
+        self.stub(KERNEL, &format!("{folder}/create_{table}.sql"))
+    }
+
+    pub(crate) fn stub(&self, package: &str, file: &str) -> Result<String, Failure> {
+        let stub = self.package_folder(package).join(file);
 
         fs::read_to_string(&stub).map_err(|error| match error.kind() {
             ErrorKind::NotFound => Failure::refused(
@@ -65,6 +68,15 @@ impl Project {
             ),
             _ => Failure::during(format!("Cannot read {}", stub.display()))(error),
         })
+    }
+
+    pub(crate) fn package_folder(&self, package: &str) -> PathBuf {
+        self.root.join("vendor").join(package)
+    }
+
+    pub(crate) fn has_installed(&self, package: &str) -> Result<bool, Failure> {
+        Ok(self.package_folder(package).is_dir()
+            && requires(&self.root.join("composer.json"), package)?)
     }
 
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {
@@ -75,10 +87,13 @@ impl Project {
 fn is_project(folder: &Path) -> Result<bool, Failure> {
     let manifest = folder.join("composer.json");
 
-    Ok(manifest.is_file()
-        && read(&manifest)?
-            .pointer("/require")
-            .is_some_and(|requirements| requirements.get(KERNEL).is_some()))
+    Ok(manifest.is_file() && requires(&manifest, KERNEL)?)
+}
+
+fn requires(manifest: &Path, package: &str) -> Result<bool, Failure> {
+    Ok(read(manifest)?
+        .pointer("/require")
+        .is_some_and(|requirements| requirements.get(package).is_some()))
 }
 
 fn kernel_version(root: &Path) -> Result<Option<String>, Failure> {

@@ -33,7 +33,43 @@ impl<'project> Migrations<'project> {
 
     /// The core reads the table, and the project owns the migration that creates it.
     pub(super) fn prepare(&self, table: &str) -> Result<NewMigration<'project>, Failure> {
-        let text = self.project.migration_stub(table)?;
+        self.prepare_with(table, self.project.migration_stub(table)?)
+    }
+
+    fn prepare_with(&self, table: &str, text: String) -> Result<NewMigration<'project>, Failure> {
+        self.refuse_a_link()?;
+
+        Ok(NewMigration {
+            project: self.project,
+            file: format!(
+                "{}/{}_create_{table}.sql",
+                self.folder(),
+                date(OffsetDateTime::now_utc())
+            ),
+            text,
+        })
+    }
+
+    pub(super) fn prepare_missing(
+        &self,
+        tables: &[&str],
+        stub: impl Fn(&str) -> Result<String, Failure>,
+    ) -> Result<MissingTables<'project>, Failure> {
+        let mut missing = MissingTables::default();
+
+        for table in tables {
+            match self.file_that_creates(table)? {
+                Some(file) => missing.kept.push(format!(
+                    "The table {table} is already in {file}, so this file stays as it is.\n"
+                )),
+                None => missing.new.push(self.prepare_with(table, stub(table)?)?),
+            }
+        }
+
+        Ok(missing)
+    }
+
+    pub(super) fn refuse_a_link(&self) -> Result<(), Failure> {
         let folder = self.folder();
 
         if Folder::new(&self.project.root).may_lead_outside(&folder) {
@@ -42,13 +78,14 @@ impl<'project> Migrations<'project> {
             )));
         }
 
-        Ok(NewMigration {
-            project: self.project,
-            file: format!(
-                "{folder}/{}_create_{table}.sql",
-                date(OffsetDateTime::now_utc())
-            ),
-            text,
+        Ok(())
+    }
+
+    pub(super) fn refuse_existing(&self, table: &str) -> Result<(), Failure> {
+        self.file_that_creates(table)?.map_or(Ok(()), |file| {
+            Err(Failure::refused(format!(
+                "The table {table} is already in {file}, so nothing was written."
+            )))
         })
     }
 
@@ -73,20 +110,41 @@ impl<'project> Migrations<'project> {
     }
 }
 
+/// A file that already creates one of the tables belongs to the person, and stays.
+#[derive(Default)]
+pub(super) struct MissingTables<'project> {
+    kept: Vec<String>,
+    pub(super) new: Vec<NewMigration<'project>>,
+}
+
+impl MissingTables<'_> {
+    pub(super) fn and(mut self, others: Self) -> Self {
+        self.kept.extend(others.kept);
+        self.new.extend(others.new);
+
+        self
+    }
+
+    pub(super) fn answer(&self) -> String {
+        let new = self.new.iter().map(NewMigration::answer);
+
+        self.kept.iter().cloned().chain(new).collect()
+    }
+}
+
 pub(super) struct NewMigration<'project> {
     project: &'project Project,
-    file: String,
-    text: String,
+    pub(super) file: String,
+    pub(super) text: String,
 }
 
 impl NewMigration<'_> {
-    pub(super) fn write(&self) -> Result<String, Failure> {
-        Folder::new(&self.project.root).write(&self.file, &self.text)?;
+    pub(super) fn write(&self) -> Result<(), Failure> {
+        Folder::new(&self.project.root).write(&self.file, &self.text)
+    }
 
-        Ok(format!(
-            "{} is written. orbel start creates its table.\n",
-            self.file
-        ))
+    pub(super) fn answer(&self) -> String {
+        format!("{} is written. orbel start creates its table.\n", self.file)
     }
 }
 

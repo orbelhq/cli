@@ -3,6 +3,7 @@ use std::fs;
 use std::path::Path;
 
 use crate::failure::Failure;
+use crate::file;
 
 pub(super) const SKILLS_FOLDER: &str = ".agents/skills/";
 
@@ -34,34 +35,13 @@ impl KernelFiles {
                 read(&folder.join("reviewer.md"))?,
             ),
         ]);
-        add_skills(&folder.join("skills"), SKILLS_FOLDER, &mut files)?;
+        file::read_below(&folder.join("skills"), SKILLS_FOLDER, &mut files)?;
 
         Ok(Self {
             agents_section: read(&folder.join("AGENTS.md"))?.trim().to_owned(),
             files,
         })
     }
-}
-
-fn add_skills(
-    folder: &Path,
-    path: &str,
-    files: &mut BTreeMap<String, String>,
-) -> Result<(), Failure> {
-    let read_failure = || Failure::during(format!("Cannot read {}", folder.display()));
-
-    for entry in fs::read_dir(folder).map_err(read_failure())? {
-        let entry = entry.map_err(read_failure())?;
-        let path = format!("{path}{}", entry.file_name().to_string_lossy());
-
-        if entry.path().is_dir() {
-            add_skills(&entry.path(), &format!("{path}/"), files)?;
-        } else {
-            files.insert(path, read(&entry.path())?);
-        }
-    }
-
-    Ok(())
 }
 
 fn read(path: &Path) -> Result<String, Failure> {
