@@ -126,3 +126,15 @@ fn refuses_the_interface_of_the_messages_in_the_application_of_another_domain() 
         );
     }
 }
+
+#[test]
+fn lets_a_class_beside_the_messages_receive_any_of_them() {
+    let shop = shop();
+    shop.write(
+        "src/Notifications/Application/MessageLength.php",
+        "<?php namespace App\\Notifications\\Application; use Orbel\\Notifications\\Message; \
+         final class MessageLength { public function of(Message $message): int { return 0; } }",
+    );
+
+    assert_accepted(&shop);
+}
