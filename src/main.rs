@@ -7,6 +7,7 @@ mod check;
 mod docker;
 mod failure;
 mod folder;
+mod make;
 mod program;
 mod project;
 mod random;
@@ -28,6 +29,7 @@ use project::Project;
 const HELP: &str = "\
 orbel start      Start everything on your machine, and follow each change. Ctrl+C stops it.
                  It is for your machine only: a server runs the program of the project.
+orbel make       Write a new domain, with every file in its place: orbel make domain Invoice
 orbel run        Run an action of your project: orbel run CreateUser email=ada@example.com
 orbel routes     Show each address, and who can call it.
 orbel jobs       Show the background work: what waits, what is planned, what is set aside.
@@ -117,6 +119,7 @@ fn change_named(command: &str) -> Option<Change> {
         "add" => Some(|project, rest| print(&add::add(project, rest)?)),
         "approve" => Some(approve::approve),
         "docker" => Some(docker::run),
+        "make" => Some(|project, rest| print(&make::make(project, rest)?)),
         _ => None,
     }
 }

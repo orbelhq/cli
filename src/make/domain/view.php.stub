@@ -1,0 +1,15 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Application;
+
+use App\{Names}\Domain\{Name}Id;
+use Orbel\Application\View;
+
+final readonly class {Name}View extends View
+{
+    public function __construct(
+        public {Name}Id $id,
+    ) {}
+}

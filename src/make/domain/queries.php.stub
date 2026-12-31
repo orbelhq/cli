@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Application;
+
+use App\{Names}\Domain\{Name}Id;
+use Orbel\Application\Caller;
+use Orbel\Application\Page;
+use Orbel\Application\PageRequest;
+use Orbel\Domain\ListOf;
+
+interface {Name}Queries
+{
+    public function get{Name}(Caller $caller, {Name}Id ${name}Id): {Name}View;
+
+    /** @return Page<{Name}View> */
+    #[ListOf({Name}View::class)]
+    public function list{Names}(Caller $caller, PageRequest $page): Page;
+}

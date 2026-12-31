@@ -1,7 +1,7 @@
-use super::migrations::Migrations;
 use super::setting_files::{EXAMPLE, SettingFiles, already_says};
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::project::migrations::Migrations;
 
 const PREFIX: &str = "API_KEY_PREFIX";
 const TABLES: [&str; 2] = ["api_keys", "signature_nonces"];

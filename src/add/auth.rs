@@ -5,7 +5,7 @@ mod new_methods;
 mod new_users;
 mod options;
 mod package;
-mod package_tables;
+pub(crate) mod package_tables;
 mod requested_methods;
 mod sign_in_method;
 mod sign_in_methods_file;
@@ -23,11 +23,11 @@ use requested_methods::RequestedMethods;
 use sign_in_method::SignInMethod;
 use sign_in_methods_file::SignInMethodsFile;
 
-use super::migrations::{Migrations, MissingTables};
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
 use crate::project::copied_code::CopiedCode;
+use crate::project::migrations::{Migrations, MissingTables};
 
 const PACKAGE: &str = "orbel/auth";
 const TABLES_OF_THE_CORE: [&str; 6] = [

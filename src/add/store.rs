@@ -1,8 +1,8 @@
-use super::migrations::{Migrations, NewMigration};
 use super::setting_files::{EXAMPLE, SettingFiles, already_says};
 use crate::docker::service::Service;
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::project::migrations::{Migrations, NewMigration};
 
 pub(super) const IDEMPOTENCY: StoredFeature = StoredFeature {
     setting: "IDEMPOTENCY_STORE",

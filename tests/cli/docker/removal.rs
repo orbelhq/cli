@@ -1,4 +1,4 @@
-use crate::docker::{docker, project, project_that_uses_redis};
+use super::{docker, project, project_that_uses_redis};
 
 #[test]
 fn a_port_that_cannot_be_read_may_be_the_one_in_use() {

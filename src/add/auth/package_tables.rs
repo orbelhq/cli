@@ -1,8 +1,8 @@
 use super::PACKAGE;
-use super::sign_in_method::SignInMethod;
-use crate::add::migrations::{Migrations, MissingTables};
+use super::sign_in_method::{ALL, SignInMethod};
 use crate::failure::Failure;
 use crate::project::Project;
+use crate::project::migrations::{Migrations, MissingTables};
 
 pub(super) fn are_there(project: &Project, methods: &[SignInMethod]) -> Result<bool, Failure> {
     let migrations = Migrations::new(project);
@@ -23,6 +23,11 @@ pub(super) fn missing_for<'project>(
     Migrations::new(project).prepare_missing(&of(methods), |table| {
         project.stub(PACKAGE, &format!("stubs/create_{table}.sql"))
     })
+}
+
+/// Every table that `orbel add auth` can write, whatever the ways to sign in.
+pub(crate) fn can_write(table: &str) -> bool {
+    ["users", "otps"].contains(&table) || of(&ALL).contains(&table)
 }
 
 /// Google and Apple share their tables: each one comes once.

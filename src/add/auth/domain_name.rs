@@ -1,9 +1,9 @@
 use std::fmt::{self, Display};
 
 use crate::failure::Failure;
+use crate::project::shared_folder;
 
 pub(super) const USERS: &str = "Users";
-const SHARED: &str = "Shared";
 
 /// The name of a folder of `src/`, and of a part of a namespace.
 #[derive(Debug)]
@@ -15,12 +15,11 @@ impl DomainName {
     }
 
     pub(super) fn parse(name: &str) -> Result<Self, Failure> {
-        if name == SHARED {
-            return Err(Failure::WrongUsage(
-                "src/Shared/ holds only Domain/, for a value that several domains share. Give \
-                 another name, like: orbel add auth --domain Members"
-                    .to_owned(),
-            ));
+        if name == shared_folder::NAME {
+            return Err(Failure::WrongUsage(format!(
+                "{} Give another name, like: orbel add auth --domain Members",
+                shared_folder::WHAT_IT_HOLDS
+            )));
         }
 
         let is_accepted = name.starts_with(|first: char| first.is_ascii_uppercase())

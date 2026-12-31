@@ -1,0 +1,6 @@
+CREATE TABLE {table} (
+  id VARCHAR(255) PRIMARY KEY,
+  owner_id VARCHAR(255) NOT NULL,
+  version BIGINT NOT NULL
+);
+CREATE INDEX {table}_owner ON {table} (owner_id, id);

@@ -8,13 +8,13 @@ use crate::folder::Folder;
 use crate::folder::file;
 
 /// The files wait in a folder of their own, so a failure never leaves half of them in the project.
-pub(super) struct PreparedFiles<'project> {
+pub(crate) struct PreparedFiles<'project> {
     root: &'project Path,
     folder: PathBuf,
 }
 
 impl<'project> PreparedFiles<'project> {
-    pub(super) fn write(
+    pub(crate) fn write(
         root: &'project Path,
         files: &BTreeMap<String, String>,
     ) -> Result<Self, Failure> {
@@ -35,7 +35,7 @@ impl<'project> PreparedFiles<'project> {
         }
     }
 
-    pub(super) fn copy_folder(self, from: &Path, to: &str) -> Result<Self, Failure> {
+    pub(crate) fn copy_folder(self, from: &Path, to: &str) -> Result<Self, Failure> {
         match file::copy_below(from, &self.folder.join(to)) {
             Ok(()) => Ok(self),
             Err(error) => {
@@ -47,25 +47,39 @@ impl<'project> PreparedFiles<'project> {
     }
 
     /// The replaced file moves last: taking it back would lose the one of the project.
-    pub(super) fn move_to(self, new: &[String], replaced: &str) -> Result<(), Failure> {
+    pub(crate) fn move_to(self, new: &[String], replaced: &str) -> Result<(), Failure> {
         if let Err(failure) = self.keep_the_permissions_of(replaced) {
             return Err(self.delete_after(failure));
         }
-        let places = new.iter().map(String::as_str).chain([replaced]);
 
-        for (position, place) in places.enumerate() {
+        self.move_all(new.iter().map(String::as_str).chain([replaced]))
+    }
+
+    pub(crate) fn move_to_new(self, places: &[String]) -> Result<(), Failure> {
+        self.move_all(places.iter().map(String::as_str))
+    }
+
+    fn move_all<'place>(self, places: impl Iterator<Item = &'place str>) -> Result<(), Failure> {
+        let mut moved = Vec::new();
+
+        for place in places {
             if let Err(failure) = self.move_one(place) {
-                let moved = new.iter().take(position);
-                let returned = moved
-                    .map(|place| fs::rename(self.root.join(place), self.folder.join(place)))
-                    .fold(Ok(()), Result::and)
-                    .map_err(Failure::during("Cannot take back the new files"));
+                let returned = self.take_back(&moved);
 
                 return Err(self.delete_after(failure.and(returned)));
             }
+            moved.push(place);
         }
 
         self.delete()
+    }
+
+    fn take_back(&self, moved: &[&str]) -> Result<(), Failure> {
+        moved
+            .iter()
+            .map(|place| fs::rename(self.root.join(place), self.folder.join(place)))
+            .fold(Ok(()), Result::and)
+            .map_err(Failure::during("Cannot take back the new files"))
     }
 
     fn keep_the_permissions_of(&self, replaced: &str) -> Result<(), Failure> {

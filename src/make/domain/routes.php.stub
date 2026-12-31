@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+use App\{Names}\Application\Create{Name};
+use App\{Names}\Application\{Name}Queries;
+use Orbel\Routing\Route;
+
+Route::post('/v1/{address}', Create{Name}::class, 201);
+Route::get('/v1/{address}', {Name}Queries::class, 'list{Names}');
+Route::get('/v1/{address}/{{name}Id}', {Name}Queries::class, 'get{Name}');

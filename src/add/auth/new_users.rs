@@ -4,12 +4,12 @@ use super::domain_name::{DomainName, USERS};
 use super::requested_methods::RequestedMethods;
 use super::sign_in_methods_file::{self, SignInMethodsFile};
 use super::{PACKAGE, package_tables};
-use crate::add::migrations::{Migrations, MissingTables};
-use crate::add::prepared_files::PreparedFiles;
 use crate::failure::Failure;
 use crate::folder::file;
+use crate::folder::prepared_files::PreparedFiles;
 use crate::project::Project;
 use crate::project::copied_code::{CopiedCode, FILE, Origin};
+use crate::project::migrations::{Migrations, MissingTables};
 
 /// What the package delivers, once it belongs to the project.
 pub(super) struct NewUsers<'project> {

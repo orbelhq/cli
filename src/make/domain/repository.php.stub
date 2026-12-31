@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Names}\Domain;
+
+interface {Name}Repository
+{
+    public function get({Name}Id $id, OwnerId $ownerId): {Name};
+
+    public function save({Name} ${name}): void;
+}

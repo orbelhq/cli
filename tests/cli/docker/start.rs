@@ -1,6 +1,6 @@
 use std::net::TcpListener;
 
-use crate::docker::{docker, project, project_that_uses_redis};
+use super::{docker, project, project_that_uses_redis};
 use crate::sandbox::{Sandbox, run, stop, text, wait_until};
 
 /// A port that answers as Redis would, with the project that uses it.
