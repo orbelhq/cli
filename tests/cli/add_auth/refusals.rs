@@ -41,6 +41,10 @@ fn never_writes_in_a_folder_that_exists() {
 fn never_writes_through_a_link() {
     for (link, refusal) in [
         ("tests", "tests/Users is a link, so it stays as it is."),
+        (
+            "copied-code.json",
+            "copied-code.json is a link, so it stays as it is.",
+        ),
         ("migrations", "migrations is a link, so it stays as it is."),
     ] {
         let project = project();
@@ -68,6 +72,22 @@ fn refuses_a_place_that_is_a_file() {
 
     assert_eq!(code, 1);
     assert!(answer.contains("Cannot write tests/Users"), "{answer}");
+    assert_nothing_is_written(&project);
+}
+
+#[test]
+fn refuses_a_note_of_the_copies_that_it_cannot_read() {
+    let project = project();
+    project.write("copied-code.json", "[]");
+
+    let (code, answer) = add(&project, &["auth"]);
+
+    assert_eq!(code, 1);
+    assert!(
+        answer.contains("copied-code.json is not valid JSON"),
+        "{answer}"
+    );
+    assert_eq!(project.read("copied-code.json"), "[]");
     assert_nothing_is_written(&project);
 }
 
