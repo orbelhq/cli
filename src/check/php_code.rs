@@ -206,6 +206,19 @@ impl<'code> ClassIndex<'code> {
         is_in(Layer::Application, name) && self.descends_from(name, "\\Security\\Guard")
     }
 
+    /// The message of a channel that the project adds, like `WhatsappMessage`.
+    pub(crate) fn is_channel_message(&self, name: &str) -> bool {
+        let is_among_the_messages = matches!(
+            Origin::of(name),
+            Origin::Project {
+                domain: "Notifications",
+                layer: Some(Layer::Application)
+            }
+        );
+
+        is_among_the_messages && self.descends_from(name, "\\Notifications\\Message")
+    }
+
     pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {
         let mut pending = vec![name];
         // Two classes that extend each other would never end.
