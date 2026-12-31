@@ -59,10 +59,11 @@ fn shows_the_key_that_a_later_migration_adds_to_the_table() {
 
 #[test]
 fn keeps_the_key_after_a_change_that_does_not_touch_it() {
-    let later = "ALTER TABLE loans ADD COLUMN note TEXT; CREATE INDEX by_day ON loans (day);
+    let later = "-- The readers of the loans are kept elsewhere.
+         ALTER TABLE loans ADD COLUMN note TEXT; CREATE INDEX by_day ON loans (day);
          ALTER TABLE loans ADD CONSTRAINT reader FOREIGN KEY (day) REFERENCES days (id);
          INSERT INTO loans (book_id) VALUES ('1'); UPDATE loans SET note = '';
-         CREATE VIEW lent AS SELECT book_id FROM loans; DROP TABLE readers;";
+         CREATE VIEW lent AS SELECT book_id FROM loans; DROP TABLE readers; /* loans */";
 
     assert_eq!(
         list_after(&[("1.sql", TABLE), ("2.sql", KEY), ("3.sql", later)]),
@@ -100,6 +101,8 @@ fn keeps_the_sentence_when_a_later_migration_can_change_the_key() {
         "ALTER TABLE loans DROP KEY book_already_lent;",
         "ALTER TABLE loans ALTER COLUMN book_id DROP NOT NULL;",
         "RENAME TABLE loans TO lendings;",
+        "ALTER TABLE loans ADD CONSTRAINT other UNIQUE USING INDEX book_already_lent;",
+        "/*! DROP TABLE loans */;",
         "DROP TABLE 'loans';",
         "DO $$ BEGIN DROP INDEX book_already_lent; END $$;",
         "SET @s = 'ALTER TABLE loans DROP INDEX book_already_lent'; EXECUTE s;",
@@ -127,6 +130,17 @@ fn keeps_the_sentence_when_two_databases_have_two_keys() {
             SENTENCE
         );
     }
+}
+
+#[test]
+fn doubts_a_table_whose_name_has_several_words() {
+    let table = TABLE.replace("loans", "\"book-loans\"");
+    let key = KEY.replace("loans", "\"book-loans\"");
+    let created = [("1.sql", table.as_str()), ("2.sql", key.as_str())];
+    let dropped = ("3.sql", "DROP TABLE \"book-loans\";");
+
+    assert_eq!(list_after(&created), ONE_ROW);
+    assert_eq!(list_after(&[created[0], created[1], dropped]), SENTENCE);
 }
 
 #[test]

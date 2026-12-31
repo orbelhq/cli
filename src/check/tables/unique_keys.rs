@@ -37,7 +37,8 @@ impl UniqueKeys {
 
     /// The columns whose values are in one row only.
     pub(crate) fn columns_of(&self, name: &str) -> &[String] {
-        let is_certain = |name: &str| !self.doubtful_names.contains(name);
+        let is_certain =
+            |name: &str| !sql::words_of(name).all(|word| self.doubtful_names.contains(&word));
 
         self.keys
             .get(name)
@@ -163,10 +164,16 @@ fn keeps_the_keys(statement: &Statement) -> bool {
 }
 
 fn only_adds(altered: &AlterTable) -> bool {
-    altered.operations.iter().all(|operation| {
-        matches!(
-            operation,
-            AlterTableOperation::AddColumn { .. } | AlterTableOperation::AddConstraint { .. }
-        )
+    altered.operations.iter().all(|operation| match operation {
+        AlterTableOperation::AddColumn { .. } => true,
+        AlterTableOperation::AddConstraint { constraint, .. } => matches!(
+            constraint,
+            TableConstraint::Unique(_)
+                | TableConstraint::ForeignKey(_)
+                | TableConstraint::PrimaryKey(_)
+                | TableConstraint::Check(_)
+                | TableConstraint::Index(_)
+        ),
+        _ => false,
     })
 }

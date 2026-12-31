@@ -13,7 +13,7 @@ use sqlparser::ast::{
 use sqlparser::dialect::{Dialect, GenericDialect};
 use sqlparser::keywords::Keyword;
 use sqlparser::parser::Parser;
-use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer};
+use sqlparser::tokenizer::{Token, TokenWithSpan, Tokenizer, Whitespace};
 
 use crate::check::literals;
 use named_tables::NamedTables;
@@ -55,13 +55,23 @@ pub(crate) fn written_statements(dialect: &dyn Dialect, sql: &str) -> Vec<Writte
                 .map(|read| read.statement),
             names: statement
                 .iter()
+                .filter(|token| !is_a_comment(&token.token))
                 .flat_map(|token| words_of(&token.token.to_string()).collect::<Vec<_>>())
                 .collect(),
         })
         .collect()
 }
 
-fn words_of(sql: &str) -> impl Iterator<Item = String> {
+/// MySQL runs what `/*! … */` holds.
+fn is_a_comment(token: &Token) -> bool {
+    match token {
+        Token::Whitespace(Whitespace::MultiLineComment(text)) => !text.starts_with('!'),
+        Token::Whitespace(_) => true,
+        _ => false,
+    }
+}
+
+pub(crate) fn words_of(sql: &str) -> impl Iterator<Item = String> {
     sql.split(|letter: char| !letter.is_alphanumeric() && letter != '_')
         .map(str::to_lowercase)
 }
