@@ -11,10 +11,9 @@ static NEXT_NUMBER: AtomicU32 = AtomicU32::new(0);
 /// A fake `frankenphp`, which runs the PHP file with `sh`, and gives it the setting of `-d`.
 const FAKE_FRANKENPHP: &str = r#"#!/bin/sh
 shift
-if [ "$1" = -d ]; then
-    export PHP_SETTING="$2"
-    shift 2
-fi
+case "$1" in
+    -d?*) export PHP_SETTING="${1#-d}"; shift ;;
+esac
 exec sh "$@"
 "#;
 
