@@ -1,4 +1,5 @@
 use std::io::{self, PipeReader, Read};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -13,13 +14,27 @@ const UNREADABLE: &str = "Cannot read the answer of the program";
 
 /// The JSON of the project. The person sees the errors of the program.
 pub(crate) fn read(project: &Project) -> Result<String, Failure> {
-    let (reader, output) = io::pipe().map_err(Failure::during(UNREADABLE))?;
+    answer_of(program::summary_command(project), || false)
+}
+
+/// The same JSON, for who only offers advice: the errors of the program are not shown.
+pub(crate) fn read_silently(
+    project: &Project,
+    is_over: impl Fn() -> bool,
+) -> Result<String, Failure> {
     let mut command = program::summary_command(project);
+    command.stderr(Stdio::null());
+
+    answer_of(command, is_over)
+}
+
+fn answer_of(mut command: Command, is_over: impl Fn() -> bool) -> Result<String, Failure> {
+    let (reader, output) = io::pipe().map_err(Failure::during(UNREADABLE))?;
     command.stdout(output);
     let answer = read_aside(reader);
     let begin = Instant::now();
-    let is_too_long = || begin.elapsed() > LONGEST_WAIT;
-    let status = watchdog::run(command, is_too_long, program::start_failure)?;
+    let must_stop = || is_over() || begin.elapsed() > LONGEST_WAIT;
+    let status = watchdog::run(command, must_stop, program::start_failure)?;
 
     match status {
         Some(status) if status.success() => answer

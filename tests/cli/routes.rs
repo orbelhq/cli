@@ -113,7 +113,7 @@ fn schedule(when: &Value) -> Value {
 fn an_empty_project_says_where_to_begin() {
     assert_eq!(
         list_of(&project(&json!({}))),
-        "This project has no address yet. Write the first one in src/.\n"
+        "This project has no address yet. Create its first domain: orbel make domain Invoice\n"
     );
 }
 

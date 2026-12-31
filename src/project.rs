@@ -18,6 +18,7 @@ use crate::settings::Settings;
 
 pub(crate) const KERNEL: &str = "orbel/framework";
 
+#[derive(Clone)]
 pub(crate) struct Project {
     pub(crate) root: PathBuf,
 }

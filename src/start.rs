@@ -1,7 +1,9 @@
+mod available_update;
 mod docker_services;
 mod linked_env;
 mod local_settings;
 mod log_line;
+mod next_step;
 mod ports;
 mod process_group;
 mod server_check;
@@ -11,11 +13,12 @@ mod start_log;
 use std::net::{Ipv4Addr, TcpStream};
 use std::process::Command;
 use std::sync::Arc;
-use std::thread::{self, sleep};
+use std::thread::sleep;
 use std::time::Duration;
 
 use crate::watchdog::interruption::Interruption;
 use docker_services::DockerServices;
+use next_step::NextStep;
 use ports::Ports;
 use process_group::ProcessGroup;
 use snapshot::Snapshot;
@@ -24,7 +27,6 @@ use start_log::StartLog;
 use crate::failure::Failure;
 use crate::program;
 use crate::project::Project;
-use crate::self_update;
 
 const POLL_INTERVAL: Duration = Duration::from_millis(300);
 
@@ -52,7 +54,7 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
         snapshot: Snapshot::take(&project.root),
     };
 
-    start.check_for_an_update();
+    available_update::write(&start.log);
     let result = start.run_until_interrupted();
     let stopped = start.stop_docker_services();
     let result = match (result, stopped) {
@@ -70,18 +72,6 @@ pub(crate) fn start(project: &Project) -> Result<(), Failure> {
 }
 
 impl StartCommand<'_> {
-    /// Runs on the side: without network, the start must not wait.
-    fn check_for_an_update(&self) {
-        let log = Arc::clone(&self.log);
-
-        if log.is_terminal {
-            thread::spawn(move || match self_update::available_update() {
-                Ok(Some(text)) => log.write_line(&text),
-                Ok(None) | Err(_) => Ok(()),
-            });
-        }
-    }
-
     fn run_until_interrupted(&mut self) -> Result<(), Failure> {
         let mut stop_reason = self.run()?;
 
@@ -180,7 +170,7 @@ impl StartCommand<'_> {
             ("worker", self.command("worker")?),
         ];
         let mut group = ProcessGroup::start(&self.log, commands)?;
-        let mut is_shown = false;
+        let mut next_step = None;
 
         let stop_reason = loop {
             if let Some(exited) = group.exited_program()? {
@@ -195,10 +185,15 @@ impl StartCommand<'_> {
                 break Err(failure);
             }
 
-            is_shown = is_shown || self.show_address()?;
+            if next_step.is_none() && self.show_address()? {
+                next_step = Some(NextStep::ask(self.project, &self.log));
+            }
+
             sleep(POLL_INTERVAL);
         };
 
+        // An answer that comes while the programs stop would be out of date.
+        drop(next_step);
         group.stop(|| self.interruption.is_repeated())?;
 
         stop_reason
