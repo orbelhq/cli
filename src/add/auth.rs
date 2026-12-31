@@ -5,7 +5,7 @@ mod new_methods;
 mod new_users;
 mod options;
 mod package;
-mod package_tables;
+pub(crate) mod package_tables;
 mod requested_methods;
 mod sign_in_method;
 mod sign_in_methods_file;

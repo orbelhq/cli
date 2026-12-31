@@ -1,116 +1,45 @@
 /// <https://www.php.net/manual/en/reserved.keywords.php> and
 /// <https://www.php.net/manual/en/reserved.other-reserved-words.php>
-const WORDS_OF_PHP: [&str; 84] = [
-    "abstract",
-    "and",
-    "array",
-    "as",
-    "bool",
-    "break",
-    "callable",
-    "case",
-    "catch",
-    "class",
-    "clone",
-    "const",
-    "continue",
-    "declare",
-    "default",
-    "die",
-    "do",
-    "echo",
-    "else",
-    "elseif",
-    "empty",
-    "enddeclare",
-    "endfor",
-    "endforeach",
-    "endif",
-    "endswitch",
-    "endwhile",
-    "eval",
-    "exit",
-    "extends",
-    "false",
-    "final",
-    "finally",
-    "float",
-    "fn",
-    "for",
-    "foreach",
-    "function",
-    "global",
-    "goto",
-    "if",
-    "implements",
-    "include",
-    "instanceof",
-    "insteadof",
-    "int",
-    "interface",
-    "isset",
-    "iterable",
-    "list",
-    "match",
-    "mixed",
-    "namespace",
-    "never",
-    "new",
-    "null",
-    "object",
-    "or",
-    "parent",
-    "print",
-    "private",
-    "protected",
-    "public",
-    "readonly",
-    "require",
-    "return",
-    "self",
-    "static",
-    "string",
-    "switch",
-    "this",
-    "throw",
-    "trait",
-    "true",
-    "try",
-    "unset",
-    "use",
-    "var",
-    "void",
-    "while",
-    "xor",
-    "yield",
-    "enum",
-    "resource",
-];
+const WORDS_OF_PHP: &str = include_str!("php_words.txt");
+
+/// What `SQLite` 3.55, `MySQL` 8.4 or `PostgreSQL` 18 refuses as the name of a table.
+const WORDS_OF_SQL: &str = include_str!("sql_words.txt");
 
 /// The new files already use these classes under their short name.
-const CLASSES_OF_THE_FILES: [&str; 4] = ["Caller", "Database", "Override", "Owner"];
+const CLASSES_OF_THE_FILES: [&str; 6] = [
+    "AggregateRoot",
+    "Caller",
+    "Database",
+    "Override",
+    "Owner",
+    "OwnerId",
+];
 
-/// <https://dev.mysql.com/doc/mysqld-version-reference/en/keywords-8-4.html>
-const PLURALS_OF_MYSQL: [&str; 9] = [
-    "databases",
-    "groups",
-    "keys",
-    "lines",
-    "reads",
-    "references",
-    "rows",
-    "schemas",
-    "values",
+const EMPTY_WORDS: [&str; 8] = [
+    "Manager", "Helper", "Util", "Common", "Misc", "Data", "Impl", "Base",
 ];
 
 pub(super) fn is_a_word_of_php(name: &str) -> bool {
-    WORDS_OF_PHP.contains(&name.to_ascii_lowercase().as_str())
+    is_in(WORDS_OF_PHP, name)
 }
 
+/// PHP does not see the difference between `DataBase` and `Database`.
 pub(super) fn is_a_class_of_the_files(name: &str) -> bool {
-    CLASSES_OF_THE_FILES.contains(&name)
+    CLASSES_OF_THE_FILES
+        .iter()
+        .any(|class| class.eq_ignore_ascii_case(name))
 }
 
-pub(super) fn is_a_word_of_mysql(table: &str) -> bool {
-    PLURALS_OF_MYSQL.contains(&table)
+pub(super) fn is_a_word_of_sql(table: &str) -> bool {
+    table.starts_with("sqlite_") || is_in(WORDS_OF_SQL, table)
+}
+
+pub(super) fn is_an_empty_word(word: &str) -> bool {
+    EMPTY_WORDS.contains(&word)
+}
+
+fn is_in(words: &str, name: &str) -> bool {
+    words
+        .split_whitespace()
+        .any(|word| word.eq_ignore_ascii_case(name))
 }

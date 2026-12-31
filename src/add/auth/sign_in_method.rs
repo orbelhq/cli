@@ -1,6 +1,6 @@
 use crate::failure::Failure;
 
-const ALL: [SignInMethod; 7] = [
+pub(super) const ALL: [SignInMethod; 7] = [
     SignInMethod::SmsOtp,
     SignInMethod::EmailOtp,
     SignInMethod::Pin,

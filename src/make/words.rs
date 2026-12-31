@@ -23,8 +23,12 @@ impl Words {
     /// `Address`, `Status` and `Analysis` end like a plural, and are not.
     pub(super) fn look_plural(&self) -> bool {
         self.0.last().is_some_and(|last| {
-            last.ends_with('s') && !["ss", "us", "is"].iter().any(|end| last.ends_with(end))
+            ends_with(last, &["s"]) && !["ss", "us", "is"].iter().any(|end| last.ends_with(end))
         })
+    }
+
+    pub(super) fn iter(&self) -> impl Iterator<Item = &String> {
+        self.0.iter()
     }
 
     pub(super) fn pascal_case(&self) -> String {
@@ -46,39 +50,42 @@ impl Words {
     }
 }
 
-/// `APIKey` has two words: the last capital letter of a group begins the next word.
+/// `APIKey` has two words, and `APIs` has one: the last capital letter begins the next word, unless
+/// only the `s` of a plural follows it.
 fn split(name: &str) -> Vec<String> {
-    let letters: Vec<char> = name.chars().collect();
     let mut words: Vec<String> = Vec::new();
+    let mut before = None;
 
-    for (place, letter) in letters.iter().enumerate() {
-        let follows_a_small_letter = place
-            .checked_sub(1)
-            .and_then(|before| letters.get(before))
-            .is_none_or(|before| !before.is_ascii_uppercase());
-        let begins_small_letters = letters.get(place + 1).is_some_and(char::is_ascii_lowercase);
+    for (place, letter) in name.char_indices() {
+        let rest = name.get(place + 1..).unwrap_or_default();
+        let begins_small_letters =
+            rest != "s" && rest.starts_with(|next: char| next.is_ascii_lowercase());
+        let follows_a_capital = before.is_some_and(|before: char| before.is_ascii_uppercase());
         let begins_a_word =
-            letter.is_ascii_uppercase() && (follows_a_small_letter || begins_small_letters);
+            letter.is_ascii_uppercase() && (begins_small_letters || !follows_a_capital);
 
         match words.last_mut() {
-            Some(word) if !begins_a_word => word.push(*letter),
+            Some(word) if !begins_a_word => word.push(letter),
             _ => words.push(letter.to_string()),
         }
+        before = Some(letter);
     }
 
     words
 }
 
 fn plural_of(word: &str) -> String {
-    let ends_with = |ends: &[&str]| ends.iter().any(|end| word.ends_with(end));
-
     match word.strip_suffix('y') {
-        Some(start) if !start.is_empty() && !ends_with(&["ay", "ey", "oy", "uy"]) => {
-            format!("{start}ies")
-        }
-        _ if ends_with(&["s", "x", "z", "ch", "sh"]) => format!("{word}es"),
+        Some(start) if !ends_with(word, &["ay", "ey", "oy", "uy"]) => format!("{start}ies"),
+        _ if ends_with(word, &["s", "x", "z", "ch", "sh"]) => format!("{word}es"),
         _ => format!("{word}s"),
     }
+}
+
+fn ends_with(word: &str, ends: &[&str]) -> bool {
+    let word = word.to_ascii_lowercase();
+
+    ends.iter().any(|end| word.ends_with(end))
 }
 
 #[cfg(test)]
@@ -97,6 +104,7 @@ mod tests {
             ("APIKey", "apiKey", "api_key", "api-key"),
             ("Form2Page", "form2Page", "form2_page", "form2-page"),
             ("PDF", "pdf", "pdf", "pdf"),
+            ("OpenAPIs", "openAPIs", "open_apis", "open-apis"),
         ] {
             let words = words(name);
 
@@ -117,6 +125,7 @@ mod tests {
             ("TaxBox", "TaxBoxes"),
             ("Branch", "Branches"),
             ("OrderStatus", "OrderStatuses"),
+            ("API", "APIs"),
         ] {
             assert_eq!(words(one).plural().pascal_case(), several);
         }
@@ -124,7 +133,9 @@ mod tests {
 
     #[test]
     fn knows_a_name_that_looks_plural() {
-        assert!(words("OrderItems").look_plural());
+        for several in ["OrderItems", "APIs", "SMS"] {
+            assert!(words(several).look_plural(), "{several}");
+        }
 
         for one in ["OrderItem", "Address", "OrderStatus", "Analysis"] {
             assert!(!words(one).look_plural(), "{one}");

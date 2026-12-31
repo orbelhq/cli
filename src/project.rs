@@ -2,6 +2,7 @@ pub(crate) mod approval;
 pub(crate) mod copied_code;
 pub(crate) mod migration_folders;
 pub(crate) mod migrations;
+pub(crate) mod shared_folder;
 mod version;
 
 use std::collections::BTreeMap;

@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::names::Names;
+use crate::add::auth::package_tables;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::folder::prepared_files::PreparedFiles;
@@ -63,8 +64,8 @@ const MIGRATION: &str = include_str!("domain/migration.sql.stub");
 /// `orbel add auth` creates it, and so does a project with its own way to sign in.
 const TABLE_OF_THE_SESSIONS: &str = "user_sessions";
 
-/// The core creates the table `migrations` itself, and answers at `/v1/sessions`.
-const OTHER_NAMES_OF_ORBEL: [&str; 2] = ["migrations", "sessions"];
+/// The core creates the table `migrations` itself, and answers at `/v1/devices` and `/v1/sessions`.
+const OTHER_NAMES_OF_ORBEL: [&str; 3] = ["devices", "migrations", "sessions"];
 
 pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> {
     let table = names.table();
@@ -84,7 +85,6 @@ pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> 
         .iter()
         .map(|(place, text)| (names.fill(place), names.fill(text)))
         .collect();
-    // The table comes first: `orbel start` follows each file, and the routes need it.
     let mut places = vec![migration.move_into(&mut files)];
     places.extend(folders);
     PreparedFiles::write(&project.root, &files)?.move_to_new(&places)?;
@@ -93,7 +93,18 @@ pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> 
 }
 
 fn refuse_a_name_of_orbel(project: &Project, table: &str) -> Result<(), Failure> {
-    if OTHER_NAMES_OF_ORBEL.contains(&table) || project.is_table_of_the_kernel(table) {
+    if table == "users" {
+        return Err(Failure::refused(
+            "orbel add auth writes the domain of your users, with their sign in, so nothing was \
+             written. Run: orbel add auth",
+        ));
+    }
+
+    let is_taken = OTHER_NAMES_OF_ORBEL.contains(&table)
+        || project.is_table_of_the_kernel(table)
+        || package_tables::can_write(table);
+
+    if is_taken {
         return Err(Failure::refused(format!(
             "Orbel already uses the name {table}, so nothing was written. Give another name."
         )));
@@ -125,9 +136,9 @@ fn answer(names: &Names, folders: &[String; 2], migration: &NewMigration<'_>) ->
     format!(
         "{source} and {tests} are written. A user can create, list and show what is theirs.\n\
          {}\
-         {name} has no field yet. Write yours in {name}.php, Create{name}.php, \
+         {name} has no field yet. Add yours to {name}.php, Create{name}.php, \
          Create{name}Input.php and {name}View.php,\n\
-         and their columns in the migration. Once orbel start created the table, a new column \
+         and their columns to the migration. After orbel start has created the table, a new column \
          needs a new migration.\n",
         migration.answer()
     )

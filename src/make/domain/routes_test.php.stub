@@ -16,5 +16,7 @@ final class {Name}RoutesTest extends TestCase
 
         self::assertSame(200, $api->as('ada')->get("/v1/{address}/$id")->status);
         self::assertSame(404, $api->as('tom')->get("/v1/{address}/$id")->status);
+        self::assertCount(1, $api->as('ada')->get('/v1/{address}')->body['items']);
+        self::assertSame([], $api->as('tom')->get('/v1/{address}')->body['items']);
     }
 }

@@ -84,7 +84,49 @@ fn writes_each_file_of_the_domain_in_its_place() {
             .read("tests/Invoices/EntryPoints/InvoiceRoutesTest.php")
             .contains("assertSame(404, $api->as('tom')")
     );
-    assert!(migration_of(&project, "invoices").starts_with("CREATE TABLE invoices ("));
+}
+
+#[test]
+fn gives_each_thing_to_its_owner_only() {
+    let project = project();
+    make_domain(&project, &["Invoice"]);
+
+    let queries = project.read("src/Invoices/Infrastructure/SqlInvoiceQueries.php");
+    for read in [
+        "'FROM invoices WHERE id = ? AND owner_id = ?', $invoiceId, $caller->id);",
+        "'FROM invoices WHERE owner_id = ? ORDER BY id', $caller->id);",
+    ] {
+        assert!(queries.contains(read), "{read}");
+    }
+    let repository = project.read("src/Invoices/Infrastructure/SqlInvoiceRepository.php");
+    assert!(repository.contains("'FROM invoices WHERE id = ? AND owner_id = ?', $id, $ownerId);"));
+}
+
+#[test]
+fn opens_three_addresses_for_signed_in_users() {
+    let project = project();
+    make_domain(&project, &["Invoice"]);
+
+    let routes = project.read("src/Invoices/EntryPoints/InvoiceRoutes.php");
+
+    assert!(routes.ends_with(
+        "\nRoute::post('/v1/invoices', CreateInvoice::class, 201);\n\
+         Route::get('/v1/invoices', InvoiceQueries::class, 'listInvoices');\n\
+         Route::get('/v1/invoices/{invoiceId}', InvoiceQueries::class, 'getInvoice');\n"
+    ));
+}
+
+#[test]
+fn creates_the_table_that_the_aggregate_needs() {
+    let project = project();
+    make_domain(&project, &["Invoice"]);
+
+    assert_eq!(
+        migration_of(&project, "invoices"),
+        "CREATE TABLE invoices (\n  id VARCHAR(255) PRIMARY KEY,\n  \
+         owner_id VARCHAR(255) NOT NULL,\n  version BIGINT NOT NULL\n);\n\
+         CREATE INDEX invoices_owner ON invoices (owner_id, id);\n"
+    );
 }
 
 #[test]

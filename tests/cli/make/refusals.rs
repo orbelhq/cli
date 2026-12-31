@@ -28,8 +28,14 @@ fn refuses_a_name_that_cannot_work() {
         (&["../Invoice"], "letters and digits"),
         (&["Invoices"], "\"Invoices\" looks like several"),
         (&["Class"], "PHP keeps the word Class"),
+        (&["OrderManager"], "The word Manager does not say"),
         (&["Owner"], "another class named Owner"),
-        (&["Group"], "MySQL keeps the word groups"),
+        (&["OwnerId"], "another class named OwnerId"),
+        (&["OWNER"], "another class named OWNER"),
+        (&["AggregateRoot"], "another class named AggregateRoot"),
+        (&["SqliteThing"], "keeps the word sqlite_things"),
+        (&["Order", "--plural", "Order"], "keeps the word order"),
+        (&["Group"], "A database keeps the word groups"),
         (
             &["Value", "--plural", "Shared"],
             "src/Shared/ holds only Domain/",
@@ -50,11 +56,11 @@ fn refuses_a_name_that_cannot_work() {
 }
 
 #[test]
-fn accepts_forty_characters_and_refuses_one_more() {
+fn accepts_a_table_of_fifty_characters_and_refuses_one_more() {
     let project = project();
-    let longest = "A".repeat(40);
+    let longest = format!("I{}", "n".repeat(48));
 
-    assert_eq!(make_domain(&project, &[&format!("{longest}a")]).0, 2);
+    assert_eq!(make_domain(&project, &[&format!("{longest}n")]).0, 2);
     assert_eq!(make_domain(&project, &[&longest]).0, 0);
 }
 
@@ -66,12 +72,30 @@ fn refuses_a_name_that_orbel_uses() {
         "",
     );
 
-    for (name, table) in [("ApiKey", "api_keys"), ("Session", "sessions")] {
+    for (name, table) in [
+        ("ApiKey", "api_keys"),
+        ("Session", "sessions"),
+        ("Device", "devices"),
+        ("Migration", "migrations"),
+        ("Otp", "otps"),
+        ("RecoveryCode", "recovery_codes"),
+    ] {
         let (code, answer) = make_domain(&project, &[name]);
 
         assert_eq!(code, 1);
         assert!(answer.starts_with(&format!("Orbel already uses the name {table}")));
     }
+    assert_nothing_is_written(&project);
+}
+
+#[test]
+fn leaves_the_users_to_the_command_that_writes_them() {
+    let project = project();
+
+    let (code, answer) = make_domain(&project, &["User"]);
+
+    assert_eq!(code, 1);
+    assert!(answer.ends_with("Run: orbel add auth\n"), "{answer}");
     assert_nothing_is_written(&project);
 }
 
