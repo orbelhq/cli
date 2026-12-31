@@ -24,7 +24,10 @@ impl DomainFiles {
             )));
         }
 
-        let files = source_tree::php_files(&folder)?
+        let mut files = source_tree::php_files(&folder)?;
+        // Each computer lists a folder in its own order, and the answers follow this one.
+        files.sort();
+        let files = files
             .iter()
             .filter_map(|file| file.strip_prefix(&project.root).ok()?.to_str())
             .filter(|path| layer_of(path).is_some_and(|layer| layer != Layer::Infrastructure))
