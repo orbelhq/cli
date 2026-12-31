@@ -74,7 +74,7 @@ fn follows_the_shortest_address_in_its_newest_version() {
     for address in [
         "/v9/3d-invoices/{invoiceId}",
         "/v2/orders/{orderId}/invoices/{invoiceId}",
-        "/v2/admin/invoices/{invoiceId}",
+        "/v11/admin/invoices/{invoiceId}",
     ] {
         add_address(&project, address);
     }

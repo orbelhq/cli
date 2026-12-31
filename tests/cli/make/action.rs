@@ -171,6 +171,9 @@ fn works_beside_an_unfinished_file() {
         project.write(&format!("src/Invoices/{layer}/Draft.php"), "<?php\nclass\n");
     }
 
+    let sql = project.path("src/Invoices/Infrastructure/Latin.php");
+    fs::write(sql, b"<?php\n// \xe9\n").unwrap();
+
     let (code, answer) = make_action(&project, "CancelInvoice");
 
     assert_eq!(code, 0, "{answer}");

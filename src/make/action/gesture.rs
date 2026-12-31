@@ -1,9 +1,13 @@
+use std::ffi::OsStr;
+use std::path::Path;
+
 use super::aggregate;
 use crate::check::php_code::short_name;
 use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::domain_files::DomainFiles;
 use crate::make::words::Words;
+use crate::project::php_file::PhpFile;
 
 /// H1 refuses these words in an address, and H2 keeps `search` for a search.
 const WORDS_THAT_NO_ADDRESS_SAYS: [&str; 7] = [
@@ -47,10 +51,7 @@ impl Gesture {
             .filter_map(|name| Self::on(name, &words))
             .min_by_key(|gesture| gesture.words.iter().count());
 
-        if named.is_none() {
-            // The aggregate that the name ends with can be in a file that PHP cannot read.
-            domain.refuse_an_error(Layer::Domain)?;
-        }
+        refuse_an_unread_file(domain, |file| named.is_none() || is_named(file, &words))?;
 
         match (named, aggregates.as_slice()) {
             (Some(gesture), _) => Ok(gesture),
@@ -83,6 +84,24 @@ impl Gesture {
     pub(super) fn address(&self) -> String {
         self.words.kebab_case()
     }
+}
+
+/// The aggregate that changes can be in a file that PHP cannot read.
+fn refuse_an_unread_file(
+    domain: &DomainFiles,
+    can_have_it: impl Fn(&PhpFile) -> bool,
+) -> Result<(), Failure> {
+    domain
+        .in_layer(Layer::Domain)
+        .filter(|file| can_have_it(file))
+        .try_for_each(PhpFile::refuse_an_error)
+}
+
+fn is_named(file: &PhpFile, action: &Words) -> bool {
+    let name = Path::new(&file.path).file_stem().and_then(OsStr::to_str);
+
+    name.and_then(Words::parse)
+        .is_some_and(|name| action.before(&name).is_some())
 }
 
 fn wrong_name(action: &str) -> Failure {

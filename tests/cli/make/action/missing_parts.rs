@@ -143,16 +143,16 @@ fn refuses_a_domain_that_is_not_there() {
 fn never_takes_another_aggregate_for_the_one_that_it_cannot_read() {
     let project = project_with_invoices();
     add_aggregate(&project, "Payment", "/v1/payments/{paymentId}");
-    let payment = "src/Invoices/Domain/Payment.php";
-    change(&project, payment, ["final class", "final clas"]);
 
-    let (code, answer) = refused(&project, "RefundPayment");
+    for name in ["InvoicePayment", "Receipt"] {
+        let file = format!("src/Invoices/Domain/{name}.php");
+        project.write(&file, "<?php\nfinal clas X {}\n");
 
-    assert_eq!(code, 1);
-    assert!(
-        answer.contains(&format!("Cannot read {payment}")),
-        "{answer}"
-    );
+        let (code, answer) = refused(&project, &format!("Refund{name}"));
+
+        assert_eq!(code, 1);
+        assert!(answer.contains("Cannot read src/"), "{answer}");
+    }
 }
 
 #[test]

@@ -170,6 +170,13 @@ mod tests {
             .collect()
     }
 
+    fn read_then_delete(root: &Path, name: &str) -> io::Result<String> {
+        let text = fs::read_to_string(root.join(name));
+        fs::remove_dir_all(root)?;
+
+        text
+    }
+
     #[test]
     fn takes_back_what_is_moved_when_the_next_place_is_refused() -> io::Result<()> {
         let root = std::env::temp_dir().join(format!("orbel-prepared-{}", process::id()));
@@ -188,8 +195,7 @@ mod tests {
 
         let users_remain = root.join("src/Users").exists();
         let names = fs::read_dir(&root)?.count();
-        let note = fs::read_to_string(root.join("note.json"))?;
-        fs::remove_dir_all(&root)?;
+        let note = read_then_delete(&root, "note.json")?;
         assert!(result.is_err());
         assert!(!users_remain);
         assert_eq!(names, 3, "only migrations, the note and the empty src stay");
@@ -208,8 +214,7 @@ mod tests {
         let result = PreparedFiles::write(&root, &files)
             .and_then(|files| files.move_to(&[], &["first.php", "folder/second.php"]));
 
-        let first = fs::read_to_string(root.join("first.php"))?;
-        fs::remove_dir_all(&root)?;
+        let first = read_then_delete(&root, "first.php")?;
         assert!(result.is_err());
         assert_eq!(first, "mine");
         Ok(())
@@ -217,21 +222,23 @@ mod tests {
 
     #[test]
     fn keeps_the_only_copy_of_a_file_that_cannot_come_back() -> io::Result<()> {
-        let root = std::env::temp_dir().join(format!("orbel-kept-{}", process::id()));
-        let folder = root.join("prepared");
-        fs::create_dir_all(folder.join(KEPT_FILES).join("gone"))?;
-        fs::write(folder.join(KEPT_FILES).join("gone/first.php"), "mine")?;
-        let files = PreparedFiles {
-            root: &root,
-            folder: folder.clone(),
-        };
+        for (kept, stays) in [(".kept/gone", true), ("gone", false)] {
+            let root = std::env::temp_dir().join(format!("orbel-{stays}-{}", process::id()));
+            let folder = root.join("prepared");
+            fs::create_dir_all(folder.join(kept))?;
+            fs::write(folder.join(kept).join("first.php"), "mine")?;
+            let files = PreparedFiles {
+                root: &root,
+                folder: folder.clone(),
+            };
 
-        let failure = files.undo(&["gone/first.php"], Failure::refused("Refused."));
+            let failure = files.undo(&["gone/first.php"], Failure::refused("Refused."));
 
-        let kept = fs::read_to_string(folder.join(KEPT_FILES).join("gone/first.php"));
-        fs::remove_dir_all(&root)?;
-        assert_eq!(kept?, "mine");
-        assert!(failure.to_string().contains("prepared/.kept"), "{failure}");
+            let is_there = folder.join(kept).join("first.php").exists();
+            fs::remove_dir_all(&root)?;
+            assert_eq!(is_there, stays, "{failure}");
+            assert_eq!(failure.to_string().contains("prepared/.kept"), stays);
+        }
         Ok(())
     }
 }

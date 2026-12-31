@@ -65,10 +65,6 @@ impl DomainFiles {
             .find(|class| class.short_name() == name))
     }
 
-    pub(super) fn refuse_an_error(&self, layer: Layer) -> Result<(), Failure> {
-        self.in_layer(layer).try_for_each(PhpFile::refuse_an_error)
-    }
-
     /// Its own methods, and those of each trait that it uses, even through another trait.
     pub(super) fn methods_of(&self, class: &DeclaredClass) -> Result<Vec<String>, Failure> {
         let mut traits = class.traits.clone();
