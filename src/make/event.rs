@@ -16,42 +16,47 @@ struct NewEvent<'domain> {
     name: &'domain str,
     domain: &'domain str,
     aggregate: &'domain str,
+    aggregate_file: &'domain str,
     /// The complete name of `InvoiceId`.
     identifier: &'domain str,
 }
 
 pub(super) fn make(project: &Project, name: &str, files: &DomainFiles) -> Result<String, Failure> {
     let aggregates = aggregate::names(files);
-    let aggregate = aggregate_of(name, files, &aggregates)?;
+    let class = aggregate_of(name, files, &aggregates)?;
+    let file = files
+        .file_of(class)
+        .ok_or_else(|| aggregate::none_in(&files.name))?;
     refuse_an_empty_word(name, "what happened")?;
     taken_names::refuse_a_class(project, name)?;
 
     let event = NewEvent {
         name,
         domain: &files.name,
-        aggregate,
-        identifier: aggregate::identifier(files, aggregate)?,
+        aggregate: short_name(class),
+        aggregate_file: &file.path,
+        identifier: aggregate::identifier(files, short_name(class))?,
     };
     event.changes().write(project)?;
 
     Ok(event.answer())
 }
 
-/// The one that the name begins with (V10).
+/// The complete name of the one that the event begins with (V10).
 fn aggregate_of<'names>(
     name: &str,
     files: &DomainFiles,
     aggregates: &'names [String],
 ) -> Result<&'names str, Failure> {
-    let mut aggregates: Vec<_> = aggregates.iter().map(|name| short_name(name)).collect();
+    let mut aggregates: Vec<_> = aggregates.iter().map(String::as_str).collect();
     // `OrderItemMoved` is about an `OrderItem`, not about an `Order`.
-    aggregates.sort_by_key(|name| Reverse(name.len()));
+    aggregates.sort_by_key(|name| Reverse(short_name(name).len()));
 
     let event = Words::parse(name);
     let named = aggregates.iter().find(|aggregate| {
         event
             .as_ref()
-            .is_some_and(|event| begins_with(event, aggregate))
+            .is_some_and(|event| begins_with(event, short_name(aggregate)))
     });
     files.refuse_an_unread_aggregate(|file| named.is_none() || name.starts_with(file))?;
     let shortest = aggregates
@@ -60,9 +65,9 @@ fn aggregate_of<'names>(
 
     named
         .copied()
-        .filter(|aggregate| *aggregate != name)
+        .filter(|aggregate| short_name(aggregate) != name)
         .ok_or_else(|| {
-            let example = named.unwrap_or(shortest);
+            let example = short_name(named.unwrap_or(shortest));
 
             Failure::WrongUsage(format!(
                 "\"{name}\" cannot be an event of {}. Its name begins with what changes, then says \
@@ -100,13 +105,15 @@ impl NewEvent<'_> {
 
         format!(
             "{} is written. Add what was true at that moment, like a price, but no personal data.\n\
-             Record it in {}.php, in the method that makes the change: $this->record(new \
+             In {}, add: use App\\{}\\Domain\\Events\\{name};\n\
+             Then record it in the method that makes the change: $this->record(new \
              {name}($this->id));\n\
-             Then an action must listen to it, or the API does not start. Write in \
+             An action must listen to it, or the API does not start. Write in \
              src/<Domain>/EntryPoints/<Name>Listeners.php: Listen::to('{name}', \
              <Action>::class);\n",
             self.file(),
-            self.aggregate,
+            self.aggregate_file,
+            self.domain,
         )
     }
 }

@@ -41,9 +41,10 @@ fn says_who_records_the_event_and_who_listens_to_it() {
         format!(
             "{EVENT} is written. Add what was true at that moment, like a price, but no personal \
              data.\n\
-             Record it in Invoice.php, in the method that makes the change: $this->record(new \
+             In {ENTITY}, add: use App\\Invoices\\Domain\\Events\\InvoiceCancelled;\n\
+             Then record it in the method that makes the change: $this->record(new \
              InvoiceCancelled($this->id));\n\
-             Then an action must listen to it, or the API does not start. Write in \
+             An action must listen to it, or the API does not start. Write in \
              src/<Domain>/EntryPoints/<Name>Listeners.php: Listen::to('InvoiceCancelled', \
              <Action>::class);\n"
         )
@@ -63,6 +64,12 @@ fn reads_the_longest_name() {
     assert_eq!(code, 0, "{answer}");
     let event = project.read("src/Invoices/Domain/Events/InvoicePaymentReceived.php");
     assert!(event.contains("public InvoicePaymentId $invoicePaymentId,"));
+    assert!(
+        answer.contains("In src/Invoices/Domain/InvoicePayment.php, add:"),
+        "{answer}"
+    );
+    let (_, answer) = make_event(&project, "InvoicePayment");
+    assert!(answer.contains("like InvoicePaymentCancelled."), "{answer}");
 }
 
 #[test]
@@ -107,6 +114,11 @@ fn refuses_an_event_that_another_domain_already_has() {
 fn refuses_a_domain_where_a_part_is_missing() {
     let project = project_with_invoices();
     let id = "src/Invoices/Domain/InvoiceId.php";
+    project.write(id, "<?php\nclass InvoiceId {\n");
+    let (code, answer) = invoices::refused(&project, &["event", "InvoiceCancelled"]);
+    assert_eq!(code, 1, "{answer}");
+    assert!(answer.contains(&format!("Cannot read {id}")), "{answer}");
+
     fs::remove_file(project.path(id)).unwrap();
     let (code, answer) = invoices::refused(&project, &["event", "InvoiceCancelled"]);
     assert_eq!(code, 1, "{answer}");
