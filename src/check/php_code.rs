@@ -1,11 +1,12 @@
 use std::collections::{HashMap, HashSet};
 
-use crate::check::origin::Origin;
+use crate::check::origin::{self, Origin};
 use crate::check::source_file::Layer;
 
 const IDENTIFIER: &str = "Orbel\\Domain\\Identifier";
 const VALUE: &str = "Orbel\\Domain\\ValueObject";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
+pub(crate) const CHANNEL_MESSAGE: &str = "Orbel\\Notifications\\Message";
 
 /// What the rules need to know of a PHP file.
 #[derive(Debug, Default)]
@@ -204,6 +205,17 @@ impl<'code> ClassIndex<'code> {
 
     pub(crate) fn is_guard(&self, name: &str) -> bool {
         is_in(Layer::Application, name) && self.descends_from(name, "\\Security\\Guard")
+    }
+
+    /// The message of a channel that the project adds, like `WhatsappMessage`.
+    pub(crate) fn is_channel_message(&self, name: &str) -> bool {
+        let is_among_the_messages = matches!(
+            Origin::of(name),
+            Origin::Project { domain, layer: Some(layer) }
+                if origin::holds_channel_messages(domain, layer)
+        );
+
+        is_among_the_messages && self.descends_from(name, CHANNEL_MESSAGE)
     }
 
     pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {

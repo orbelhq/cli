@@ -9,6 +9,7 @@ mod guards;
 mod input_output;
 mod invoices;
 mod layers;
+mod notifications;
 mod report;
 mod sessions;
 mod shop;

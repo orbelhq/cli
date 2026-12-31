@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use crate::check::input_output;
 use crate::check::literals;
 use crate::check::origin::{self, Origin};
-use crate::check::php_code::{ClassIndex, PhpCode, ReferenceKind};
+use crate::check::php_code::{CHANNEL_MESSAGE, ClassIndex, PhpCode, ReferenceKind};
 use crate::check::randomness;
 use crate::check::rules::{addresses, cache};
 use crate::check::source_file::{Layer, SourceFile};
@@ -86,7 +86,7 @@ impl Checker<'_> {
                 domain: "Shared", ..
             } => None,
             Origin::Project { domain, .. } if domain != self.file.domain => {
-                Some(Violation::other_domain(&self.file.domain, name))
+                self.check_other_domain(name)
             }
             Origin::Project { layer, .. } => self.check_own_domain(name, layer),
             Origin::Kernel => self.check_kernel_class(name),
@@ -106,6 +106,12 @@ impl Checker<'_> {
             .flatten();
 
         forbidden.or_else(|| (!self.classes.is_guard(name)).then(|| Violation::not_a_guard(name)))
+    }
+
+    fn check_other_domain(&self, name: &str) -> Option<Violation> {
+        let is_allowed = self.file.is_notification() && self.classes.is_channel_message(name);
+
+        (!is_allowed).then(|| Violation::other_domain(&self.file.domain, name))
     }
 
     fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {
@@ -140,7 +146,10 @@ impl Checker<'_> {
             return Some(violation);
         }
 
-        if !origin::is_allowed_in(self.file.layer, name) {
+        let is_for_a_channel = name == CHANNEL_MESSAGE
+            && origin::holds_channel_messages(&self.file.domain, self.file.layer);
+
+        if !is_for_a_channel && !origin::is_allowed_in(self.file.layer, name) {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 
