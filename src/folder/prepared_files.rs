@@ -73,9 +73,7 @@ impl<'project> PreparedFiles<'project> {
 
         for place in places {
             if let Err(failure) = self.move_one(place) {
-                let returned = self.take_back(&moved);
-
-                return Err(self.delete_after(failure.and(returned)));
+                return Err(self.undo(&moved, failure));
             }
             moved.push(place);
         }
@@ -83,12 +81,23 @@ impl<'project> PreparedFiles<'project> {
         self.delete()
     }
 
+    /// The folder stays when it holds the only copy of what was replaced.
+    fn undo(self, moved: &[&str], failure: Failure) -> Failure {
+        match self.take_back(moved) {
+            Ok(()) => self.delete_after(failure),
+            returned => failure.and(returned),
+        }
+    }
+
     fn take_back(&self, moved: &[&str]) -> Result<(), Failure> {
         moved
             .iter()
             .map(|place| self.take_one_back(place))
             .fold(Ok(()), Result::and)
-            .map_err(Failure::during("Cannot take back the new files"))
+            .map_err(Failure::during(format!(
+                "Cannot take back the new files. The files as they were are in {}",
+                self.folder.join(KEPT_FILES).display()
+            )))
     }
 
     fn take_one_back(&self, place: &str) -> io::Result<()> {
@@ -105,7 +114,7 @@ impl<'project> PreparedFiles<'project> {
         let original = self.root.join(replaced);
         let kept = self.kept(replaced);
 
-        if !original.exists() {
+        if matches!(original.try_exists(), Ok(false)) {
             return Ok(());
         }
 

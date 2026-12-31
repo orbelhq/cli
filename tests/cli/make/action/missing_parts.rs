@@ -1,0 +1,115 @@
+use super::refusals::refused;
+use super::{ENTITY, ROUTES, change, make, project_with_invoices};
+
+const REPOSITORY: &str = "src/Invoices/Domain/InvoiceRepository.php";
+const VIEW: &str = "src/Invoices/Application/InvoiceView.php";
+
+/// The file, what changes in it, and the reason that the person reads.
+const MISSING_PARTS: [(&str, [&str; 2], &str); 13] = [
+    (
+        REPOSITORY,
+        ["InvoiceId $id, OwnerId $ownerId", "InvoiceId $id"],
+        "finds Invoice without its owner, so any signed in user could run this action",
+    ),
+    (
+        REPOSITORY,
+        [
+            "InvoiceId $id, OwnerId $ownerId",
+            "OwnerId $ownerId, InvoiceId $id",
+        ],
+        "needs InvoiceRepository, with get(InvoiceId $id, OwnerId $ownerId)",
+    ),
+    (
+        REPOSITORY,
+        ["OwnerId $ownerId", "Owner $owner"],
+        "needs InvoiceRepository",
+    ),
+    (
+        REPOSITORY,
+        ["function save(", "function keep("],
+        "and save(Invoice $invoice)",
+    ),
+    (
+        REPOSITORY,
+        ["Invoice $invoice)", "Invoice $invoice, int $version)"],
+        "and save(Invoice $invoice)",
+    ),
+    (
+        VIEW,
+        ["class InvoiceView", "class InvoiceSummary"],
+        "needs InvoiceView, a class of src/Invoices/Application that extends View",
+    ),
+    (VIEW, [" extends View", ""], "needs InvoiceView"),
+    (
+        ENTITY,
+        [" extends AggregateRoot", ""],
+        "No class of src/Invoices/Domain extends AggregateRoot",
+    ),
+    (
+        ENTITY,
+        ["final class", "abstract class"],
+        "No class of src/Invoices/Domain extends AggregateRoot",
+    ),
+    (
+        ENTITY,
+        ["final class", "final clas"],
+        "Cannot read src/Invoices/Domain/Invoice.php",
+    ),
+    (
+        ROUTES,
+        ["{invoiceId}", "{id}"],
+        "has no address like /v1/invoices/{invoiceId}",
+    ),
+    (
+        ROUTES,
+        ["use Orbel", "return;\nuse Orbel"],
+        "an end without return, exit or ?>",
+    ),
+    (
+        ROUTES,
+        ["Route::post(", "Route::post(("],
+        "Cannot read src/Invoices/EntryPoints/InvoiceRoutes.php",
+    ),
+];
+
+#[test]
+fn refuses_a_domain_where_a_part_is_missing() {
+    for (file, texts, reason) in MISSING_PARTS {
+        let project = project_with_invoices();
+        change(&project, file, texts);
+
+        let (code, answer) = refused(&project, "CancelInvoice");
+
+        assert_eq!(code, 1, "{answer}");
+        assert!(answer.contains(reason), "{answer}");
+    }
+}
+
+#[test]
+fn refuses_a_second_file_of_routes() {
+    let project = project_with_invoices();
+    project.write("src/Invoices/EntryPoints/BillRoutes.php", "<?php\n");
+
+    let (code, answer) = refused(&project, "CancelInvoice");
+
+    assert_eq!(code, 1);
+    assert!(
+        answer.contains("has 2 files that end with Routes.php"),
+        "{answer}"
+    );
+}
+
+#[test]
+fn refuses_a_domain_that_is_not_there() {
+    let project = project_with_invoices();
+
+    for domain in ["Bills", "../src/Invoices", "invoices"] {
+        let (code, answer) = make(&project, &["action", "PayBill", "--domain", domain]);
+
+        assert_eq!(code, 1, "{answer}");
+        assert!(
+            answer.contains(&format!("There is no src/{domain}/Domain")),
+            "{answer}"
+        );
+    }
+}

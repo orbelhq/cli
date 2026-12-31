@@ -5,6 +5,7 @@ use crate::make::domain_files::DomainFiles;
 use crate::make::words;
 use crate::project::php_file::{DeclaredClass, PhpFile};
 
+const VIEW: &str = "Orbel\\Application\\View";
 const AGGREGATE_ROOT: &str = "Orbel\\Domain\\AggregateRoot";
 
 /// The core gives these methods to every aggregate.
@@ -14,7 +15,7 @@ const METHODS_OF_THE_CORE: [&str; 3] = ["version", "record", "recordedEvents"];
 pub(super) fn names(domain: &DomainFiles) -> Vec<String> {
     domain
         .classes(Layer::Domain)
-        .filter(|class| class.parent.as_deref() == Some(AGGREGATE_ROOT))
+        .filter(|class| !class.is_abstract && class.parent.as_deref() == Some(AGGREGATE_ROOT))
         .map(|class| class.name.clone())
         .collect()
 }
@@ -23,6 +24,7 @@ pub(super) fn names(domain: &DomainFiles) -> Vec<String> {
 pub(super) struct Aggregate<'domain> {
     pub(super) file: &'domain PhpFile,
     class: &'domain DeclaredClass,
+    methods: Vec<&'domain str>,
     pub(super) repository: Repository,
     pub(super) view: String,
 }
@@ -41,10 +43,12 @@ impl<'domain> Aggregate<'domain> {
             .file_of(name)
             .and_then(|file| Some((file, file.class(name)?)))
             .ok_or_else(|| missing(&format!("There is no class {name}.")))?;
+        file.refuse_an_error()?;
 
         Ok(Self {
             file,
             class,
+            methods: domain.methods_of(class),
             repository: Repository::of(domain, class.short_name())?,
             view: view(domain, class.short_name())?,
         })
@@ -59,11 +63,12 @@ impl<'domain> Aggregate<'domain> {
     }
 
     pub(super) fn refuse_method(&self, name: &str) -> Result<(), Failure> {
-        let is_of_the_core = METHODS_OF_THE_CORE
+        let is_taken = METHODS_OF_THE_CORE
             .iter()
+            .chain(&self.methods)
             .any(|method| method.eq_ignore_ascii_case(name));
 
-        if is_of_the_core || self.class.method(name).is_some() {
+        if is_taken {
             return Err(Failure::refused(format!(
                 "{} already has the method {name}(), so nothing was written. Give another name.",
                 self.short_name()
@@ -76,38 +81,53 @@ impl<'domain> Aggregate<'domain> {
 
 impl Repository {
     fn of(domain: &DomainFiles, aggregate: &str) -> Result<Self, Failure> {
-        domain
-            .class(Layer::Domain, &format!("{aggregate}Repository"))
-            .and_then(Self::read)
-            .ok_or_else(|| {
-                missing(&format!(
-                    "The action needs {aggregate}Repository, with get({aggregate}Id $id, OwnerId \
-                     $ownerId) and save({aggregate} ${}).",
-                    words::variable(aggregate)
-                ))
+        let interface = domain.class(Layer::Domain, &format!("{aggregate}Repository"));
+        let received = interface
+            .filter(|interface| {
+                let save = interface.method("save");
+
+                save.is_some_and(|save| save.parameters.len() == 1)
             })
-    }
+            .and_then(|interface| Some((interface, interface.method("get")?)));
+        let identifier = format!("{aggregate}Id");
+        let is_the_identifier = |class: &str| short_name(class) == identifier;
 
-    fn read(interface: &DeclaredClass) -> Option<Self> {
-        interface.method("save")?;
-
-        match interface.method("get")?.parameters.as_slice() {
-            [Some(identifier), Some(owner)] if short_name(owner).ends_with("Id") => Some(Self {
-                name: interface.name.clone(),
-                identifier: identifier.clone(),
-                owner: owner.clone(),
-            }),
-            _ => None,
+        match received.map(|(interface, get)| (interface, get.parameters.as_slice())) {
+            Some((interface, [Some(one), Some(owner)]))
+                if is_the_identifier(one) && short_name(owner).ends_with("Id") =>
+            {
+                Ok(Self {
+                    name: interface.name.clone(),
+                    identifier: one.clone(),
+                    owner: owner.clone(),
+                })
+            }
+            Some((_, [Some(one)])) if is_the_identifier(one) => Err(without_an_owner(aggregate)),
+            _ => Err(missing(&format!(
+                "The action needs {aggregate}Repository, with get({identifier} $id, OwnerId \
+                 $ownerId) and save({aggregate} ${}).",
+                words::variable(aggregate)
+            ))),
         }
     }
 }
 
+/// The domain of the users is like this: a user has no owner.
+fn without_an_owner(aggregate: &str) -> Failure {
+    missing(&format!(
+        "{aggregate}Repository finds {aggregate} without its owner, so any signed in user could \
+         run this action. Write it yourself, with a guard on its address."
+    ))
+}
+
 fn view(domain: &DomainFiles, aggregate: &str) -> Result<String, Failure> {
-    let view = domain.class(Layer::Application, &format!("{aggregate}View"));
+    let view = domain
+        .class(Layer::Application, &format!("{aggregate}View"))
+        .filter(|class| class.parent.as_deref() == Some(VIEW));
 
     view.map(|class| class.name.clone()).ok_or_else(|| {
         missing(&format!(
-            "The action needs {aggregate}View in src/{}/Application.",
+            "The action needs {aggregate}View, a class of src/{}/Application that extends View.",
             domain.name
         ))
     })

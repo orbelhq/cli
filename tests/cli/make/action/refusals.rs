@@ -2,51 +2,12 @@ use std::fs;
 use std::os::unix::fs::symlink;
 
 use super::{
-    ACTION, ENTITY, ROUTES, TEST, add_payments, change, make, make_action, project_with_invoices,
+    ACTION, ENTITY, ROUTES, TEST, add_aggregate, change, make_action, project_with_invoices,
 };
 use crate::sandbox::Sandbox;
 
-/// The file, what changes in it, and the reason that the person reads.
-const MISSING_PARTS: [(&str, [&str; 2], &str); 7] = [
-    (
-        "src/Invoices/Domain/InvoiceRepository.php",
-        ["InvoiceId $id, OwnerId $ownerId", "InvoiceId $id"],
-        "needs InvoiceRepository, with get(InvoiceId $id, OwnerId $ownerId)",
-    ),
-    (
-        "src/Invoices/Domain/InvoiceRepository.php",
-        ["function save(", "function keep("],
-        "and save(Invoice $invoice)",
-    ),
-    (
-        "src/Invoices/Application/InvoiceView.php",
-        ["class InvoiceView", "class InvoiceSummary"],
-        "needs InvoiceView in src/Invoices/Application",
-    ),
-    (
-        ENTITY,
-        [" extends AggregateRoot", ""],
-        "No class of src/Invoices/Domain extends AggregateRoot",
-    ),
-    (
-        ROUTES,
-        ["{invoiceId}", "{id}"],
-        "has no address like /v1/invoices/{invoiceId}",
-    ),
-    (
-        ROUTES,
-        ["use Orbel", "return;\nuse Orbel"],
-        "cannot add a line at the end",
-    ),
-    (
-        ENTITY,
-        ["final class", "final clas"],
-        "Cannot read src/Invoices/Domain/Invoice.php",
-    ),
-];
-
 /// Runs the command, which must leave the project as it was.
-fn refused(project: &Sandbox, name: &str) -> (i32, String) {
+pub(super) fn refused(project: &Sandbox, name: &str) -> (i32, String) {
     let files = [ENTITY, ROUTES];
     let before = files.map(|file| project.read(file));
 
@@ -87,8 +48,7 @@ fn refuses_a_name_that_cannot_work() {
     }
 }
 
-#[test]
-fn refuses_what_the_project_already_has() {
+fn project_with_other_actions() -> Sandbox {
     let project = project_with_invoices();
     change(
         &project,
@@ -101,7 +61,15 @@ fn refuses_what_the_project_already_has() {
     let address = "Route::post('/v1/invoices/{invoiceId}/send', Send::class);\n";
     project.write(ROUTES, &(project.read(ROUTES) + address));
     project.write("src/Orders/Application/CloseInvoice.php", "<?php\n");
+    project.write("src/Orders/Application/OpenInvoiceInput.php", "<?php\n");
     project.write("tests/Invoices/EntryPoints/SignInvoiceTest.php", "mine");
+
+    project
+}
+
+#[test]
+fn refuses_what_the_project_already_has() {
+    let project = project_with_other_actions();
 
     for (name, reason) in [
         ("PayInvoice", "Invoice already has the method pay()"),
@@ -111,6 +79,8 @@ fn refuses_what_the_project_already_has() {
             "already has POST /v1/invoices/{invoiceId}/send",
         ),
         ("CloseInvoice", "in src/Orders/Application/CloseInvoice.php"),
+        ("OpenInvoice", "already has OpenInvoiceInput"),
+        ("RECORDInvoice", "already has the method record()"),
         ("SignInvoice", "SignInvoiceTest.php is already there"),
         ("InvoiceId", "in src/Invoices/Domain/InvoiceId.php"),
         ("Route", "already uses another class named Route"),
@@ -144,58 +114,19 @@ fn refuses_a_second_run() {
 #[test]
 fn asks_which_aggregate_changes() {
     let project = project_with_invoices();
-    add_payments(&project);
+    add_aggregate(&project, "Payment", "/v1/payments/{paymentId}");
 
     let (code, answer) = refused(&project, "SendReminder");
 
     assert_eq!(code, 1);
     assert!(
-        answer.contains("Invoices holds Invoice and InvoicePayment"),
+        answer.contains("Invoices holds Invoice and Payment"),
         "{answer}"
     );
     assert!(
         answer.contains("orbel make action CancelInvoice --domain Invoices"),
         "{answer}"
     );
-}
-
-#[test]
-fn refuses_a_domain_that_is_not_there() {
-    let project = project_with_invoices();
-
-    for domain in ["Bills", "../src/Invoices", "invoices"] {
-        let (code, answer) = make(&project, &["action", "PayBill", "--domain", domain]);
-
-        assert_eq!(code, 1, "{answer}");
-        assert!(
-            answer.contains(&format!("There is no src/{domain}/Domain")),
-            "{answer}"
-        );
-    }
-}
-
-#[test]
-fn refuses_a_domain_where_a_part_is_missing() {
-    for (file, texts, reason) in MISSING_PARTS {
-        let project = project_with_invoices();
-        change(&project, file, texts);
-
-        let (code, answer) = refused(&project, "CancelInvoice");
-
-        assert_eq!(code, 1, "{answer}");
-        assert!(answer.contains(reason), "{answer}");
-    }
-}
-
-#[test]
-fn refuses_a_second_file_of_routes() {
-    let project = project_with_invoices();
-    project.write("src/Invoices/EntryPoints/BillRoutes.php", "<?php\n");
-
-    let (code, answer) = refused(&project, "CancelInvoice");
-
-    assert_eq!(code, 1);
-    assert!(answer.contains("needs one file of routes"), "{answer}");
 }
 
 #[test]
@@ -210,6 +141,46 @@ fn never_follows_a_link() {
     assert_eq!(code, 1);
     assert!(
         answer.contains(&format!("{ENTITY} goes through a link")),
+        "{answer}"
+    );
+}
+
+#[test]
+fn never_hides_a_method_of_a_trait() {
+    let project = project_with_invoices();
+    let names = "<?php\nnamespace App\\Invoices\\Domain;\n";
+    let cancels = "trait Cancels\n{\n    public function cancel(): void {}\n}\n";
+    project.write(
+        "src/Invoices/Domain/Cancels.php",
+        &format!("{names}{cancels}"),
+    );
+    change(
+        &project,
+        ENTITY,
+        ["{\n    private", "{\n    use Cancels;\n\n    private"],
+    );
+
+    let (code, answer) = refused(&project, "CancelInvoice");
+
+    assert_eq!(code, 1);
+    assert!(
+        answer.contains("already has the method cancel()"),
+        "{answer}"
+    );
+}
+
+#[test]
+fn never_writes_through_a_linked_folder() {
+    let project = project_with_invoices();
+    let outside = project.path("elsewhere");
+    fs::rename(project.path("tests"), &outside).unwrap();
+    symlink(&outside, project.path("tests")).unwrap();
+
+    let (code, answer) = refused(&project, "CancelInvoice");
+
+    assert_eq!(code, 1);
+    assert!(
+        answer.contains(&format!("{TEST} goes through a link")),
         "{answer}"
     );
 }

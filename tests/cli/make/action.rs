@@ -1,3 +1,5 @@
+mod missing_parts;
+mod names;
 mod refusals;
 
 use std::fs;
@@ -33,7 +35,7 @@ fn change(project: &Sandbox, file: &str, texts: [&str; 2]) {
 }
 
 /// A second aggregate, with what its action needs.
-fn add_payments(project: &Sandbox) {
+fn add_aggregate(project: &Sandbox, name: &str, address: &str) {
     for file in [
         "Domain/{}.php",
         "Domain/{}Repository.php",
@@ -41,19 +43,21 @@ fn add_payments(project: &Sandbox) {
     ] {
         let place = |name| format!("src/Invoices/{}", file.replace("{}", name));
         let text = project.read(&place("Invoice"));
+        let text = ["Id", " ", "View", "Repository"]
+            .iter()
+            .fold(text, |text, end| {
+                text.replace(&format!("Invoice{end}"), &format!("{name}{end}"))
+            });
 
-        project.write(
-            &place("InvoicePayment"),
-            &text
-                .replace("InvoiceId", "InvoicePaymentId")
-                .replace("class Invoice ", "class InvoicePayment ")
-                .replace("InvoiceView", "InvoicePaymentView")
-                .replace("InvoiceRepository", "InvoicePaymentRepository"),
-        );
+        project.write(&place(name), &text);
     }
-    let address = "Route::get('/v1/invoice-payments/{invoicePaymentId}', InvoiceQueries::class);\n";
+    add_address(project, address);
+}
 
-    project.write(ROUTES, &(project.read(ROUTES) + address));
+fn add_address(project: &Sandbox, address: &str) {
+    let line = format!("Route::get('{address}', InvoiceQueries::class);\n");
+
+    project.write(ROUTES, &(project.read(ROUTES) + &line));
 }
 
 #[test]
@@ -142,7 +146,8 @@ fn says_what_is_written_and_what_remains() {
              {ROUTES} has a new line: \
              Route::post('/v1/invoices/{{invoiceId}}/cancel', CancelInvoice::class);\n\
              {TEST} has two tests for you to write.\n\
-             If the client sends nothing, delete CancelInvoiceInput.php, and $input from \
+             Only its owner can run it: OwnerId is the id of the signed in user.\n\
+             If the client sends no field, delete CancelInvoiceInput.php, and $input from \
              CancelInvoice.php.\n"
         )
     );
@@ -160,63 +165,15 @@ fn check_refuses_nothing_in_the_new_action() {
 }
 
 #[test]
-fn keeps_the_whole_name_when_it_does_not_end_with_the_aggregate() {
+fn works_beside_an_unfinished_file() {
     let project = project_with_invoices();
-
-    let (code, answer) = make_action(&project, "SendInvoiceReminder");
-
-    assert_eq!(code, 0, "{answer}");
-    assert!(
-        project
-            .read(ROUTES)
-            .contains("'/v1/invoices/{invoiceId}/send-invoice-reminder'")
-    );
-    assert!(
-        project
-            .read(ENTITY)
-            .contains("function sendInvoiceReminder()")
-    );
-}
-
-#[test]
-fn changes_the_aggregate_that_the_name_ends_with() {
-    let project = project_with_invoices();
-    add_payments(&project);
-    let invoice = project.read(ENTITY);
-
-    let (code, answer) = make_action(&project, "RefundInvoicePayment");
-
-    assert_eq!(code, 0, "{answer}");
-    let payment = project.read("src/Invoices/Domain/InvoicePayment.php");
-    let action = project.read("src/Invoices/Application/RefundInvoicePayment.php");
-    assert!(payment.contains("function refund()"));
-    assert!(action.contains("private InvoicePaymentRepository $invoicePayments"));
-    assert!(
-        project
-            .read(ROUTES)
-            .contains("'/v1/invoice-payments/{invoicePaymentId}/refund'")
-    );
-    assert_eq!(project.read(ENTITY), invoice);
-}
-
-#[test]
-fn follows_the_names_and_the_address_of_the_project() {
-    let project = project_with_invoices();
-    let repository = "src/Invoices/Domain/InvoiceRepository.php";
-    change(&project, repository, ["OwnerId $", "CustomerId $"]);
-    change(&project, ROUTES, ["/v1/invoices", "/v2/customer-bills"]);
+    for layer in ["Domain", "Application", "Infrastructure"] {
+        project.write(&format!("src/Invoices/{layer}/Draft.php"), "<?php\nclass\n");
+    }
 
     let (code, answer) = make_action(&project, "CancelInvoice");
 
     assert_eq!(code, 0, "{answer}");
-    let action = project.read(ACTION);
-    assert!(action.contains("use App\\Invoices\\Domain\\CustomerId;"));
-    assert!(action.contains("$this->customerBills->get($invoiceId, new CustomerId($caller->id))"));
-    assert!(
-        project
-            .read(ROUTES)
-            .contains("'/v2/customer-bills/{invoiceId}/cancel'")
-    );
 }
 
 #[test]

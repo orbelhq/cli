@@ -12,26 +12,33 @@ pub(crate) struct PhpFile {
     pub(crate) path: String,
     pub(crate) text: String,
     declarations: Declarations,
+    error: Option<String>,
 }
 
 impl PhpFile {
     pub(crate) fn read(folder: &Folder<'_>, path: String) -> Result<Self, Failure> {
         let text = folder.read(&path)?.unwrap_or_default();
 
-        Self::parse(path, text)
+        Ok(Self::parse(path, text))
     }
 
-    pub(crate) fn parse(path: String, text: String) -> Result<Self, Failure> {
+    pub(crate) fn parse(path: String, text: String) -> Self {
         let file = php_rs_parser::parse(&text);
 
-        if let Some(error) = file.errors.first() {
-            return Err(Failure::refused(format!("Cannot read {path}: {error}")));
-        }
-
-        Ok(Self {
+        Self {
             declarations: Declarations::of(&file.program),
+            error: file.errors.first().map(ToString::to_string),
             path,
             text,
+        }
+    }
+
+    pub(crate) fn refuse_an_error(&self) -> Result<(), Failure> {
+        self.error.as_ref().map_or(Ok(()), |error| {
+            Err(Failure::refused(format!(
+                "Cannot read {}: {error}",
+                self.path
+            )))
         })
     }
 
@@ -89,7 +96,9 @@ impl PhpFile {
     }
 
     fn with_text(&self, text: String) -> Option<Self> {
-        Self::parse(self.path.clone(), text).ok()
+        let file = Self::parse(self.path.clone(), text);
+
+        file.error.is_none().then_some(file)
     }
 }
 
@@ -98,7 +107,7 @@ mod tests {
     use super::*;
 
     fn file(text: &str) -> PhpFile {
-        PhpFile::parse("Invoice.php".to_owned(), text.to_owned()).unwrap()
+        PhpFile::parse("Invoice.php".to_owned(), text.to_owned())
     }
 
     #[test]

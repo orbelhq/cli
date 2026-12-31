@@ -27,6 +27,16 @@ impl<'project> Folder<'project> {
         })
     }
 
+    pub(crate) fn refuse_a_link(&self, name: &str) -> Result<(), Failure> {
+        if self.may_lead_outside(name) {
+            return Err(Failure::refused(format!(
+                "{name} goes through a link, so nothing was written."
+            )));
+        }
+
+        Ok(())
+    }
+
     pub(crate) fn read(&self, name: &str) -> Result<Option<String>, Failure> {
         match fs::read_to_string(self.root.join(name)) {
             Ok(text) => Ok(Some(text)),

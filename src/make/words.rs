@@ -67,10 +67,9 @@ pub(super) fn address(class: &str) -> String {
     Words::parse(class).map_or_else(|| class.to_owned(), |words| words.plural().kebab_case())
 }
 
-pub(super) fn capitalized(word: &str) -> String {
-    let (first, others) = word.split_at_checked(1).unwrap_or((word, ""));
-
-    first.to_ascii_uppercase() + others
+/// The name of the variable that holds several objects of a class.
+pub(super) fn plural_variable(class: &str) -> String {
+    Words::parse(class).map_or_else(|| class.to_owned(), |words| words.plural().camel_case())
 }
 
 /// `APIKey` has two words, and `APIs` has one: the last capital letter begins the next word, unless

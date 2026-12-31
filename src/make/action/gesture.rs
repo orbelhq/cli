@@ -40,6 +40,10 @@ impl Gesture {
     fn read(action: &str, domain: &DomainFiles) -> Result<Self, Failure> {
         let words = Words::parse(action).ok_or_else(|| wrong_name(action))?;
         let aggregates = aggregate::names(domain);
+
+        if aggregates.is_empty() {
+            domain.refuse_an_error()?;
+        }
         // `CancelOrderItem` changes an `OrderItem`, not an `Item`.
         let named = aggregates
             .iter()

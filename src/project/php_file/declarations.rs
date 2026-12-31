@@ -1,5 +1,5 @@
 use php_ast::UseKind;
-use php_ast::owned::{ClassBody, ClassMember, ClassMemberKind, Name, Program, Stmt, StmtKind};
+use php_ast::owned::{ClassBody, ClassMember, ClassMemberKind, Program, Stmt, StmtKind};
 use php_ast::owned::{Ident, MethodDecl, Param, TypeHintKind, UseItem};
 
 use crate::check::name_scope::NameScope;
@@ -12,10 +12,12 @@ pub(super) struct Declarations {
     pub(super) imports: Vec<Import>,
 }
 
-/// A class or an interface. Its name is complete.
+/// A class, an interface or a trait. Each name is complete.
 pub(crate) struct DeclaredClass {
     pub(crate) name: String,
     pub(crate) parent: Option<String>,
+    pub(crate) is_abstract: bool,
+    pub(crate) traits: Vec<String>,
     pub(crate) methods: Vec<DeclaredMethod>,
     pub(super) closing_brace: usize,
 }
@@ -86,18 +88,39 @@ fn imports(statement: &Stmt) -> Vec<Import> {
 }
 
 fn class(statement: &Stmt, scope: &NameScope) -> Option<DeclaredClass> {
-    let (name, parent, body): (&Ident, Option<&Name>, &ClassBody) = match &statement.kind {
-        StmtKind::Class(class) => (class.name.as_ref()?, class.extends.as_ref(), &class.body),
-        StmtKind::Interface(interface) => (&interface.name, None, &interface.body),
-        _ => return None,
-    };
+    match &statement.kind {
+        StmtKind::Class(class) => Some(DeclaredClass {
+            parent: class.extends.as_ref().and_then(|name| scope.class(name)),
+            is_abstract: class.modifiers.is_abstract,
+            ..declared(class.name.as_ref()?, &class.body, scope)?
+        }),
+        StmtKind::Interface(interface) => declared(&interface.name, &interface.body, scope),
+        StmtKind::Trait(r#trait) => declared(&r#trait.name, &r#trait.body, scope),
+        _ => None,
+    }
+}
 
+fn declared(name: &Ident, body: &ClassBody, scope: &NameScope) -> Option<DeclaredClass> {
     Some(DeclaredClass {
         name: scope.qualified_name(name)?,
-        parent: parent.and_then(|parent| scope.class(parent)),
+        parent: None,
+        is_abstract: false,
+        traits: traits(&body.members, scope),
         methods: methods(&body.members, scope),
         closing_brace: offset(body.span.end).saturating_sub(1),
     })
+}
+
+fn traits(members: &[ClassMember], scope: &NameScope) -> Vec<String> {
+    members
+        .iter()
+        .filter_map(|member| match &member.kind {
+            ClassMemberKind::TraitUse(used) => Some(&used.traits),
+            _ => None,
+        })
+        .flatten()
+        .filter_map(|name| scope.class(name))
+        .collect()
 }
 
 fn methods(members: &[ClassMember], scope: &NameScope) -> Vec<DeclaredMethod> {

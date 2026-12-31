@@ -14,7 +14,6 @@ use super::taken_names;
 use super::words::{self, Words};
 use crate::check::php_code::short_name;
 use crate::failure::Failure;
-use crate::folder::Folder;
 use crate::folder::prepared_files::PreparedFiles;
 use crate::project::Project;
 use crate::project::php_file::PhpFile;
@@ -81,7 +80,9 @@ impl NewAction<'_> {
             (self.test(), self.fill(include_str!("action/test.php.stub"))),
         ];
         let places = new.each_ref().map(|(place, _)| place.clone());
-        refuse_what_is_there(project, &places)?;
+        places
+            .iter()
+            .try_for_each(|place| taken_names::refuse_what_is_there(project, place))?;
 
         let aggregate = self.changed_aggregate()?;
         let routes = self.route.write(&self.class())?;
@@ -127,7 +128,7 @@ impl NewAction<'_> {
             .replace("{Action}", self.name)
             .replace("{Name}", aggregate.short_name())
             .replace("{name}", &words::variable(aggregate.short_name()))
-            .replace("{names}", &self.route.plural())
+            .replace("{names}", &words::plural_variable(aggregate.short_name()))
             .replace("{Repository}", short_name(&repository.name))
             .replace("{Id}", short_name(&repository.identifier))
             .replace("{OwnerId}", short_name(&repository.owner))
@@ -167,33 +168,15 @@ impl NewAction<'_> {
              {} has a new method: {}(). It refuses to run until you write it.\n\
              {} has a new line: {}\n\
              {} has two tests for you to write.\n\
-             If the client sends nothing, delete {name}Input.php, and $input from {name}.php.\n",
+             Only its owner can run it: {} is the id of the signed in user.\n\
+             If the client sends no field, delete {name}Input.php, and $input from {name}.php.\n",
             self.place("Application", ""),
             self.aggregate.file.path,
             self.gesture.method(),
             self.route.file_path(),
             self.route.line(name),
-            self.test()
+            self.test(),
+            short_name(&self.aggregate.repository.owner)
         )
     }
-}
-
-fn refuse_what_is_there(project: &Project, places: &[String]) -> Result<(), Failure> {
-    let folder = Folder::new(&project.root);
-
-    for place in places {
-        if folder.may_lead_outside(place) {
-            return Err(Failure::refused(format!(
-                "{place} goes through a link, so nothing was written."
-            )));
-        }
-
-        if project.root.join(place).exists() {
-            return Err(Failure::refused(format!(
-                "{place} is already there, so nothing was written."
-            )));
-        }
-    }
-
-    Ok(())
 }

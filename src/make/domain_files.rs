@@ -1,3 +1,4 @@
+use std::iter;
 use std::path::Path;
 
 use super::words::Words;
@@ -52,6 +53,27 @@ impl DomainFiles {
             .find(|class| class.short_name() == short_name)
     }
 
+    pub(super) fn refuse_an_error(&self) -> Result<(), Failure> {
+        self.files.iter().try_for_each(PhpFile::refuse_an_error)
+    }
+
+    /// Its own, and those of the traits of the domain that it uses.
+    pub(super) fn methods_of<'files>(
+        &'files self,
+        class: &'files DeclaredClass,
+    ) -> Vec<&'files str> {
+        let traits = class
+            .traits
+            .iter()
+            .filter_map(|name| self.file_of(name)?.class(name));
+
+        iter::once(class)
+            .chain(traits)
+            .flat_map(|class| &class.methods)
+            .map(|method| method.name.as_str())
+            .collect()
+    }
+
     pub(super) fn file_of(&self, class: &str) -> Option<&PhpFile> {
         self.files.iter().find(|file| file.class(class).is_some())
     }
@@ -61,11 +83,7 @@ fn read(root: &Path, file: &Path) -> Result<PhpFile, Failure> {
     let path = file.strip_prefix(root).unwrap_or(file).to_string_lossy();
     let folder = Folder::new(root);
 
-    if folder.may_lead_outside(&path) {
-        return Err(Failure::refused(format!(
-            "{path} goes through a link, so nothing was written."
-        )));
-    }
+    folder.refuse_a_link(&path)?;
 
     PhpFile::read(&folder, path.into_owned())
 }

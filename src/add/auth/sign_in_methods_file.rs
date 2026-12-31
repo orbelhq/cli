@@ -37,7 +37,8 @@ impl SignInMethodsFile {
     }
 
     pub(super) fn parse(path: String, text: String) -> Result<Self, Failure> {
-        let file = PhpFile::parse(path, text)?;
+        let file = PhpFile::parse(path, text);
+        file.refuse_an_error()?;
 
         Ok(Self {
             code: parser::parse(&file.text),
