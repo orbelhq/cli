@@ -6,7 +6,7 @@ use crate::failure::Failure;
 use crate::project::shared_folder;
 
 /// `PostgreSQL` cuts a name after 63 letters, and the name of the index adds `_owner`.
-const LONGEST_TABLE: usize = 50;
+const LONGEST_NAME: usize = 50;
 
 /// What the domain holds, for one and for several.
 pub(super) struct Names {
@@ -53,7 +53,7 @@ impl Names {
     fn fault_of_the_class(&self) -> Option<String> {
         let name = self.aggregate();
 
-        if let Some(word) = self.one.iter().find(|word| is_an_empty_word(word)) {
+        if let Some(word) = self.words().find(|word| is_an_empty_word(word)) {
             return Some(format!("The word {word} does not say what the thing is."));
         }
 
@@ -70,9 +70,9 @@ impl Names {
     fn fault_of_the_table(&self) -> Option<String> {
         let table = self.table();
 
-        if table.len() > LONGEST_TABLE {
+        if table.len() > LONGEST_NAME {
             return Some(format!(
-                "The table would be named {table}, and {LONGEST_TABLE} characters are the most."
+                "The table would be named {table}, and {LONGEST_NAME} characters are the most."
             ));
         }
 
@@ -83,6 +83,10 @@ impl Names {
 
     fn fault_of_the_folder(&self) -> Option<String> {
         (self.domain() == shared_folder::NAME).then(|| shared_folder::WHAT_IT_HOLDS.to_owned())
+    }
+
+    fn words(&self) -> impl Iterator<Item = &String> {
+        self.one.iter().chain(self.several.iter())
     }
 
     pub(super) fn aggregate(&self) -> String {
@@ -108,10 +112,12 @@ impl Names {
 }
 
 fn parse(name: &str) -> Result<Words, Failure> {
-    Words::parse(name).ok_or_else(|| {
+    let words = Words::parse(name).filter(|_| name.len() <= LONGEST_NAME);
+
+    words.ok_or_else(|| {
         Failure::WrongUsage(format!(
             "\"{name}\" cannot be a name here. Write it like Invoice or OrderItem: letters and \
-             digits, first a capital letter."
+             digits, first a capital letter, {LONGEST_NAME} characters at most."
         ))
     })
 }

@@ -1,7 +1,7 @@
 accessible add all alter analyse analyze and any array as asc asensitive asymmetric authorization
-before between bigint binary blob both by call cascade case cast change char character check
-collate collation column commit concurrently condition constraint continue convert create cross
-cube cume_dist current_catalog current_date current_role current_schema current_time
+autoincrement before between bigint binary blob both by call cascade case cast change char
+character check collate collation column commit concurrently condition constraint continue convert
+create cross cube cume_dist current_catalog current_date current_role current_schema current_time
 current_timestamp current_user cursor database databases day_hour day_microsecond day_minute
 day_second dec decimal declare default deferrable delayed delete dense_rank desc describe
 deterministic distinct distinctrow div do double drop dual each else elseif empty enclosed end

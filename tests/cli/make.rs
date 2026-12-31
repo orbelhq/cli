@@ -79,11 +79,14 @@ fn writes_each_file_of_the_domain_in_its_place() {
             "{file}"
         );
     }
-    assert!(
-        project
-            .read("tests/Invoices/EntryPoints/InvoiceRoutesTest.php")
-            .contains("assertSame(404, $api->as('tom')")
-    );
+    let test = project.read("tests/Invoices/EntryPoints/InvoiceRoutesTest.php");
+    for assertion in [
+        "assertSame(404, $api->as('tom')->get(\"/v1/invoices/$id\")->status);",
+        "assertCount(1, $api->as('ada')->get('/v1/invoices')->body['items']);",
+        "assertSame([], $api->as('tom')->get('/v1/invoices')->body['items']);",
+    ] {
+        assert!(test.contains(assertion), "{assertion}");
+    }
 }
 
 #[test]

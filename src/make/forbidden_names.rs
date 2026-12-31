@@ -35,7 +35,9 @@ pub(super) fn is_a_word_of_sql(table: &str) -> bool {
 }
 
 pub(super) fn is_an_empty_word(word: &str) -> bool {
-    EMPTY_WORDS.contains(&word)
+    EMPTY_WORDS
+        .iter()
+        .any(|empty| empty.eq_ignore_ascii_case(word))
 }
 
 fn is_in(words: &str, name: &str) -> bool {

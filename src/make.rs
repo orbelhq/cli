@@ -1,6 +1,7 @@
 mod domain;
 mod forbidden_names;
 mod names;
+mod taken_names;
 mod words;
 
 use std::ffi::OsString;

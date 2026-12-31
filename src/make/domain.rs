@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::names::Names;
-use crate::add::auth::package_tables;
+use super::taken_names;
 use crate::failure::Failure;
-use crate::folder::Folder;
 use crate::folder::prepared_files::PreparedFiles;
 use crate::project::Project;
 use crate::project::migrations::{Migrations, NewMigration};
@@ -64,20 +63,12 @@ const MIGRATION: &str = include_str!("domain/migration.sql.stub");
 /// `orbel add auth` creates it, and so does a project with its own way to sign in.
 const TABLE_OF_THE_SESSIONS: &str = "user_sessions";
 
-/// The core creates the table `migrations` itself, and answers at `/v1/devices` and `/v1/sessions`.
-const OTHER_NAMES_OF_ORBEL: [&str; 3] = ["devices", "migrations", "sessions"];
-
 pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> {
-    let table = names.table();
-    refuse_a_name_of_orbel(project, &table)?;
     let folders = ["src", "tests"].map(|parent| format!("{parent}/{}", names.domain()));
-    folders
-        .iter()
-        .try_for_each(|folder| refuse_a_place_that_is_taken(project, folder))?;
+    taken_names::refuse(project, names, &folders)?;
 
     let migrations = Migrations::new(project);
-    migrations.refuse_existing(&table)?;
-    let migration = migrations.prepare_with(&table, names.fill(MIGRATION))?;
+    let migration = migrations.prepare_with(&names.table(), names.fill(MIGRATION))?;
     let answer = answer(names, &folders, &migration)
         + sign_in_that_is_missing(&migrations)?.unwrap_or_default();
 
@@ -90,43 +81,6 @@ pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> 
     PreparedFiles::write(&project.root, &files)?.move_to_new(&places)?;
 
     Ok(answer)
-}
-
-fn refuse_a_name_of_orbel(project: &Project, table: &str) -> Result<(), Failure> {
-    if table == "users" {
-        return Err(Failure::refused(
-            "orbel add auth writes the domain of your users, with their sign in, so nothing was \
-             written. Run: orbel add auth",
-        ));
-    }
-
-    let is_taken = OTHER_NAMES_OF_ORBEL.contains(&table)
-        || project.is_table_of_the_kernel(table)
-        || package_tables::can_write(table);
-
-    if is_taken {
-        return Err(Failure::refused(format!(
-            "Orbel already uses the name {table}, so nothing was written. Give another name."
-        )));
-    }
-
-    Ok(())
-}
-
-fn refuse_a_place_that_is_taken(project: &Project, folder: &str) -> Result<(), Failure> {
-    if Folder::new(&project.root).may_lead_outside(folder) {
-        return Err(Failure::refused(format!(
-            "{folder} goes through a link, so nothing was written."
-        )));
-    }
-
-    if project.root.join(folder).exists() {
-        return Err(Failure::refused(format!(
-            "{folder} is already there, so nothing was written."
-        )));
-    }
-
-    Ok(())
 }
 
 fn answer(names: &Names, folders: &[String; 2], migration: &NewMigration<'_>) -> String {

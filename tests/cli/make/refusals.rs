@@ -4,6 +4,33 @@ use std::os::unix::fs::symlink;
 use super::{SESSIONS, make_domain, project};
 use crate::sandbox::Sandbox;
 
+const FORBIDDEN_NAMES: [(&[&str], &str); 18] = [
+    (&["invoice"], "first a capital letter"),
+    (&["../Invoice"], "letters and digits"),
+    (&["Invoices"], "\"Invoices\" looks like several"),
+    (&["Class"], "PHP keeps the word Class"),
+    (&["OrderManager"], "The word Manager does not say"),
+    (&["MANAGER"], "The word MANAGER does not say"),
+    (&["Datum", "--plural", "Data"], "The word Data does not say"),
+    (&["Owner"], "another class named Owner"),
+    (&["OwnerId"], "another class named OwnerId"),
+    (&["OWNER"], "another class named OWNER"),
+    (&["AggregateRoot"], "another class named AggregateRoot"),
+    (&["SqliteThing"], "keeps the word sqlite_things"),
+    (&["Order", "--plural", "Order"], "keeps the word order"),
+    (&["Group"], "A database keeps the word groups"),
+    (
+        &["Value", "--plural", "Shared"],
+        "src/Shared/ holds only Domain/",
+    ),
+    (
+        &["Person", "--plural", "people"],
+        "\"people\" cannot be a name",
+    ),
+    (&["Invoice", "--plural"], "Write one of these lines:"),
+    (&[], "Write one of these lines:"),
+];
+
 /// Nothing is there but what the project already had.
 fn assert_nothing_is_written(project: &Sandbox) {
     let hidden = fs::read_dir(project.path(".")).unwrap().any(|entry| {
@@ -23,30 +50,7 @@ fn assert_nothing_is_written(project: &Sandbox) {
 fn refuses_a_name_that_cannot_work() {
     let project = project();
 
-    for (words, reason) in [
-        (&["invoice"][..], "first a capital letter"),
-        (&["../Invoice"], "letters and digits"),
-        (&["Invoices"], "\"Invoices\" looks like several"),
-        (&["Class"], "PHP keeps the word Class"),
-        (&["OrderManager"], "The word Manager does not say"),
-        (&["Owner"], "another class named Owner"),
-        (&["OwnerId"], "another class named OwnerId"),
-        (&["OWNER"], "another class named OWNER"),
-        (&["AggregateRoot"], "another class named AggregateRoot"),
-        (&["SqliteThing"], "keeps the word sqlite_things"),
-        (&["Order", "--plural", "Order"], "keeps the word order"),
-        (&["Group"], "A database keeps the word groups"),
-        (
-            &["Value", "--plural", "Shared"],
-            "src/Shared/ holds only Domain/",
-        ),
-        (
-            &["Person", "--plural", "people"],
-            "\"people\" cannot be a name",
-        ),
-        (&["Invoice", "--plural"], "Write one of these lines:"),
-        (&[], "Write one of these lines:"),
-    ] {
+    for (words, reason) in FORBIDDEN_NAMES {
         let (code, answer) = make_domain(&project, words);
 
         assert_eq!(code, 2, "{words:?}: {answer}");
@@ -62,6 +66,9 @@ fn accepts_a_table_of_fifty_characters_and_refuses_one_more() {
 
     assert_eq!(make_domain(&project, &[&format!("{longest}n")]).0, 2);
     assert_eq!(make_domain(&project, &[&longest]).0, 0);
+
+    let too_long = "I".repeat(51);
+    assert_eq!(make_domain(&project, &[&too_long, "--plural", "Is"]).0, 2);
 }
 
 #[test]
@@ -92,11 +99,29 @@ fn refuses_a_name_that_orbel_uses() {
 fn leaves_the_users_to_the_command_that_writes_them() {
     let project = project();
 
-    let (code, answer) = make_domain(&project, &["User"]);
+    for words in [&["User"][..], &["User", "--plural", "Members"]] {
+        let (code, answer) = make_domain(&project, words);
 
-    assert_eq!(code, 1);
-    assert!(answer.ends_with("Run: orbel add auth\n"), "{answer}");
+        assert_eq!(code, 1);
+        assert!(answer.ends_with("Run: orbel add auth\n"), "{answer}");
+    }
     assert_nothing_is_written(&project);
+}
+
+#[test]
+fn names_the_users_that_are_already_there() {
+    let project = project();
+    project.write("src/Users/Application/Team/CreateUser.php", "<?php");
+
+    assert_eq!(
+        make_domain(&project, &["User"]).1,
+        "src/Users is already there, so nothing was written.\n"
+    );
+    assert_eq!(
+        make_domain(&project, &["User", "--plural", "Members"]).1,
+        "The project already has CreateUser, in src/Users/Application/Team/CreateUser.php, so \
+         nothing was written. Give another name.\n"
+    );
 }
 
 #[test]
