@@ -134,14 +134,17 @@ fn a_machine_can_have_its_own_prefix() {
 
 #[test]
 fn writes_nothing_beside_a_prefix_that_the_core_refuses() {
-    for (example, value) in [
-        ("", "Acme-Shop"),
-        ("", ""),
-        ("API_KEY_PREFIX=acme\n", "Bad"),
+    let good = "API_KEY_PREFIX=acme\n";
+
+    for (example, local, value) in [
+        ("", "API_KEY_PREFIX=Acme-Shop\n", "Acme-Shop"),
+        ("", "API_KEY_PREFIX=\n", ""),
+        (good, "API_KEY_PREFIX=Bad\n", "Bad"),
+        ("API_KEY_PREFIX=Bad\n", good, "Bad"),
     ] {
         let project = project();
         project.write(".env.example", example);
-        project.write(".env", &format!("API_KEY_PREFIX={value}\n"));
+        project.write(".env", local);
 
         let (code, answer) = add(&project, &["api-keys"]);
 
