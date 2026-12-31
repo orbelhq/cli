@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
 
-use super::auth::PACKAGE;
 use super::copied_code::{CopiedCode, FILE, Origin};
 use super::domain_name::{DomainName, USERS};
-use super::migrations::{Migrations, MissingTables};
-use super::prepared_files::PreparedFiles;
+use super::requested_methods::RequestedMethods;
+use super::sign_in_methods_file::{self, SignInMethodsFile};
+use super::{PACKAGE, package_tables};
+use crate::add::migrations::{Migrations, MissingTables};
+use crate::add::prepared_files::PreparedFiles;
 use crate::failure::Failure;
 use crate::file;
 use crate::project::Project;
@@ -15,6 +17,7 @@ pub(super) struct NewUsers<'project> {
     source: String,
     tests: String,
     files: BTreeMap<String, String>,
+    sign_in_methods: String,
     tables: MissingTables<'project>,
     origin: Origin,
     copied_code: String,
@@ -24,6 +27,7 @@ impl<'project> NewUsers<'project> {
     pub(super) fn read(
         project: &'project Project,
         domain: &DomainName,
+        requested: &RequestedMethods,
         tables_of_the_core: MissingTables<'project>,
     ) -> Result<Self, Failure> {
         let migrations = Migrations::new(project);
@@ -36,6 +40,8 @@ impl<'project> NewUsers<'project> {
 
         let source = format!("src/{domain}");
         let origin = Origin::of(PACKAGE, project)?;
+        let mut files = files_of_the_domain(project, domain)?;
+        let sign_in_methods = with_methods(&source, requested, &mut files)?;
 
         Ok(Self {
             project,
@@ -43,8 +49,12 @@ impl<'project> NewUsers<'project> {
             source,
             origin,
             tests: format!("tests/{domain}"),
-            files: files_of_the_domain(project, domain)?,
-            tables: users.and(otps).and(tables_of_the_core),
+            files,
+            sign_in_methods,
+            tables: users
+                .and(otps)
+                .and(tables_of_the_core)
+                .and(package_tables::missing_for(project, &requested.methods)?),
         })
     }
 
@@ -54,17 +64,13 @@ impl<'project> NewUsers<'project> {
             self.source, self.tests
         );
 
-        users + &self.tables.answer() + &self.origin.answer(&self.source)
+        users + &self.sign_in_methods + &self.tables.answer() + &self.origin.answer(&self.source)
     }
 
     pub(super) fn write(self) -> Result<(), Failure> {
         let mut files = self.files;
-        let mut places = vec![self.source, self.tests];
-
-        for table in self.tables.new {
-            places.push(table.file.clone());
-            files.insert(table.file, table.text);
-        }
+        let mut places = self.tables.move_into(&mut files);
+        places.extend([self.source, self.tests]);
         files.insert(FILE.to_owned(), self.copied_code);
 
         PreparedFiles::write(&self.project.root, &files)?.move_to(&places, FILE)
@@ -87,6 +93,21 @@ fn files_of_the_domain(
         .into_iter()
         .map(|(name, text)| (name, in_the_namespace_of(domain, &text)))
         .collect())
+}
+
+/// What the terminal says of the new lines.
+fn with_methods(
+    source: &str,
+    requested: &RequestedMethods,
+    files: &mut BTreeMap<String, String>,
+) -> Result<String, Failure> {
+    let path = format!("{source}/{}", sign_in_methods_file::FILE);
+    let text = files.remove(&path).unwrap_or_default();
+    let file = SignInMethodsFile::parse(path, text)?.with(requested)?;
+    let answer = file.answer();
+    files.insert(file.path, file.text);
+
+    Ok(answer)
 }
 
 fn in_the_namespace_of(domain: &DomainName, text: &str) -> String {

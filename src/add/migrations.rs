@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::{self, ErrorKind};
 
@@ -125,6 +126,18 @@ impl MissingTables<'_> {
         self
     }
 
+    /// The places of the new files.
+    pub(super) fn move_into(self, files: &mut BTreeMap<String, String>) -> Vec<String> {
+        let mut places = Vec::new();
+
+        for table in self.new {
+            places.push(table.file.clone());
+            files.insert(table.file, table.text);
+        }
+
+        places
+    }
+
     pub(super) fn answer(&self) -> String {
         let new = self.new.iter().map(NewMigration::answer);
 
@@ -134,8 +147,8 @@ impl MissingTables<'_> {
 
 pub(super) struct NewMigration<'project> {
     project: &'project Project,
-    pub(super) file: String,
-    pub(super) text: String,
+    file: String,
+    text: String,
 }
 
 impl NewMigration<'_> {

@@ -1,4 +1,3 @@
-use std::io::{self, IsTerminal};
 use std::path::Path;
 
 use serde_json::Value;
@@ -9,6 +8,7 @@ use super::{compose, write_checked};
 use crate::failure::Failure;
 use crate::print;
 use crate::settings::Settings;
+use crate::terminal;
 
 pub(super) fn ask_then_remove(root: &Path, service: Service) -> Result<(), Failure> {
     let file = show(root, service)?;
@@ -108,21 +108,13 @@ fn refuse_a_used_service(root: &Path, file: &ComposeFile, service: Service) -> R
 }
 
 fn ask(name: &str) -> Result<(), Failure> {
-    if !io::stdin().is_terminal() {
-        return Err(Failure::refused(format!(
+    let answer = terminal::ask("Write yes to remove them: ")?.ok_or_else(|| {
+        Failure::refused(format!(
             "Nothing changed. To accept, run: orbel docker remove {name} --yes"
-        )));
-    }
+        ))
+    })?;
 
-    print("Write yes to remove them: ")?;
-    io::Write::flush(&mut io::stdout()).map_err(Failure::during("Cannot ask"))?;
-
-    let mut answer = String::new();
-    io::stdin()
-        .read_line(&mut answer)
-        .map_err(Failure::during("Cannot read the answer"))?;
-
-    if answer.trim() == "yes" {
+    if answer == "yes" {
         return Ok(());
     }
 

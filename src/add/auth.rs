@@ -1,18 +1,35 @@
+mod copied_code;
+mod countries;
+mod domain_name;
+mod end_of_file;
+mod new_methods;
+mod new_users;
+mod options;
+mod package_tables;
+mod requested_methods;
+mod sign_in_method;
+mod sign_in_methods_file;
+
+use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 
-use super::copied_code::CopiedCode;
-use super::domain_name::DomainName;
+use copied_code::CopiedCode;
+use domain_name::DomainName;
+use new_methods::NewMethods;
+use new_users::NewUsers;
+use options::Options;
+use requested_methods::RequestedMethods;
+use sign_in_method::SignInMethod;
+use sign_in_methods_file::SignInMethodsFile;
+
 use super::migrations::{Migrations, MissingTables};
-use super::new_users::NewUsers;
 use crate::composer;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
 
-pub(super) const PACKAGE: &str = "orbel/auth";
-/// Each project that signs its users in has this file, and only one domain has it.
-const SIGN_IN_METHODS: &str = "EntryPoints/SignInMethods.php";
+const PACKAGE: &str = "orbel/auth";
 const TABLES_OF_THE_CORE: [&str; 6] = [
     "user_sessions",
     "session_revocations",
@@ -27,20 +44,88 @@ orbel start
 orbel run CreateUser email=you@example.com role=admin
 ";
 
-pub(super) fn add(project: &Project, domain: &DomainName) -> Result<String, Failure> {
-    let tables = prepare_the_tables_of_the_core(project, domain)?;
+/// `None` when the options are not written as the help says.
+pub(super) fn add(project: &Project, options: &[OsString]) -> Result<Option<String>, Failure> {
+    let Some(Options { domain, methods }) = Options::parse(options)? else {
+        return Ok(None);
+    };
+    let Some(existing) = domain_of_the_users(project)? else {
+        let domain = domain.unwrap_or_else(DomainName::of_the_users);
 
-    if project.has_installed(PACKAGE)? {
-        return write(project, domain, tables);
+        return add_users(project, &domain, methods).map(Some);
+    };
+    let is_the_same = domain.is_none_or(|domain| domain.to_string() == existing);
+
+    if methods.methods.is_empty() || !is_the_same {
+        return Err(already_in(&existing));
     }
-    composer::require(project, PACKAGE)?;
+
+    add_methods(project, &existing, methods).map(Some)
+}
+
+fn add_methods(
+    project: &Project,
+    domain: &str,
+    mut requested: RequestedMethods,
+) -> Result<String, Failure> {
+    let file = SignInMethodsFile::read(project, domain)?;
+    Migrations::new(project).refuse_a_link()?;
+    refuse_what_is_there(project, &file, &requested)?;
+
+    if !file.has(SignInMethod::SmsOtp) {
+        requested = requested.with_countries()?;
+    }
+    file.with(&requested)?;
+    install(project)?;
+
+    let new = NewMethods::read(project, domain, &requested)?;
+    let answer = new.answer();
+    new.write()?;
+
+    Ok(answer)
+}
+
+fn refuse_what_is_there(
+    project: &Project,
+    file: &SignInMethodsFile,
+    requested: &RequestedMethods,
+) -> Result<(), Failure> {
+    let has_every_line = requested.methods.iter().all(|method| file.has(*method));
+
+    if !has_every_line || !package_tables::are_there(project, &requested.methods)? {
+        return Ok(());
+    }
+
+    Err(Failure::refused(
+        "SignInMethods.php already has these ways to sign in, and migrations/ has their tables, \
+         so nothing was written.",
+    ))
+}
+
+fn add_users(
+    project: &Project,
+    domain: &DomainName,
+    requested: RequestedMethods,
+) -> Result<String, Failure> {
+    prepare_the_tables_of_the_core(project, domain)?;
+    let requested = requested.with_countries()?;
+    install(project)?;
 
     // Composer takes time, and the project can change meanwhile.
-    write(
-        project,
-        domain,
-        prepare_the_tables_of_the_core(project, domain)?,
-    )
+    let tables = prepare_the_tables_of_the_core(project, domain)?;
+    let users = NewUsers::read(project, domain, &requested, tables)?;
+    let answer = users.answer() + NEXT_STEPS;
+    users.write()?;
+
+    Ok(answer)
+}
+
+fn install(project: &Project) -> Result<(), Failure> {
+    if project.has_installed(PACKAGE)? {
+        return Ok(());
+    }
+
+    composer::require(project, PACKAGE)
 }
 
 /// Every refusal is here, before Composer changes the project.
@@ -48,7 +133,7 @@ fn prepare_the_tables_of_the_core<'project>(
     project: &'project Project,
     domain: &DomainName,
 ) -> Result<MissingTables<'project>, Failure> {
-    refuse_a_second_domain(project)?;
+    domain_of_the_users(project)?.map_or(Ok(()), |existing| Err(already_in(&existing)))?;
     refuse_existing_folders(project, domain)?;
     CopiedCode::read(project)?;
     let migrations = Migrations::new(project);
@@ -57,37 +142,28 @@ fn prepare_the_tables_of_the_core<'project>(
     migrations.prepare_missing(&TABLES_OF_THE_CORE, |table| project.migration_stub(table))
 }
 
-fn write(
-    project: &Project,
-    domain: &DomainName,
-    tables: MissingTables<'_>,
-) -> Result<String, Failure> {
-    let users = NewUsers::read(project, domain, tables)?;
-    let answer = users.answer() + NEXT_STEPS;
-    users.write()?;
-
-    Ok(answer)
+fn already_in(domain: &str) -> Failure {
+    Failure::refused(format!(
+        "The users of this project are already in src/{domain}, so nothing was written."
+    ))
 }
 
-fn refuse_a_second_domain(project: &Project) -> Result<(), Failure> {
+fn domain_of_the_users(project: &Project) -> Result<Option<String>, Failure> {
     let failure = || Failure::during("Cannot read src");
     let domains = match fs::read_dir(project.root.join("src")) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         domains => domains.map_err(failure())?,
     };
 
     for domain in domains {
         let domain = domain.map_err(failure())?;
 
-        if domain.path().join(SIGN_IN_METHODS).exists() {
-            return Err(Failure::refused(format!(
-                "The users of this project are already in src/{}, so nothing was written.",
-                domain.file_name().to_string_lossy()
-            )));
+        if domain.path().join(sign_in_methods_file::FILE).exists() {
+            return Ok(Some(domain.file_name().to_string_lossy().into_owned()));
         }
     }
 
-    Ok(())
+    Ok(None)
 }
 
 fn refuse_existing_folders(project: &Project, domain: &DomainName) -> Result<(), Failure> {

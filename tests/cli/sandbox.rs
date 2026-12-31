@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -97,6 +98,10 @@ impl Sandbox {
 
     /// On macOS, `script` has other options, and writes `^D` when its input ends.
     pub(crate) fn screen_of_orbel(&self, command: &str) -> String {
+        self.screen_after_typing("", command)
+    }
+
+    pub(crate) fn screen_after_typing(&self, keys: &str, command: &str) -> String {
         let program = env!("CARGO_BIN_EXE_orbel");
         let line = format!("{program} {command}");
         let arguments = if cfg!(target_os = "macos") {
@@ -110,7 +115,8 @@ impl Sandbox {
             .stdout(Stdio::piped())
             .spawn()
             .unwrap();
-        let _open_keyboard = script.stdin.take();
+        let mut keyboard = script.stdin.take().unwrap();
+        keyboard.write_all(keys.as_bytes()).unwrap();
 
         text(&script.wait_with_output().unwrap().stdout)
     }

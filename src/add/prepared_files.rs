@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::{fs, process};
 
@@ -35,6 +36,9 @@ impl<'project> PreparedFiles<'project> {
 
     /// The replaced file moves last: taking it back would lose the one of the project.
     pub(super) fn move_to(self, new: &[String], replaced: &str) -> Result<(), Failure> {
+        if let Err(failure) = self.keep_the_permissions_of(replaced) {
+            return Err(self.delete_after(failure));
+        }
         let places = new.iter().map(String::as_str).chain([replaced]);
 
         for (position, place) in places.enumerate() {
@@ -50,6 +54,17 @@ impl<'project> PreparedFiles<'project> {
         }
 
         self.delete()
+    }
+
+    fn keep_the_permissions_of(&self, replaced: &str) -> Result<(), Failure> {
+        match fs::metadata(self.root.join(replaced)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+            metadata => metadata
+                .and_then(|file| {
+                    fs::set_permissions(self.folder.join(replaced), file.permissions())
+                })
+                .map_err(Failure::during(format!("Cannot write {replaced}"))),
+        }
     }
 
     fn move_one(&self, place: &str) -> Result<(), Failure> {
