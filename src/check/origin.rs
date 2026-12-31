@@ -14,13 +14,14 @@ const DOMAIN_CLASSES: [&str; 9] = [
     "Orbel\\Domain\\ValueObject",
 ];
 
-const APPLICATION_CLASSES: [&str; 28] = [
+const APPLICATION_CLASSES: [&str; 29] = [
     "Orbel\\ApiKeys\\ApiKeys",
     "Orbel\\Application\\Caller",
     "Orbel\\Application\\Page",
     "Orbel\\Application\\PageRequest",
     "Orbel\\Application\\UnitOfWork",
     "Orbel\\Application\\View",
+    "Orbel\\Files\\File",
     "Orbel\\Files\\Files",
     "Orbel\\Files\\UploadedFile",
     "Orbel\\Notifications\\EmailMessage",
@@ -36,9 +37,9 @@ const APPLICATION_CLASSES: [&str; 28] = [
     "Orbel\\Security\\SessionStart",
     "Orbel\\Security\\Sessions",
     "Orbel\\Security\\WrongCredentials",
+    "Orbel\\SignIn\\Credentials",
     "Orbel\\Validation\\Between",
     "Orbel\\Validation\\Example",
-    "Orbel\\Validation\\File",
     "Orbel\\Validation\\Length",
     "Orbel\\Validation\\OneOf",
     "Orbel\\Webhooks\\WebhookTarget",

@@ -82,19 +82,27 @@ fn a_core_without_this_table_is_too_old() {
 }
 
 #[test]
-fn adds_the_table_of_the_feature_flags() {
-    let project = project();
-    let stub = "CREATE TABLE feature_flags (name TEXT);\n";
-    project.write(
-        "vendor/orbel/framework/src/Persistence/Migration/stubs/create_feature_flags.sql",
-        stub,
-    );
+fn adds_the_table_of_each_part_that_has_only_one() {
+    for (part, table) in [
+        ("feature-flags", "feature_flags"),
+        ("files", "stored_files"),
+        ("webhooks", "received_webhooks"),
+        ("push", "push_devices"),
+    ] {
+        let project = project();
+        let stub = format!("CREATE TABLE {table} (id TEXT);\n");
+        project.write(
+            &format!("vendor/orbel/framework/src/Persistence/Migration/stubs/create_{table}.sql"),
+            &stub,
+        );
 
-    assert_eq!(add(&project, "feature-flags").0, 0);
+        assert_eq!(add(&project, part).0, 0, "{part}");
 
-    let names = migrations(&project);
-    assert!(names[0].ends_with("_create_feature_flags.sql"));
-    assert_eq!(project.read(&format!("migrations/{}", names[0])), stub);
+        let names = migrations(&project);
+        assert_eq!(names.len(), 1, "{part}");
+        assert!(names[0].ends_with(&format!("_create_{table}.sql")));
+        assert_eq!(project.read(&format!("migrations/{}", names[0])), stub);
+    }
 }
 
 #[test]
