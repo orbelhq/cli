@@ -15,6 +15,7 @@ const DOMAIN_CLASSES: [&str; 9] = [
 ];
 
 const APPLICATION_CLASSES: [&str; 31] = [
+    "Orbel\\ApiKeys\\ApiKeys",
     "Orbel\\Application\\Caller",
     "Orbel\\Application\\Page",
     "Orbel\\Application\\PageRequest",
@@ -24,14 +25,11 @@ const APPLICATION_CLASSES: [&str; 31] = [
     "Orbel\\Files\\FileContent",
     "Orbel\\Files\\Files",
     "Orbel\\Files\\UploadedFile",
-    "Orbel\\Http\\Webhooks\\WebhookTarget",
-    "Orbel\\Http\\Webhooks\\Webhooks",
     "Orbel\\Notifications\\EmailMessage",
     "Orbel\\Notifications\\Notification",
     "Orbel\\Notifications\\PushMessage",
     "Orbel\\Notifications\\SmsMessage",
     "Orbel\\Observability\\Log",
-    "Orbel\\Security\\ApiKeys\\ApiKeys",
     "Orbel\\Security\\Crypt",
     "Orbel\\Security\\DecryptionFailed",
     "Orbel\\Security\\Guard",
@@ -46,6 +44,8 @@ const APPLICATION_CLASSES: [&str; 31] = [
     "Orbel\\Validation\\Example",
     "Orbel\\Validation\\Length",
     "Orbel\\Validation\\OneOf",
+    "Orbel\\Webhooks\\WebhookTarget",
+    "Orbel\\Webhooks\\Webhooks",
 ];
 
 const HTTP_CLIENT: &str = "Orbel\\Http\\Client\\Http";

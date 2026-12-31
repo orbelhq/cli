@@ -105,14 +105,13 @@ fn refuses_the_classes_near_the_words_that_the_kernel_gives_to_an_action() {
 #[test]
 fn accepts_the_words_that_the_kernel_gives_to_an_action() {
     let shop = shop();
-    let import = "use Orbel\\Security\\ApiKeys\\ApiKeys;\n\
-        use Orbel\\Application\\{Page, UnitOfWork, View};\n\
+    let import = "use Orbel\\ApiKeys\\ApiKeys;\nuse Orbel\\Application\\{Page, UnitOfWork, View};\n\
         use Orbel\\Application\\PageRequest;\nuse Orbel\\Files\\{File, FileContent, Files};\n\
         use Orbel\\SignIn\\Credentials;\n\
         use Orbel\\Notifications\\SmsMessage;\nuse Orbel\\Decimal\\Decimal;\n\
         use Orbel\\Observability\\Log;\nuse Orbel\\Security\\{Crypt, Password, WrongCredentials};\n\
         use Orbel\\Security\\DecryptionFailed;\n\
-        use Orbel\\Http\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
+        use Orbel\\Webhooks\\{WebhookTarget, Webhooks};\nuse Orbel\\Validation\\Length;";
     shop.write(
         ACTION,
         &action(import, "Log::info('order.cancelled', 'Order cancelled');"),
