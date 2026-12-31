@@ -1,0 +1,7 @@
+{
+    "code": "e5b702d4653cd23bcac6d5de45d7cbd57445b0505ad1c5907b69d9f67fe88925",
+    "migrations": {
+        "20260101_000000_create_orders.sql": "36cc09325264b776aabc56b13a85b2768972380ed7a601419c5d23da082349c0",
+        "20260102_000000_cut_orders.mysql.sql": "cd1f2c4908b873b0dac750dba3995093823e134475ac2062b01cc24eea2cf354"
+    }
+}

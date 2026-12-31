@@ -4,8 +4,8 @@ use std::path::{Path, PathBuf};
 use std::{fs, process};
 
 use crate::failure::Failure;
-use crate::file;
 use crate::folder::Folder;
+use crate::folder::file;
 
 /// The files wait in a folder of their own, so a failure never leaves half of them in the project.
 pub(super) struct PreparedFiles<'project> {

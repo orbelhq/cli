@@ -1,4 +1,4 @@
-use crate::check::php_code::short_name;
+use crate::routes::address::ClassName;
 use crate::routes::summary::{Access, Route};
 use crate::routes::words;
 
@@ -6,16 +6,17 @@ const API_KEYS: &str = "Orbel\\ApiKeys\\ApiKeys";
 const SIGNED_REQUESTS: &str = "Orbel\\ApiKeys\\SignedRequests";
 
 /// Who can call an address.
-pub(super) fn describe(route: &Route) -> String {
+pub(super) fn describe(route: &Route, class_name: ClassName) -> String {
     let guards: Vec<String> = route
         .guards
         .iter()
-        .map(|guard| short_name(guard).to_owned())
+        .map(|guard| class_name(guard).to_owned())
         .collect();
     let guards = (!guards.is_empty()).then(|| words::join(&guards, "and"));
     let is_said_by_the_guards =
         guards.is_some() && route.access == Access::SignedIn && route.accepts.is_empty();
-    let callers = (!is_said_by_the_guards && !route.recent_login).then(|| callers(route));
+    let callers =
+        (!is_said_by_the_guards && !route.recent_login).then(|| callers(route, class_name));
     let recent_login = route
         .recent_login
         .then(|| "signed in less than 10 minutes ago".to_owned());
@@ -31,7 +32,7 @@ pub(super) fn describe(route: &Route) -> String {
 }
 
 /// Before the guards, which judge the programs too.
-fn callers(route: &Route) -> String {
+fn callers(route: &Route, class_name: ClassName) -> String {
     let first = match route.access {
         Access::Public => "public",
         Access::SignedIn => "signed in",
@@ -41,15 +42,15 @@ fn callers(route: &Route) -> String {
     let programs = route
         .accepts
         .iter()
-        .map(|program| format!("{separator}or with {}", proof_of(program)));
+        .map(|program| format!("{separator}or with {}", proof_of(program, class_name)));
 
     std::iter::once(first.to_owned()).chain(programs).collect()
 }
 
-fn proof_of(program: &str) -> &str {
+fn proof_of(program: &str, class_name: ClassName) -> &str {
     match program {
         API_KEYS => "an API key",
         SIGNED_REQUESTS => "a signed request",
-        _ => short_name(program),
+        _ => class_name(program),
     }
 }

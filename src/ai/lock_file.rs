@@ -2,8 +2,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use crate::failure::Failure;
-use crate::file::checksum;
 use crate::folder::Folder;
+use crate::folder::file::checksum;
 
 const LOCK_PATH: &str = ".agents/orbel.lock";
 

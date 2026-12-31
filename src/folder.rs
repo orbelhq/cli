@@ -1,10 +1,11 @@
+pub(crate) mod file;
+
 use std::fs;
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Component, Path, PathBuf};
 
 use crate::failure::Failure;
-use crate::file;
 
 pub(crate) struct Folder<'project> {
     root: &'project Path,

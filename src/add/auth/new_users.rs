@@ -7,7 +7,7 @@ use super::{PACKAGE, package_tables};
 use crate::add::migrations::{Migrations, MissingTables};
 use crate::add::prepared_files::PreparedFiles;
 use crate::failure::Failure;
-use crate::file;
+use crate::folder::file;
 use crate::project::Project;
 use crate::project::copied_code::{CopiedCode, FILE, Origin};
 
