@@ -1,5 +1,6 @@
 mod api_keys;
 mod auth;
+mod copied_code;
 mod domain_name;
 mod migrations;
 mod new_users;

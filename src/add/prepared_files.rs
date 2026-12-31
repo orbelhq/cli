@@ -33,7 +33,7 @@ impl<'project> PreparedFiles<'project> {
         }
     }
 
-    /// Each place is a file, or a folder that the project does not have.
+    /// Only the last place may be a file that the project already has.
     pub(super) fn move_to(self, places: &[String]) -> Result<(), Failure> {
         for (position, place) in places.iter().enumerate() {
             if let Err(failure) = self.move_one(place) {

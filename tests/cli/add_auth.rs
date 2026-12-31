@@ -17,6 +17,8 @@ echo "composer $*" >> composer.log
 echo 'Installing.'
 mkdir -p vendor/orbel && cp -R registry/auth vendor/orbel/auth
 echo '{"require": {"orbel/framework": "4", "orbel/auth": "4"}}' > composer.json
+echo '{"packages": [{"name": "orbel/framework", "version": "4.0.0"},
+{"name": "orbel/auth", "version": "v4.0.1"}]}' > composer.lock
 "#;
 const USER: &str = "<?php\nnamespace App\\Users\\Domain;\nuse App\\Users\\Domain\\Role;\n";
 const USER_TEST: &str = "<?php\nnamespace App\\Tests\\Users;\nuse App\\Users\\Domain\\User;\n";
@@ -141,6 +143,37 @@ fn installs_a_package_that_is_only_half_there() {
 
         assert_eq!(project.read("composer.log").lines().count(), 1);
     }
+}
+
+#[test]
+fn notes_the_version_of_the_copied_code_beside_the_others() {
+    let project = project();
+    project.write(
+        "copied-code.json",
+        r#"{"src/Billing": {"package": "a/b", "by": "me"}}"#,
+    );
+
+    let (_, answer) = add(&project, &["auth", "--domain", "Iam"]);
+
+    assert!(
+        answer.contains(
+            "copied-code.json is written: src/Iam comes from orbel/auth 4.0.1.\nNow start"
+        )
+    );
+    assert_eq!(
+        project.read("copied-code.json"),
+        r#"{
+  "src/Billing": {
+    "by": "me",
+    "package": "a/b"
+  },
+  "src/Iam": {
+    "package": "orbel/auth",
+    "version": "4.0.1"
+  }
+}
+"#
+    );
 }
 
 #[test]

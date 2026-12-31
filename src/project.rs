@@ -33,13 +33,9 @@ impl Project {
 
     fn open(root: &Path) -> Result<Self, Failure> {
         let kernel = root.join("vendor").join(KERNEL);
-        let version = kernel_version(root)?
+        let version = locked_version(root, KERNEL)?
             .filter(|_| kernel.is_dir())
-            .ok_or_else(|| {
-                Failure::refused(
-                    "The packages of this project are not installed. Run: composer install",
-                )
-            })?;
+            .ok_or_else(not_installed)?;
 
         version::check(&version)?;
 
@@ -79,6 +75,10 @@ impl Project {
             && requires(&self.root.join("composer.json"), package)?)
     }
 
+    pub(crate) fn installed_version(&self, package: &str) -> Result<String, Failure> {
+        locked_version(&self.root, package)?.ok_or_else(not_installed)
+    }
+
     pub(crate) fn settings(&self) -> Result<Settings, Failure> {
         Settings::read(&self.root)
     }
@@ -96,7 +96,11 @@ fn requires(manifest: &Path, package: &str) -> Result<bool, Failure> {
         .is_some_and(|requirements| requirements.get(package).is_some()))
 }
 
-fn kernel_version(root: &Path) -> Result<Option<String>, Failure> {
+fn not_installed() -> Failure {
+    Failure::refused("The packages of this project are not installed. Run: composer install")
+}
+
+fn locked_version(root: &Path, name: &str) -> Result<Option<String>, Failure> {
     let lock = root.join("composer.lock");
 
     if !lock.is_file() {
@@ -109,11 +113,11 @@ fn kernel_version(root: &Path) -> Result<Option<String>, Failure> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten();
-    let kernel = packages
+    let locked = packages
         .into_iter()
-        .find(|package| string_field(package, "name") == Some(KERNEL));
+        .find(|package| string_field(package, "name") == Some(name));
 
-    Ok(kernel
+    Ok(locked
         .and_then(|package| string_field(package, "version"))
         .map(str::to_owned))
 }

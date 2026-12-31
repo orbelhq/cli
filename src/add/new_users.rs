@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::auth::PACKAGE;
+use super::copied_code::{CopiedCode, FILE, Origin};
 use super::domain_name::{DomainName, USERS};
 use super::migrations::{Migrations, MissingTables};
 use super::prepared_files::PreparedFiles;
@@ -15,6 +16,8 @@ pub(super) struct NewUsers<'project> {
     tests: String,
     files: BTreeMap<String, String>,
     tables: MissingTables<'project>,
+    origin: Origin,
+    copied_code: String,
 }
 
 impl<'project> NewUsers<'project> {
@@ -31,9 +34,14 @@ impl<'project> NewUsers<'project> {
             project.stub(PACKAGE, "stubs/create_otps.sql")
         })?;
 
+        let source = format!("src/{domain}");
+        let origin = Origin::of(PACKAGE, project)?;
+
         Ok(Self {
             project,
-            source: format!("src/{domain}"),
+            copied_code: CopiedCode::read(project)?.with(&source, &origin),
+            source,
+            origin,
             tests: format!("tests/{domain}"),
             files: files_of_the_domain(project, domain)?,
             tables: users.and(otps).and(tables_of_the_core),
@@ -41,12 +49,12 @@ impl<'project> NewUsers<'project> {
     }
 
     pub(super) fn answer(&self) -> String {
-        format!(
-            "{} and {} are written: your users, their roles and their sign in.\n{}",
-            self.source,
-            self.tests,
-            self.tables.answer()
-        )
+        let users = format!(
+            "{} and {} are written: your users, their roles and their sign in.\n",
+            self.source, self.tests
+        );
+
+        users + &self.tables.answer() + &self.origin.answer(&self.source)
     }
 
     pub(super) fn write(self) -> Result<(), Failure> {
@@ -57,6 +65,9 @@ impl<'project> NewUsers<'project> {
             places.push(table.file.clone());
             files.insert(table.file, table.text);
         }
+        // It may exist: the last place is the only one that is never taken back.
+        places.push(FILE.to_owned());
+        files.insert(FILE.to_owned(), self.copied_code);
 
         PreparedFiles::write(&self.project.root, &files)?.move_to(&places)
     }

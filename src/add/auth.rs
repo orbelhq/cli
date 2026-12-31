@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::ErrorKind;
 
+use super::copied_code::CopiedCode;
 use super::domain_name::DomainName;
 use super::migrations::{Migrations, MissingTables};
 use super::new_users::NewUsers;
@@ -49,6 +50,7 @@ fn prepare_the_tables_of_the_core<'project>(
 ) -> Result<MissingTables<'project>, Failure> {
     refuse_a_second_domain(project)?;
     refuse_existing_folders(project, domain)?;
+    CopiedCode::read(project)?;
     let migrations = Migrations::new(project);
     migrations.refuse_a_link()?;
 
