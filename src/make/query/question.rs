@@ -1,14 +1,12 @@
 use std::cmp::Reverse;
 
 use crate::check::php_code::short_name;
-use crate::check::source_file::Layer;
 use crate::failure::Failure;
 use crate::make::aggregate;
 use crate::make::domain_files::DomainFiles;
-use crate::make::forbidden_names::{is_an_empty_word, is_refused_in_an_address};
+use crate::make::forbidden_names::{is_refused_in_an_address, refuse_an_empty_word};
 use crate::make::routes::Routes;
 use crate::make::words::{self, Words};
-use crate::project::php_file::PhpFile;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Kind {
@@ -64,7 +62,7 @@ struct Subject<'domain> {
 
 impl Question {
     pub(super) fn read(name: &str, domain: &DomainFiles) -> Result<Self, Failure> {
-        refuse_an_empty_word(name)?;
+        refuse_an_empty_word(name, "what to read")?;
         let routes = Routes::of(domain)?;
         let names = aggregate::names(domain);
         let mut aggregates: Vec<_> = names.iter().map(|name| short_name(name)).collect();
@@ -77,7 +75,7 @@ impl Question {
 
             aggregates.find_map(|aggregate| asked.about(aggregate, &routes))
         });
-        refuse_an_unread_file(domain, |file| {
+        domain.refuse_an_unread_aggregate(|file| {
             subject.is_none() || name.contains(file) || name.contains(&words::plural(file))
         })?;
 
@@ -171,30 +169,6 @@ fn refuse_a_word_of_the_address(name: &str, verb: &str) -> Result<(), Failure> {
     }
 
     Ok(())
-}
-
-fn refuse_an_empty_word(name: &str) -> Result<(), Failure> {
-    let words = Words::parse(&words::capitalized(name));
-    let empty = words
-        .iter()
-        .flat_map(Words::iter)
-        .find(|word| is_an_empty_word(word));
-
-    empty.map_or(Ok(()), |word| {
-        Err(Failure::WrongUsage(format!(
-            "The word {word} does not say what to read. Give another name."
-        )))
-    })
-}
-
-fn refuse_an_unread_file(
-    domain: &DomainFiles,
-    can_have_it: impl Fn(&str) -> bool,
-) -> Result<(), Failure> {
-    domain
-        .in_layer(Layer::Domain)
-        .filter(|file| can_have_it(file.name()))
-        .try_for_each(PhpFile::refuse_an_error)
 }
 
 fn not_understood(name: &str, domain: &str, example: &str) -> Failure {

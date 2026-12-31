@@ -21,6 +21,25 @@ pub(super) fn names(domain: &DomainFiles) -> Vec<String> {
         .collect()
 }
 
+pub(super) fn none_in(domain: &str) -> Failure {
+    Failure::refused(format!(
+        "No class of src/{domain}/Domain extends AggregateRoot, so nothing was written."
+    ))
+}
+
+/// The complete name of its identifier, such as `InvoiceId`.
+pub(super) fn identifier<'domain>(
+    domain: &'domain DomainFiles,
+    aggregate: &str,
+) -> Result<&'domain str, Failure> {
+    let name = format!("{aggregate}Id");
+    let class = domain.class(Layer::Domain, &name)?;
+
+    class
+        .map(|class| class.name.as_str())
+        .ok_or_else(|| missing(&format!("The event needs {name} in src/{}.", domain.name)))
+}
+
 /// What an action uses to change an aggregate.
 pub(super) struct Aggregate<'domain> {
     pub(super) file: &'domain PhpFile,

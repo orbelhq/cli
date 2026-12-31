@@ -21,7 +21,7 @@ pub(super) fn refuse(
     folders
         .iter()
         .try_for_each(|folder| refuse_what_is_there(project, folder))?;
-    refuse_an_action(project, &names.fill("Create{Name}"))?;
+    refuse_a_class(project, &names.fill("Create{Name}"))?;
     Migrations::new(project).refuse_existing(&names.table())?;
 
     refuse_the_users(names)?;
@@ -42,21 +42,21 @@ pub(super) fn already_there(place: &str) -> Failure {
     Failure::refused(format!("{place} is already there, so nothing was written."))
 }
 
-/// The core refuses two actions of the same name, even in two domains (L26).
-pub(super) fn refuse_an_action(project: &Project, action: &str) -> Result<(), Failure> {
+/// The core refuses two actions (L26) or two events (V2) of the same name, even in two domains.
+pub(super) fn refuse_a_class(project: &Project, class: &str) -> Result<(), Failure> {
     let source = project.root.join("src");
 
     if !source.is_dir() {
         return Ok(());
     }
-    let found = find_below(&source, &format!("{action}.php"))
-        .map_err(Failure::during("Cannot read src"))?;
+    let found =
+        find_below(&source, &format!("{class}.php")).map_err(Failure::during("Cannot read src"))?;
 
     found.map_or(Ok(()), |file| {
         let file = file.strip_prefix(&project.root).unwrap_or(&file).display();
 
         Err(Failure::refused(format!(
-            "The project already has {action}, in {file}, so nothing was written. Give another \
+            "The project already has {class}, in {file}, so nothing was written. Give another \
              name."
         )))
     })
