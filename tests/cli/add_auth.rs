@@ -1,5 +1,7 @@
 mod failures;
+mod methods;
 mod refusals;
+mod sign_in_methods_file;
 
 use crate::add_store::add;
 use crate::sandbox::Sandbox;
@@ -21,7 +23,47 @@ mkdir -p vendor/composer
 echo '{"packages": [{"name": "orbel/auth", "version": "v4.0.1"}]}' > vendor/composer/installed.json
 "#;
 const USER: &str = "<?php\nnamespace App\\Users\\Domain;\nuse App\\Users\\Domain\\Role;\n";
+const SIGN_IN_METHODS: &str = "<?php\n\nuse Orbel\\SignIn\\SignInMethod;\n";
 const USER_TEST: &str = "<?php\nnamespace App\\Tests\\Users;\nuse App\\Users\\Domain\\User;\n";
+const FILES_OF_THE_PACKAGE: [(&str, &str); 13] = [
+    ("create_otps.sql", "CREATE TABLE otps (id TEXT);\n"),
+    (
+        "project/migrations/create_users.sql",
+        "CREATE TABLE users (id TEXT);\n",
+    ),
+    ("project/src/Users/Domain/User.php", USER),
+    (
+        "create_authenticators.sql",
+        "CREATE TABLE authenticators (id TEXT);\n",
+    ),
+    (
+        "create_recovery_codes.sql",
+        "CREATE TABLE recovery_codes (id TEXT);\n",
+    ),
+    ("create_passkeys.sql", "CREATE TABLE passkeys (id TEXT);\n"),
+    (
+        "create_passkey_challenges.sql",
+        "CREATE TABLE passkey_challenges (id TEXT);\n",
+    ),
+    ("create_pins.sql", "CREATE TABLE pins (id TEXT);\n"),
+    (
+        "create_user_phones.sql",
+        "CREATE TABLE user_phones (id TEXT);\n",
+    ),
+    (
+        "create_account_links.sql",
+        "CREATE TABLE account_links (id TEXT);\n",
+    ),
+    (
+        "create_id_token_nonces.sql",
+        "CREATE TABLE id_token_nonces (id TEXT);\n",
+    ),
+    (
+        "project/src/Users/EntryPoints/SignInMethods.php",
+        SIGN_IN_METHODS,
+    ),
+    ("project/tests/Users/UserTest.php", USER_TEST),
+];
 
 fn project() -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "");
@@ -33,16 +75,7 @@ fn project() -> Sandbox {
             &format!("CREATE TABLE {table} (id TEXT);\n"),
         );
     }
-    for (file, text) in [
-        ("create_otps.sql", "CREATE TABLE otps (id TEXT);\n"),
-        (
-            "project/migrations/create_users.sql",
-            "CREATE TABLE users (id TEXT);\n",
-        ),
-        ("project/src/Users/Domain/User.php", USER),
-        ("project/src/Users/EntryPoints/SignInMethods.php", "<?php\n"),
-        ("project/tests/Users/UserTest.php", USER_TEST),
-    ] {
+    for (file, text) in FILES_OF_THE_PACKAGE {
         project.write(&format!("registry/auth/stubs/{file}"), text);
     }
 

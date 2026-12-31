@@ -1,10 +1,13 @@
+mod release;
+
 use std::{env, fs};
 
 use semver::Version;
 
+use release::Release;
+
 use crate::failure::Failure;
 use crate::file;
-use crate::release::Release;
 
 pub(crate) fn update() -> Result<String, Failure> {
     let program = env::current_exe()

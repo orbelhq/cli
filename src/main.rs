@@ -11,10 +11,10 @@ mod folder;
 mod program;
 mod project;
 mod random;
-mod release;
 mod self_update;
 mod settings;
 mod start;
+mod terminal;
 mod version;
 mod watchdog;
 

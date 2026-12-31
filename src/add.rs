@@ -1,16 +1,12 @@
 mod api_keys;
 mod auth;
-mod copied_code;
-mod domain_name;
 mod migrations;
-mod new_users;
 mod prepared_files;
 mod setting_files;
 mod store;
 
 use std::ffi::OsString;
 
-use domain_name::DomainName;
 use migrations::Migrations;
 use store::{CACHE, IDEMPOTENCY, Store, StoredFeature};
 
@@ -22,6 +18,8 @@ const USAGE: &str = "\
 Write one of these lines:
 orbel add auth
 orbel add auth --domain Members
+orbel add auth --with pin,mfa
+orbel add auth --with sms-otp --countries CI,FR
 orbel add jobs
 orbel add feature-flags
 orbel add files
@@ -42,7 +40,7 @@ pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, F
     match name.as_ref() {
         "idempotency" => turn_on(project, &IDEMPOTENCY, options),
         "cache" => turn_on(project, &CACHE, options),
-        "auth" => add_auth(project, options),
+        "auth" => auth::add(project, options)?.ok_or_else(wrong_usage),
         _ if !options.is_empty() => Err(wrong_usage()),
         "api-keys" => api_keys::turn_on(project),
         service if Service::parse(service).is_ok() => Err(Failure::WrongUsage(format!(
@@ -76,16 +74,6 @@ fn turn_on(
     };
 
     feature.turn_on(project, store.ok_or_else(wrong_usage)?)
-}
-
-fn add_auth(project: &Project, options: &[OsString]) -> Result<String, Failure> {
-    let domain = match options {
-        [] => DomainName::of_the_users(),
-        [option, name] if option == "--domain" => DomainName::parse(&name.to_string_lossy())?,
-        _ => return Err(wrong_usage()),
-    };
-
-    auth::add(project, &domain)
 }
 
 fn wrong_usage() -> Failure {
