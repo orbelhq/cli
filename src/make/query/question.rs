@@ -32,6 +32,14 @@ impl Kind {
             Self::List => include_str!("list.sql.stub"),
         }
     }
+
+    /// `delete-invoices` begins with a verb, and `list-price` is only a name.
+    fn verb(self, subject: &str) -> &str {
+        match self {
+            Self::One => subject,
+            Self::List => subject.split('-').next().unwrap_or(subject),
+        }
+    }
 }
 
 /// What the name of a new method asks.
@@ -74,11 +82,18 @@ impl Question {
         })?;
 
         match asked.zip(subject) {
-            Some((asked, subject)) if !subject.words.is_empty() => {
-                refuse_a_word_of_the_address(name, &subject.words)?;
+            Some((_, subject)) if subject.words.is_empty() => {
+                Err(not_understood(name, &domain.name, subject.aggregate))
+            }
+            Some((asked, subject)) => {
+                refuse_a_word_of_the_address(name, asked.kind.verb(&subject.words))?;
                 Self::about(&asked, &subject, &routes)
             }
-            _ => Err(not_understood(name, &domain.name, &aggregates)),
+            None => {
+                let example = aggregates.last().copied().unwrap_or("Invoice");
+
+                Err(not_understood(name, &domain.name, example))
+            }
         }
     }
 
@@ -147,12 +162,10 @@ fn before<'words>(words: &'words str, end: &str) -> Option<&'words str> {
         .or_else(|| rest.strip_suffix('-'))
 }
 
-fn refuse_a_word_of_the_address(name: &str, words: &str) -> Result<(), Failure> {
-    let first = words.split('-').next().unwrap_or_default();
-
-    if is_refused_in_an_address(first) {
+fn refuse_a_word_of_the_address(name: &str, verb: &str) -> Result<(), Failure> {
+    if is_refused_in_an_address(verb) {
         return Err(Failure::WrongUsage(format!(
-            "An address never says \"{first}\", so {name} is not written. Name what the client \
+            "An address never says \"{verb}\", so {name} is not written. Name what the client \
              sees, like getInvoiceHistory."
         )));
     }
@@ -184,9 +197,7 @@ fn refuse_an_unread_file(
         .try_for_each(PhpFile::refuse_an_error)
 }
 
-fn not_understood(name: &str, domain: &str, aggregates: &[&str]) -> Failure {
-    let example = aggregates.last().copied().unwrap_or("Invoice");
-
+fn not_understood(name: &str, domain: &str, example: &str) -> Failure {
     Failure::WrongUsage(format!(
         "\"{name}\" does not say what to read in {domain}. For one thing, write it like \
          get{example}History. For a list, write it like listNew{}.",

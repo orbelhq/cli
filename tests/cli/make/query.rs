@@ -165,3 +165,13 @@ fn accepts_a_post_with_the_same_address() {
 
     assert_eq!(code, 0, "{answer}");
 }
+
+#[test]
+fn accepts_a_name_that_only_begins_like_a_verb() {
+    let project = project_with_invoices();
+
+    let (code, answer) = make_query(&project, "getInvoiceListPrice");
+
+    assert_eq!(code, 0, "{answer}");
+    assert!(project.read(ROUTES).contains("/{invoiceId}/list-price'"));
+}

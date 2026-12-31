@@ -65,11 +65,17 @@ fn refuses_the_name_of_an_aggregate_alone() {
         "/v1/invoice-payments/{invoicePaymentId}",
     );
 
-    for name in ["listDraftInvoices", "getInvoicePayment"] {
+    for (name, example) in [
+        ("listDraftInvoices", "listNewDraftInvoices"),
+        ("getInvoicePayment", "getInvoicePaymentHistory"),
+    ] {
         let (code, answer) = invoices::refused(&project, &["query", name]);
 
         assert_eq!(code, 2, "{name}: {answer}");
-        assert!(answer.contains("does not say what to read"), "{answer}");
+        assert!(
+            answer.contains(&format!("write it like {example}.")),
+            "{answer}"
+        );
     }
 }
 
