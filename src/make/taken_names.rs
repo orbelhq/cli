@@ -20,7 +20,7 @@ pub(super) fn refuse(
 ) -> Result<(), Failure> {
     folders
         .iter()
-        .try_for_each(|folder| refuse_a_folder(project, folder))?;
+        .try_for_each(|folder| refuse_what_is_there(project, folder))?;
     refuse_an_action(project, &names.fill("Create{Name}"))?;
     Migrations::new(project).refuse_existing(&names.table())?;
 
@@ -28,16 +28,12 @@ pub(super) fn refuse(
     refuse_a_name_of_orbel(project, &names.table())
 }
 
-fn refuse_a_folder(project: &Project, folder: &str) -> Result<(), Failure> {
-    if Folder::new(&project.root).may_lead_outside(folder) {
-        return Err(Failure::refused(format!(
-            "{folder} goes through a link, so nothing was written."
-        )));
-    }
+pub(super) fn refuse_what_is_there(project: &Project, place: &str) -> Result<(), Failure> {
+    Folder::new(&project.root).refuse_a_link(place)?;
 
-    if project.root.join(folder).exists() {
+    if project.root.join(place).exists() {
         return Err(Failure::refused(format!(
-            "{folder} is already there, so nothing was written."
+            "{place} is already there, so nothing was written."
         )));
     }
 
@@ -45,7 +41,7 @@ fn refuse_a_folder(project: &Project, folder: &str) -> Result<(), Failure> {
 }
 
 /// The core refuses two actions of the same name, even in two domains (L26).
-fn refuse_an_action(project: &Project, action: &str) -> Result<(), Failure> {
+pub(super) fn refuse_an_action(project: &Project, action: &str) -> Result<(), Failure> {
     let source = project.root.join("src");
 
     if !source.is_dir() {

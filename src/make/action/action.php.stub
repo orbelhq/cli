@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Domain}\Application;
+
+{imports}
+final readonly class {Action}
+{
+    public function __construct(private {Repository} ${names}) {}
+
+    public function run(Caller $caller, {Id} ${name}Id, {Action}Input $input): {View}
+    {
+        ${name} = $this->{names}->get(${name}Id, new {OwnerId}($caller->id));
+        ${name}->{method}();
+        $this->{names}->save(${name});
+
+        return {View}::of(${name});
+    }
+}

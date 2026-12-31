@@ -27,6 +27,13 @@ impl Words {
         })
     }
 
+    /// `CancelInvoice` has `Cancel` before `Invoice`.
+    pub(super) fn before(&self, end: &Self) -> Option<Self> {
+        self.0
+            .strip_suffix(end.0.as_slice())
+            .map(|start| Self(start.to_vec()))
+    }
+
     pub(super) fn iter(&self) -> impl Iterator<Item = &String> {
         self.0.iter()
     }
@@ -48,6 +55,21 @@ impl Words {
     pub(super) fn kebab_case(&self) -> String {
         self.0.join("-").to_ascii_lowercase()
     }
+}
+
+/// The name of the variable that holds one object of a class.
+pub(super) fn variable(class: &str) -> String {
+    Words::parse(class).map_or_else(|| class.to_owned(), |words| words.camel_case())
+}
+
+/// The word for several objects of a class, in an address.
+pub(super) fn address(class: &str) -> String {
+    Words::parse(class).map_or_else(|| class.to_owned(), |words| words.plural().kebab_case())
+}
+
+/// The name of the variable that holds several objects of a class.
+pub(super) fn plural_variable(class: &str) -> String {
+    Words::parse(class).map_or_else(|| class.to_owned(), |words| words.plural().camel_case())
 }
 
 /// `APIKey` has two words, and `APIs` has one: the last capital letter begins the next word, unless

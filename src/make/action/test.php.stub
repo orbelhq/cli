@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\{Domain}\EntryPoints;
+
+use PHPUnit\Framework\TestCase;
+
+final class {Action}Test extends TestCase
+{
+    public function testAcceptsItsOwner(): void
+    {
+        self::fail('Write this test: its owner calls POST {path}, and receives 200.');
+    }
+
+    public function testRefusesSomeoneElse(): void
+    {
+        self::fail('Write this test: another user calls POST {path}, and receives 404.');
+    }
+}

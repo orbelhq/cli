@@ -1,0 +1,4 @@
+    public function {method}(): void
+    {
+        throw new \LogicException('Write what {method} changes in {Name}, and what it refuses.');
+    }

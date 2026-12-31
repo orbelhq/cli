@@ -1,7 +1,7 @@
 use php_ast::owned::{ExprKind, NamespaceBody, Stmt, StmtKind};
 
 /// PHP never runs a line that comes after a `return`, and refuses one after `namespace App {…}`.
-pub(super) fn is_reached(text: &str) -> bool {
+pub(crate) fn is_reached(text: &str) -> bool {
     let file = php_rs_parser::parse(text);
 
     file.errors.is_empty() && !file.program.stmts.iter().any(stops_php)

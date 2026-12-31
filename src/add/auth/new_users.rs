@@ -73,7 +73,7 @@ impl<'project> NewUsers<'project> {
         places.extend([self.source, self.tests]);
         files.insert(FILE.to_owned(), copied_code);
 
-        PreparedFiles::write(root, &files)?.move_to(&places, FILE)
+        PreparedFiles::write(root, &files)?.move_to(&places, &[FILE])
     }
 }
 

@@ -36,6 +36,6 @@ impl<'project> NewMethods<'project> {
         let mut files = BTreeMap::from([(self.file.path.clone(), self.file.text)]);
         let places = self.tables.move_into(&mut files);
 
-        PreparedFiles::write(&self.project.root, &files)?.move_to(&places, &self.file.path)
+        PreparedFiles::write(&self.project.root, &files)?.move_to(&places, &[&self.file.path])
     }
 }
