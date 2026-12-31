@@ -7,7 +7,7 @@ use crate::check::source_file::Layer;
 const IDENTIFIER: &str = "Orbel\\Domain\\Identifier";
 const VALUE: &str = "Orbel\\Domain\\ValueObject";
 const AGGREGATE: &str = "Orbel\\Domain\\AggregateRoot";
-const CHANNEL_MESSAGE: &str = "Orbel\\Notifications\\Message";
+pub(crate) const CHANNEL_MESSAGE: &str = "Orbel\\Notifications\\Message";
 
 pub(crate) struct ClassIndex<'code> {
     by_name: HashMap<&'code str, &'code Class>,
@@ -84,6 +84,11 @@ impl<'code> ClassIndex<'code> {
 
     pub(crate) fn is_misplaced_channel_message(&self, name: &str) -> bool {
         !is_among_the_channel_messages(name) && self.descends_from(name, CHANNEL_MESSAGE)
+    }
+
+    /// A misplaced message can too: the answer is then about its place.
+    pub(crate) fn can_name_the_channel_messages(&self, class: &str) -> bool {
+        is_among_the_channel_messages(class) || self.descends_from(class, CHANNEL_MESSAGE)
     }
 
     pub(crate) fn descends_from(&self, name: &str, end_of_name: &str) -> bool {

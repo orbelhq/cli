@@ -1,4 +1,6 @@
-use crate::check::shop::{ACTION, ROUTES, action, assert_accepted, check, routes, shop};
+use crate::check::shop::{
+    ACTION, ROUTES, action, assert_accepted, assert_refused, check, routes, shop,
+};
 use crate::sandbox::Sandbox;
 
 const NOTIFICATION: &str = "src/Orders/Application/OrderShippedNotification.php";
@@ -91,6 +93,7 @@ fn refuses_the_message_of_an_added_channel_outside_a_notification() {
 fn says_where_the_message_of_an_added_channel_stays() {
     for folder in [
         "Orders/Application",
+        "Orders/Domain",
         "Orders/Infrastructure",
         "Notifications/Infrastructure",
     ] {
@@ -102,6 +105,24 @@ fn says_where_the_message_of_an_added_channel_stays() {
                 "src/{folder}/WhatsappMessage.php:1: the message of a channel that the project \
                  adds stays in src/Notifications/Application/. Move the file there. (S4)\n"
             )
+        );
+    }
+}
+
+#[test]
+fn refuses_the_interface_of_the_messages_in_the_application_of_another_domain() {
+    for class in [
+        "enum ShipOrder implements Message {}",
+        "final class ShipOrder { public function run(Message $message): void {} }",
+        "final class ShipOrder { public function run() { new class implements Message {}; } }",
+    ] {
+        assert_refused(
+            "src/Orders/Application/ShipOrder.php",
+            &format!(
+                "<?php namespace App\\Orders\\Application; \
+                 use Orbel\\Notifications\\Message; {class}"
+            ),
+            &["cannot use Orbel\\Notifications\\Message", "(S3)"],
         );
     }
 }

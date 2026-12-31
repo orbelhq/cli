@@ -14,7 +14,7 @@ const DOMAIN_CLASSES: [&str; 9] = [
     "Orbel\\Domain\\ValueObject",
 ];
 
-const APPLICATION_CLASSES: [&str; 29] = [
+const APPLICATION_CLASSES: [&str; 28] = [
     "Orbel\\ApiKeys\\ApiKeys",
     "Orbel\\Application\\Caller",
     "Orbel\\Application\\Page",
@@ -24,7 +24,6 @@ const APPLICATION_CLASSES: [&str; 29] = [
     "Orbel\\Files\\Files",
     "Orbel\\Files\\UploadedFile",
     "Orbel\\Notifications\\EmailMessage",
-    "Orbel\\Notifications\\Message",
     "Orbel\\Notifications\\Notification",
     "Orbel\\Notifications\\PushMessage",
     "Orbel\\Notifications\\SmsMessage",
