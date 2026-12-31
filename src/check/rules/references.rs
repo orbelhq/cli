@@ -1,9 +1,10 @@
 use std::collections::HashSet;
 
+use crate::check::class_index::ClassIndex;
 use crate::check::input_output;
 use crate::check::literals;
 use crate::check::origin::{self, Origin};
-use crate::check::php_code::{CHANNEL_MESSAGE, ClassIndex, PhpCode, ReferenceKind};
+use crate::check::php_code::{PhpCode, ReferenceKind};
 use crate::check::randomness;
 use crate::check::rules::{addresses, cache};
 use crate::check::source_file::{Layer, SourceFile};
@@ -146,10 +147,7 @@ impl Checker<'_> {
             return Some(violation);
         }
 
-        let is_for_a_channel = name == CHANNEL_MESSAGE
-            && origin::holds_channel_messages(&self.file.domain, self.file.layer);
-
-        if !is_for_a_channel && !origin::is_allowed_in(self.file.layer, name) {
+        if !origin::is_allowed_in(self.file.layer, name) {
             return Some(Violation::forbidden_dependency(self.file.layer, name));
         }
 

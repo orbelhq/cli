@@ -1,5 +1,6 @@
+use crate::check::class_index::ClassIndex;
 use crate::check::origin::Origin;
-use crate::check::php_code::{Class, ClassIndex, NamedType, Role, short_name};
+use crate::check::php_code::{Class, NamedType, Role, short_name};
 use crate::check::source_file::SourceFile;
 use crate::check::violation::Violation;
 

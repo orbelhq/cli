@@ -88,12 +88,20 @@ fn refuses_the_message_of_an_added_channel_outside_a_notification() {
 }
 
 #[test]
-fn refuses_the_message_of_an_added_channel_in_another_domain() {
-    let shop = shop_with_a_message("Orders/Application", "implements Message");
+fn says_where_the_message_of_an_added_channel_stays() {
+    for folder in [
+        "Orders/Application",
+        "Orders/Infrastructure",
+        "Notifications/Infrastructure",
+    ] {
+        let shop = shop_with_a_message(folder, "implements Message");
 
-    let refusals = check(&shop);
-    assert!(
-        refusals.contains("cannot use Orbel\\Notifications\\Message") && refusals.contains("(S3)"),
-        "{refusals}"
-    );
+        assert_eq!(
+            check(&shop),
+            format!(
+                "src/{folder}/WhatsappMessage.php:1: the message of a channel that the project \
+                 adds stays in src/Notifications/Application/. Move the file there. (S4)\n"
+            )
+        );
+    }
 }

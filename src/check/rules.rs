@@ -5,7 +5,8 @@ mod entities;
 mod references;
 mod sessions;
 
-use crate::check::php_code::{ClassIndex, PhpCode};
+use crate::check::class_index::ClassIndex;
+use crate::check::php_code::PhpCode;
 use crate::check::source_file::SourceFile;
 use crate::check::violation::{self, Diagnostic, Violation};
 
