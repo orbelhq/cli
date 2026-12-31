@@ -68,7 +68,9 @@ fn accepts_a_table_of_fifty_characters_and_refuses_one_more() {
     assert_eq!(make_domain(&project, &[&longest]).0, 0);
 
     let too_long = "I".repeat(51);
-    assert_eq!(make_domain(&project, &[&too_long, "--plural", "Is"]).0, 2);
+    let (code, answer) = make_domain(&project, &[&too_long, "--plural", "Items"]);
+    assert_eq!(code, 2);
+    assert!(answer.contains("50 characters at most"), "{answer}");
 }
 
 #[test]
