@@ -1,0 +1,108 @@
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::{fs, process};
+
+use crate::failure::Failure;
+use crate::folder::Folder;
+
+/// The files wait in a folder of their own, so a failure never leaves half of them in the project.
+pub(super) struct PreparedFiles<'project> {
+    root: &'project Path,
+    folder: PathBuf,
+}
+
+impl<'project> PreparedFiles<'project> {
+    pub(super) fn write(
+        root: &'project Path,
+        files: &BTreeMap<String, String>,
+    ) -> Result<Self, Failure> {
+        let folder = root.join(format!(".orbel-{}", process::id()));
+        fs::create_dir(&folder).map_err(Failure::during(format!(
+            "Cannot write {}",
+            folder.display()
+        )))?;
+        let prepared = Self { root, folder };
+
+        let written = files
+            .iter()
+            .try_for_each(|(name, text)| Folder::new(&prepared.folder).write(name, text));
+
+        match written {
+            Ok(()) => Ok(prepared),
+            Err(failure) => Err(prepared.delete_after(failure)),
+        }
+    }
+
+    /// Each place is a file, or a folder that the project does not have.
+    pub(super) fn move_to(self, places: &[String]) -> Result<(), Failure> {
+        for (position, place) in places.iter().enumerate() {
+            if let Err(failure) = self.move_one(place) {
+                let moved = places.iter().take(position);
+                let returned = moved
+                    .map(|place| fs::rename(self.root.join(place), self.folder.join(place)))
+                    .fold(Ok(()), Result::and)
+                    .map_err(Failure::during("Cannot take back the new files"));
+
+                return Err(self.delete_after(both(failure, returned)));
+            }
+        }
+
+        self.delete()
+    }
+
+    fn move_one(&self, place: &str) -> Result<(), Failure> {
+        let target = self.root.join(place);
+
+        target
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| fs::rename(self.folder.join(place), &target))
+            .map_err(Failure::during(format!("Cannot write {place}")))
+    }
+
+    fn delete_after(self, failure: Failure) -> Failure {
+        both(failure, self.delete())
+    }
+
+    fn delete(self) -> Result<(), Failure> {
+        fs::remove_dir_all(&self.folder).map_err(Failure::during(format!(
+            "Cannot delete {}",
+            self.folder.display()
+        )))
+    }
+}
+
+fn both(first: Failure, second: Result<(), Failure>) -> Failure {
+    match second {
+        Ok(()) => first,
+        Err(second) => Failure::refused(format!("{first}\n{second}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use super::*;
+
+    #[test]
+    fn takes_back_what_is_moved_when_the_next_place_is_refused() -> io::Result<()> {
+        let root = std::env::temp_dir().join(format!("orbel-prepared-{}", process::id()));
+        fs::create_dir_all(&root)?;
+        fs::write(root.join("migrations"), "Not a folder.")?;
+        let files = ["src/Users/User.php", "migrations/create_users.sql"]
+            .map(|name| (name.to_owned(), "new".to_owned()))
+            .into();
+        let places = ["src/Users", "migrations/create_users.sql"].map(str::to_owned);
+
+        let result = PreparedFiles::write(&root, &files).and_then(|files| files.move_to(&places));
+
+        let users_remain = root.join("src/Users").exists();
+        let names = fs::read_dir(&root)?.count();
+        fs::remove_dir_all(&root)?;
+        assert!(result.is_err());
+        assert!(!users_remain);
+        assert_eq!(names, 2, "only migrations and the empty src stay");
+        Ok(())
+    }
+}

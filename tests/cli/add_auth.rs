@@ -1,3 +1,4 @@
+mod failures;
 mod refusals;
 
 use crate::add_store::add;
@@ -11,7 +12,7 @@ const CORE_TABLES: [&str; 6] = [
     "mfa_enrollments",
     "background_jobs",
 ];
-const COMPOSER: &str = r#"#!/bin/sh
+pub(crate) const COMPOSER: &str = r#"#!/bin/sh
 echo "composer $*" >> composer.log
 echo 'Installing.'
 mkdir -p vendor/orbel && cp -R registry/auth vendor/orbel/auth
@@ -94,16 +95,21 @@ fn gives_the_domain_the_name_that_the_person_chose() {
 }
 
 #[test]
-fn keeps_the_tables_that_the_project_already_has() {
-    let project = project();
-    project.write(
-        "migrations/20260101_000000_create_background_jobs.sql",
-        "-- Mine.",
-    );
+fn keeps_and_names_the_tables_that_the_project_already_has() {
+    for table in ["users", "otps", "user_sessions", "background_jobs"] {
+        let project = project();
+        let mine = format!("migrations/20260101_000000_create_{table}.sql");
+        project.write(&mine, "-- Mine.");
 
-    assert_eq!(add(&project, &["auth"]).0, 0);
+        let (code, answer) = add(&project, &["auth"]);
 
-    assert_eq!(tables(&project).len(), CORE_TABLES.len() + 2);
+        assert_eq!(code, 0);
+        assert!(answer.contains(&format!(
+            "The table {table} is already in {mine}, so this file stays as it is."
+        )));
+        assert_eq!(project.read(&mine), "-- Mine.");
+        assert_eq!(tables(&project).len(), CORE_TABLES.len() + 2);
+    }
 }
 
 #[test]

@@ -23,9 +23,10 @@ pub(super) fn turn_on(project: &Project) -> Result<String, Failure> {
         |(_, value)| value.to_owned(),
     );
     let is_chosen = files.example_says(PREFIX);
-    let migrations = Migrations::new(project).prepare_missing(&TABLES)?;
+    let migrations =
+        Migrations::new(project).prepare_missing(&TABLES, |table| project.migration_stub(table))?;
 
-    if is_chosen && migrations.is_empty() {
+    if is_chosen && migrations.new.is_empty() {
         return Err(already_says(EXAMPLE, PREFIX, &prefix));
     }
 
@@ -34,11 +35,11 @@ pub(super) fn turn_on(project: &Project) -> Result<String, Failure> {
     if !is_chosen {
         answer += &files.add(PREFIX, &prefix)?;
     }
-    for migration in migrations {
-        answer += &migration.write()?;
+    for migration in &migrations.new {
+        migration.write()?;
     }
 
-    Ok(answer)
+    Ok(answer + &migrations.answer())
 }
 
 fn refuse_a_wrong_prefix(prefix: &str) -> Result<(), Failure> {

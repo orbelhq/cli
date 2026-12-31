@@ -1,4 +1,3 @@
-use std::fs;
 use std::os::unix::fs::symlink;
 
 use super::{project, tables};
@@ -58,38 +57,26 @@ fn never_writes_through_a_link() {
 }
 
 #[test]
-fn never_takes_a_table_that_exists() {
-    for table in ["users", "otps", "user_sessions"] {
-        let project = project();
-        let mine = format!("migrations/create_{table}.sql");
-        project.write(&mine, "-- Mine.");
-
-        let (code, answer) = add(&project, &["auth"]);
-
-        assert_eq!(code, 1);
-        assert!(answer.contains(&format!("The table {table} is already in {mine}")));
-        assert_nothing_is_written(&project);
-    }
-}
-
-#[test]
-fn leaves_nothing_behind_when_it_cannot_write_everything() {
+fn refuses_a_place_that_is_a_file() {
     let project = project();
     project.write("tests", "Not a folder.");
 
     let (code, answer) = add(&project, &["auth"]);
 
     assert_eq!(code, 1);
-    assert!(
-        answer.contains("Cannot write tests/Users/UserTest.php"),
-        "{answer}"
-    );
-    assert_eq!(tables(&project), Vec::<String>::new());
-    assert!(!project.path("src/Users").exists());
-    assert!(project.path("src/Orders/Domain/Order.php").exists());
+    assert!(answer.contains("Cannot write tests/Users"), "{answer}");
+    assert_nothing_is_written(&project);
+}
 
-    fs::remove_file(project.path("tests")).unwrap();
-    assert_eq!(add(&project, &["auth"]).0, 0);
+#[test]
+fn refuses_the_name_of_the_shared_values() {
+    let project = project();
+
+    let (code, answer) = add(&project, &["auth", "--domain", "Shared"]);
+
+    assert_eq!(code, 2);
+    assert!(answer.contains("src/Shared/ holds only Domain/"));
+    assert_nothing_is_written(&project);
 }
 
 #[test]

@@ -3,6 +3,7 @@ mod auth;
 mod domain_name;
 mod migrations;
 mod new_users;
+mod prepared_files;
 mod setting_files;
 mod store;
 

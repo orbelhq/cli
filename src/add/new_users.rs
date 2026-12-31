@@ -1,13 +1,11 @@
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::ErrorKind;
 
 use super::auth::PACKAGE;
 use super::domain_name::{DomainName, USERS};
-use super::migrations::{Migrations, NewMigration};
+use super::migrations::{Migrations, MissingTables};
+use super::prepared_files::PreparedFiles;
 use crate::failure::Failure;
 use crate::file;
-use crate::folder::Folder;
 use crate::project::Project;
 
 /// What the package delivers, once it belongs to the project.
@@ -16,82 +14,52 @@ pub(super) struct NewUsers<'project> {
     source: String,
     tests: String,
     files: BTreeMap<String, String>,
-    tables: Vec<NewMigration<'project>>,
+    tables: MissingTables<'project>,
 }
 
 impl<'project> NewUsers<'project> {
     pub(super) fn read(
         project: &'project Project,
         domain: &DomainName,
-        tables_of_the_core: Vec<NewMigration<'project>>,
+        tables_of_the_core: MissingTables<'project>,
     ) -> Result<Self, Failure> {
         let migrations = Migrations::new(project);
-        let mut tables = Vec::new();
-
-        for (table, stub) in [
-            ("users", "stubs/project/migrations/create_users.sql"),
-            ("otps", "stubs/create_otps.sql"),
-        ] {
-            tables.push(migrations.prepare_with(table, project.stub(PACKAGE, stub)?)?);
-        }
-        tables.extend(tables_of_the_core);
+        let users = migrations.prepare_missing(&["users"], |_| {
+            project.stub(PACKAGE, "stubs/project/migrations/create_users.sql")
+        })?;
+        let otps = migrations.prepare_missing(&["otps"], |_| {
+            project.stub(PACKAGE, "stubs/create_otps.sql")
+        })?;
 
         Ok(Self {
             project,
             source: format!("src/{domain}"),
             tests: format!("tests/{domain}"),
             files: files_of_the_domain(project, domain)?,
-            tables,
+            tables: users.and(otps).and(tables_of_the_core),
         })
     }
 
     pub(super) fn answer(&self) -> String {
-        let mut answer = format!(
-            "{} and {} are written: your users, their roles and their sign in.\n",
-            self.source, self.tests
-        );
-        answer.extend(self.tables.iter().map(NewMigration::answer));
-
-        answer
+        format!(
+            "{} and {} are written: your users, their roles and their sign in.\n{}",
+            self.source,
+            self.tests,
+            self.tables.answer()
+        )
     }
 
-    /// A half of a domain would stop the next try.
-    pub(super) fn write(&self) -> Result<(), Failure> {
-        self.write_all().or_else(|failure| {
-            self.delete()?;
-            Err(failure)
-        })
-    }
+    pub(super) fn write(self) -> Result<(), Failure> {
+        let mut files = self.files;
+        let mut places = vec![self.source, self.tests];
 
-    fn write_all(&self) -> Result<(), Failure> {
-        let root = Folder::new(&self.project.root);
-
-        for table in &self.tables {
-            table.create()?;
-        }
-        for (name, text) in &self.files {
-            root.write(name, text)?;
+        for table in self.tables.new {
+            places.push(table.file.clone());
+            files.insert(table.file, table.text);
         }
 
-        Ok(())
+        PreparedFiles::write(&self.project.root, &files)?.move_to(&places)
     }
-
-    fn delete(&self) -> Result<(), Failure> {
-        for folder in [&self.source, &self.tests] {
-            match fs::remove_dir_all(self.project.root.join(folder)) {
-                Err(error) if !is_missing(error.kind()) => {
-                    return Err(Failure::during(format!("Cannot delete {folder}"))(error));
-                }
-                _ => {}
-            }
-        }
-
-        self.tables.iter().try_for_each(NewMigration::delete)
-    }
-}
-
-fn is_missing(error: ErrorKind) -> bool {
-    matches!(error, ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
 fn files_of_the_domain(

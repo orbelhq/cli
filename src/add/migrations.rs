@@ -36,11 +36,7 @@ impl<'project> Migrations<'project> {
         self.prepare_with(table, self.project.migration_stub(table)?)
     }
 
-    pub(super) fn prepare_with(
-        &self,
-        table: &str,
-        text: String,
-    ) -> Result<NewMigration<'project>, Failure> {
+    fn prepare_with(&self, table: &str, text: String) -> Result<NewMigration<'project>, Failure> {
         let folder = self.folder();
 
         if Folder::new(&self.project.root).may_lead_outside(&folder) {
@@ -62,12 +58,16 @@ impl<'project> Migrations<'project> {
     pub(super) fn prepare_missing(
         &self,
         tables: &[&str],
-    ) -> Result<Vec<NewMigration<'project>>, Failure> {
-        let mut missing = Vec::new();
+        stub: impl Fn(&str) -> Result<String, Failure>,
+    ) -> Result<MissingTables<'project>, Failure> {
+        let mut missing = MissingTables::default();
 
         for table in tables {
-            if self.file_that_creates(table)?.is_none() {
-                missing.push(self.prepare(table)?);
+            match self.file_that_creates(table)? {
+                Some(file) => missing.kept.push(format!(
+                    "The table {table} is already in {file}, so this file stays as it is.\n"
+                )),
+                None => missing.new.push(self.prepare_with(table, stub(table)?)?),
             }
         }
 
@@ -103,33 +103,43 @@ impl<'project> Migrations<'project> {
     }
 }
 
+/// A file that already creates one of the tables belongs to the person, and stays.
+#[derive(Default)]
+pub(super) struct MissingTables<'project> {
+    kept: Vec<String>,
+    pub(super) new: Vec<NewMigration<'project>>,
+}
+
+impl MissingTables<'_> {
+    pub(super) fn and(mut self, others: Self) -> Self {
+        self.kept.extend(others.kept);
+        self.new.extend(others.new);
+
+        self
+    }
+
+    pub(super) fn answer(&self) -> String {
+        let new = self.new.iter().map(NewMigration::answer);
+
+        self.kept.iter().cloned().chain(new).collect()
+    }
+}
+
 pub(super) struct NewMigration<'project> {
     project: &'project Project,
-    file: String,
-    text: String,
+    pub(super) file: String,
+    pub(super) text: String,
 }
 
 impl NewMigration<'_> {
     pub(super) fn write(&self) -> Result<String, Failure> {
-        self.create()?;
+        Folder::new(&self.project.root).write(&self.file, &self.text)?;
 
         Ok(self.answer())
     }
 
-    pub(super) fn create(&self) -> Result<(), Failure> {
-        Folder::new(&self.project.root).write(&self.file, &self.text)
-    }
-
-    pub(super) fn answer(&self) -> String {
+    fn answer(&self) -> String {
         format!("{} is written. orbel start creates its table.\n", self.file)
-    }
-
-    pub(super) fn delete(&self) -> Result<(), Failure> {
-        if self.project.root.join(&self.file).exists() {
-            return Folder::new(&self.project.root).delete(&self.file);
-        }
-
-        Ok(())
     }
 }
 

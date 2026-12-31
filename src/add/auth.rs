@@ -2,7 +2,7 @@ use std::fs;
 use std::io::ErrorKind;
 
 use super::domain_name::DomainName;
-use super::migrations::Migrations;
+use super::migrations::{Migrations, MissingTables};
 use super::new_users::NewUsers;
 use crate::composer;
 use crate::failure::Failure;
@@ -12,13 +12,13 @@ use crate::project::Project;
 pub(super) const PACKAGE: &str = "orbel/auth";
 /// Each project that signs its users in has this file, and only one domain has it.
 const SIGN_IN_METHODS: &str = "EntryPoints/SignInMethods.php";
-const PACKAGE_TABLES: [&str; 2] = ["users", "otps"];
-const SESSION_TABLES: [&str; 5] = [
+const TABLES_OF_THE_CORE: [&str; 6] = [
     "user_sessions",
     "session_revocations",
     "session_store",
     "pending_sign_ins",
     "mfa_enrollments",
+    "background_jobs",
 ];
 const NEXT_STEPS: &str = "\
 Now start the project, then create the first user. Its temporary password is shown once.
@@ -26,25 +26,44 @@ orbel start
 orbel run CreateUser email=you@example.com role=admin
 ";
 
-/// Composer changes the project, so the refusals come first.
 pub(super) fn add(project: &Project, domain: &DomainName) -> Result<String, Failure> {
-    let migrations = Migrations::new(project);
+    let tables = prepare_the_tables_of_the_core(project, domain)?;
+
+    if project.has_installed(PACKAGE)? {
+        return write(project, domain, tables);
+    }
+    composer::require(project, PACKAGE)?;
+
+    // Composer takes time, and the project can change meanwhile.
+    write(
+        project,
+        domain,
+        prepare_the_tables_of_the_core(project, domain)?,
+    )
+}
+
+/// Every refusal is here, before Composer changes the project.
+fn prepare_the_tables_of_the_core<'project>(
+    project: &'project Project,
+    domain: &DomainName,
+) -> Result<MissingTables<'project>, Failure> {
     refuse_a_second_domain(project)?;
     refuse_existing_folders(project, domain)?;
-    for table in PACKAGE_TABLES.iter().chain(&SESSION_TABLES) {
-        migrations.refuse_existing(table)?;
-    }
-    let mut tables = migrations.prepare_missing(&SESSION_TABLES)?;
-    tables.extend(migrations.prepare_missing(&["background_jobs"])?);
 
-    if !project.has_installed(PACKAGE)? {
-        composer::require(project, PACKAGE)?;
-    }
+    Migrations::new(project)
+        .prepare_missing(&TABLES_OF_THE_CORE, |table| project.migration_stub(table))
+}
 
+fn write(
+    project: &Project,
+    domain: &DomainName,
+    tables: MissingTables<'_>,
+) -> Result<String, Failure> {
     let users = NewUsers::read(project, domain, tables)?;
+    let answer = users.answer() + NEXT_STEPS;
     users.write()?;
 
-    Ok(users.answer() + NEXT_STEPS)
+    Ok(answer)
 }
 
 fn refuse_a_second_domain(project: &Project) -> Result<(), Failure> {
@@ -78,11 +97,17 @@ fn refuse_existing_folders(project: &Project, domain: &DomainName) -> Result<(),
             )));
         }
 
-        if project.root.join(&folder).exists() {
-            return Err(Failure::refused(format!(
-                "{folder} already exists, so nothing was written. Give another name, like: orbel \
-                 add auth --domain Members"
-            )));
+        match fs::metadata(project.root.join(&folder)) {
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(Failure::during(format!("Cannot write {folder}"))(error));
+            }
+            Ok(_) => {
+                return Err(Failure::refused(format!(
+                    "{folder} already exists, so nothing was written. Give another name, like: \
+                     orbel add auth --domain Members"
+                )));
+            }
         }
     }
 

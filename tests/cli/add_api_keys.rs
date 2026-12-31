@@ -89,6 +89,7 @@ fn finishes_what_an_interrupted_run_began() {
     assert_eq!(code, 0);
     assert_eq!(answer.matches("is written.").count(), 1);
     assert!(!answer.contains(".env.example"));
+    assert!(answer.contains(&format!("The table api_keys is already in {first}")));
     assert_eq!(project.read(first), "-- Mine.");
     assert_has_both_tables(&project);
 }
