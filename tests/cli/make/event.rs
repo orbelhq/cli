@@ -151,3 +151,22 @@ fn refuses_when_the_named_aggregate_cannot_be_read() {
     let (code, answer) = make_event(&project, "InvoiceCancelled");
     assert_eq!(code, 0, "{answer}");
 }
+
+#[test]
+fn does_not_count_the_folder_in_the_length_of_a_name() {
+    let project = project_with_invoices();
+    add_aggregate(&project, "InvoicePayment", "/v1/payments");
+    let entity = project.read(ENTITY);
+    fs::remove_file(project.path(ENTITY)).unwrap();
+    project.write(
+        "src/Invoices/Domain/WrittenByTheTeam/Invoice.php",
+        &entity.replace("\\Domain;", "\\Domain\\WrittenByTheTeam;"),
+    );
+
+    let (_, answer) = make_event(&project, "InvoicePaymentReceived");
+
+    assert!(
+        answer.contains("The event needs InvoicePaymentId"),
+        "{answer}"
+    );
+}
