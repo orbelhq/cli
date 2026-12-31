@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tests\{Domain}\Domain;
+
+use PHPUnit\Framework\TestCase;
+
+final class {Refusal}Test extends TestCase
+{
+    public function test{Refusal}Accepts(): void
+    {
+        self::fail('Write this test: the nearest case that {Refusal} accepts.');
+    }
+
+    public function test{Refusal}Rejects(): void
+    {
+        self::fail('Write this test: a case that {Refusal} refuses.');
+    }
+}

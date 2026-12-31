@@ -3,6 +3,7 @@ mod event;
 mod invoices;
 mod query;
 mod refusals;
+mod rule;
 
 use crate::sandbox::{Sandbox, text};
 

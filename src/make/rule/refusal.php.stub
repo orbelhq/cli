@@ -1,0 +1,12 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\{Domain}\Domain\Errors;
+
+use Orbel\Domain\Error\Conflict;
+
+final class {Refusal} extends Conflict
+{
+    protected $message = '{sentence}';
+}
