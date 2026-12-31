@@ -97,7 +97,7 @@ impl Checker<'_> {
             | Origin::Project {
                 domain: "Shared", ..
             } => None,
-            Origin::Project { domain, .. } if domain != self.file.domain => {
+            Origin::Project { .. } if self.is_in_another_domain(name) => {
                 self.check_other_domain(name)
             }
             Origin::Project { layer, .. } => self.check_own_domain(name, layer),
@@ -108,12 +108,8 @@ impl Checker<'_> {
     }
 
     fn check_guard(&self, name: &str) -> Option<Violation> {
-        let is_in_another_domain = matches!(
-            Origin::of(name),
-            Origin::Project { domain, .. } if domain != self.file.domain
-        );
         // Only the guard of another domain has an exception to the rules of the layers.
-        let forbidden = (!is_in_another_domain)
+        let forbidden = (!self.is_in_another_domain(name))
             .then(|| self.check_dependency(name))
             .flatten();
 
@@ -127,12 +123,16 @@ impl Checker<'_> {
     }
 
     fn can_accept(&self, name: &str) -> bool {
-        let is_in_its_domain = matches!(
-            Origin::of(name),
-            Origin::Project { domain, .. } if domain == self.file.domain
-        );
+        self.file.layer == Layer::EntryPoints
+            && !self.is_in_another_domain(name)
+            && self.classes.is_callers(name)
+    }
 
-        self.file.layer == Layer::EntryPoints && is_in_its_domain && self.classes.is_callers(name)
+    fn is_in_another_domain(&self, name: &str) -> bool {
+        matches!(
+            Origin::of(name),
+            Origin::Project { domain, .. } if domain != self.file.domain
+        )
     }
 
     fn check_own_domain(&self, name: &str, layer: Option<Layer>) -> Option<Violation> {

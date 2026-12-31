@@ -1,4 +1,4 @@
-use crate::check::shop::{ROUTES, assert_accepted, check, routes, shop};
+use crate::check::shop::{ACTION, ROUTES, action, assert_accepted, check, routes, shop};
 use crate::sandbox::Sandbox;
 
 const IMPORT: &str = "use App\\Orders\\Infrastructure\\BadgeCallers;";
@@ -69,4 +69,16 @@ fn refuses_every_other_use_of_the_callers_in_a_route() {
 
         assert!(check(&shop).contains("(S3)"), "{code}");
     }
+}
+
+#[test]
+fn refuses_to_accept_the_callers_outside_a_route() {
+    let shop = shop_with_callers("Orders", "implements Callers");
+    shop.write(
+        ACTION,
+        &action(IMPORT, "$route->accepts(BadgeCallers::class);"),
+    );
+
+    let refusals = check(&shop);
+    assert_eq!(refusals.matches("(S3)").count(), 1, "{refusals}");
 }

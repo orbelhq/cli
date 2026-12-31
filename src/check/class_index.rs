@@ -75,7 +75,7 @@ impl<'code> ClassIndex<'code> {
 
     /// What recognizes who calls, in the way of the project.
     pub(crate) fn is_callers(&self, name: &str) -> bool {
-        is_in(Layer::Infrastructure, name) && self.descends_from(name, "\\Http\\Server\\Callers")
+        self.descends_from(name, "\\Http\\Server\\Callers")
     }
 
     pub(crate) fn is_guard(&self, name: &str) -> bool {
