@@ -1,0 +1,11 @@
+  mysql:
+    <<: *service
+    image: mysql:8.4
+    env_file: [{path: mysql.env, format: raw}]
+    volumes: ["mysql:/var/lib/mysql"]
+    configs: [{source: accounts, target: /docker-entrypoint-initdb.d/accounts.sh}]
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"]
+      interval: 10s
+      start_period: 2m
+      start_interval: 1s

@@ -102,6 +102,26 @@ impl Service {
         }
     }
 
+    /// The database has an account for each program, so its address is not here.
+    pub(super) fn setting_on_a_server(self) -> Option<Setting> {
+        let address = match self {
+            Self::Postgresql | Self::Mysql => return None,
+            Self::Redis => "redis://redis:6379",
+            Self::Memcached => "memcached://memcached:11211",
+        };
+
+        Some(Setting::new(self.setting_name(), address))
+    }
+
+    pub(super) fn definition_on_a_server(self) -> &'static str {
+        match self {
+            Self::Postgresql => include_str!("production/files/postgresql.yaml"),
+            Self::Mysql => include_str!("production/files/mysql.yaml"),
+            Self::Redis => include_str!("production/files/redis.yaml"),
+            Self::Memcached => include_str!("production/files/memcached.yaml"),
+        }
+    }
+
     pub(super) fn definition(self, port: u16) -> String {
         let template = match self {
             Self::Postgresql => include_str!("postgresql.yaml"),

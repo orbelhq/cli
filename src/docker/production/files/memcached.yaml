@@ -1,0 +1,8 @@
+  memcached:
+    <<: *service
+    image: memcached:1-alpine
+    healthcheck:
+      test: ["CMD-SHELL", "printf 'version\\nquit\\n' | nc 127.0.0.1 11211 | grep -q VERSION"]
+      interval: 10s
+      start_period: 1m
+      start_interval: 1s

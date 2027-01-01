@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::fs::{DirBuilder, Permissions};
+use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::{fs, io, process};
 
@@ -20,7 +22,8 @@ impl<'project> PreparedFiles<'project> {
         files: &BTreeMap<String, String>,
     ) -> Result<Self, Failure> {
         let folder = root.join(format!(".orbel-{}", process::id()));
-        fs::create_dir(&folder).map_err(Failure::during(format!(
+        let private = DirBuilder::new().mode(0o700).create(&folder);
+        private.map_err(Failure::during(format!(
             "Cannot write {}",
             folder.display()
         )))?;
@@ -33,6 +36,18 @@ impl<'project> PreparedFiles<'project> {
         match written {
             Ok(()) => Ok(prepared),
             Err(failure) => Err(prepared.delete_after(failure)),
+        }
+    }
+
+    /// Only the account of the person reads these files.
+    pub(crate) fn keep_secret(self, names: &[&str]) -> Result<Self, Failure> {
+        let secret = names.iter().try_for_each(|name| {
+            fs::set_permissions(self.folder.join(name), Permissions::from_mode(0o600))
+        });
+
+        match secret.map_err(Failure::during("Cannot protect the new files")) {
+            Ok(()) => Ok(self),
+            Err(failure) => Err(self.delete_after(failure)),
         }
     }
 

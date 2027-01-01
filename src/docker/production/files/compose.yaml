@@ -1,0 +1,90 @@
+# Written by orbel docker, for your server. This file belongs to you now.
+name: {name}
+
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: local
+
+x-program: &program
+  <<: *service
+  # After each change of your code: docker compose build
+  image: {name}
+  build:
+    context: ..
+    dockerfile: deploy/Dockerfile
+  depends_on:
+{dependencies}
+services:
+  https:
+    <<: *service
+    image: caddy:2-alpine
+    # Write the address of your API here. Its certificate comes by itself.
+    environment: {API_ADDRESS: api.example.com}
+    configs: [{source: https, target: /etc/caddy/Caddyfile}]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes: ["https:/data"]
+
+  api:
+    <<: *program
+    command: serve
+    env_file: [{path: api.env, format: raw}]
+    volumes: ["files:/app/data"]
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health/ready"]
+      interval: 10s
+      start_period: 1m
+      start_interval: 1s
+
+  worker:
+    <<: *program
+    command: worker
+    env_file: [{path: api.env, format: raw}]
+    volumes: ["files:/app/data"]
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:9465/health/ready"]
+      interval: 10s
+      start_period: 1m
+      start_interval: 1s
+
+  # It waits for you: docker compose run --rm migrate
+  migrate:
+    <<: *program
+    profiles: ["migrate"]
+    command: migrate
+    env_file: [{path: api.env, format: raw}, {path: migrate.env, format: raw}]
+
+  backup:
+    <<: *program
+    command: backup --daily
+    env_file: [{path: api.env, format: raw}, {path: backup.env, format: raw}]
+    volumes: ["backups:/app/backups"]
+
+{services}
+volumes:
+  https:
+  files:
+  backups:
+{volumes}
+
+configs:
+  # A caller waits while a new version takes the place of the old one.
+  # After a change here: docker compose up --detach --force-recreate https
+  https:
+    content: |
+      {$$API_ADDRESS} {
+        reverse_proxy api:8000 {
+          lb_try_duration 45s
+        }
+      }
+
+  # The program uses the account api, which never changes a table. migrate and backup use app.
+  accounts:
+    content: |
+{accounts}
+# When your server has IPv6, remove the # below. Without it, all its callers in IPv6 count as one.
+#networks:
+#  default:
+#    enable_ipv6: true

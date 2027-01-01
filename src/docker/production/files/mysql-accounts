@@ -1,0 +1,6 @@
+      docker_process_sql <<SQL
+      CREATE USER 'app'@'%' IDENTIFIED BY '$$APP_PASSWORD';
+      CREATE USER 'api'@'%' IDENTIFIED BY '$$API_PASSWORD';
+      GRANT ALL ON app.* TO 'app'@'%';
+      GRANT SELECT, INSERT, UPDATE, DELETE ON app.* TO 'api'@'%';
+      SQL

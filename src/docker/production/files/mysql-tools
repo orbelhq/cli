@@ -1,0 +1,2 @@
+COPY --from=mysql:8.4 /usr/bin/mysql /usr/bin/mysqldump /usr/local/bin/
+COPY --from=mysql:8.4 /usr/lib64/libncurses.so.6 /usr/local/lib/

@@ -1,6 +1,7 @@
 pub(crate) mod compose;
 pub(crate) mod compose_file;
 mod free_port;
+mod production;
 mod project_name;
 mod removal;
 pub(crate) mod service;
@@ -24,6 +25,7 @@ pub(crate) const LOG_FILE: &str = ".orbel/docker.log";
 const USAGE: &str = "\
 Write one of these lines:
 orbel docker init --with postgresql,redis
+orbel docker init --production
 orbel docker add postgresql
 orbel docker remove postgresql
 orbel docker shell postgresql";
@@ -39,6 +41,7 @@ pub(crate) fn run(project: &Project, arguments: &[OsString]) -> Result<(), Failu
     match *words {
         ["init"] => print(&init(root, &[])?),
         ["init", "--with", names] => print(&init(root, &parse_list(names)?)?),
+        ["init", "--production"] => print(&production::init(root, &used_services(root)?)?),
         ["add", name] => print(&add(root, Service::parse(name)?)?),
         ["remove", name] => removal::ask_then_remove(root, Service::parse(name)?),
         ["remove", name, "--yes"] | ["remove", "--yes", name] => {
