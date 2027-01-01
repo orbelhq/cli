@@ -15,7 +15,9 @@ fn approved(routes: &Value) -> Sandbox {
 fn changes(project: &Sandbox) -> String {
     let output = approve(project, &[]).output;
 
-    output.trim_start_matches("layers: OK\n\n").to_owned()
+    output
+        .trim_start_matches("layers: OK\nknown vulnerabilities: none\n\n")
+        .to_owned()
 }
 
 #[test]

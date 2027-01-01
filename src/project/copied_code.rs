@@ -36,6 +36,27 @@ impl CopiedCode {
         Ok(Self { copies })
     }
 
+    pub(crate) fn copies(&self) -> Result<Vec<Copy>, Failure> {
+        self.copies
+            .iter()
+            .map(|(folder, copy)| {
+                Copy::read(folder, copy).ok_or_else(|| {
+                    Failure::refused(format!(
+                        "{FILE} does not say which package and which version {folder} comes from."
+                    ))
+                })
+            })
+            .collect()
+    }
+
+    /// With `--copy`, the code of the package itself is in the project.
+    pub(crate) fn holds_the_package(&self, package: &str) -> bool {
+        self.copies.iter().any(|(folder, copy)| {
+            folder.starts_with(PACKAGES)
+                && copy.get("package").and_then(Value::as_str) == Some(package)
+        })
+    }
+
     pub(crate) fn names(&self, folder: &str) -> bool {
         self.copies.contains_key(folder)
     }
@@ -50,17 +71,45 @@ impl CopiedCode {
     }
 }
 
+pub(crate) struct Copy {
+    pub(crate) folder: String,
+    pub(crate) origin: Origin,
+    /// The advisories that the person corrected here.
+    pub(crate) corrected: Vec<String>,
+}
+
+impl Copy {
+    fn read(folder: &str, copy: &Value) -> Option<Self> {
+        let text = |value: &Value| value.as_str().map(str::to_owned);
+        let corrected = copy
+            .get("corrected")
+            .map_or(Some(Vec::new()), |advisories| {
+                advisories.as_array()?.iter().map(text).collect()
+            })?;
+
+        Some(Self {
+            folder: folder.to_owned(),
+            origin: Origin {
+                package: text(copy.get("package")?)?,
+                version: text(copy.get("version")?)?,
+            },
+            corrected,
+        })
+    }
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Origin {
-    pub(crate) package: &'static str,
+    pub(crate) package: String,
     pub(crate) version: String,
 }
 
 impl Origin {
-    pub(crate) fn of(package: &'static str, project: &Project) -> Result<Self, Failure> {
+    pub(crate) fn of(package: &str, project: &Project) -> Result<Self, Failure> {
         let version = project.installed_version(package)?;
 
         Ok(Self {
-            package,
+            package: package.to_owned(),
             version: version.trim_start_matches('v').to_owned(),
         })
     }

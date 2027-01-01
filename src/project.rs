@@ -19,6 +19,7 @@ use crate::failure::Failure;
 use crate::settings::Settings;
 
 pub(crate) const KERNEL: &str = "orbel/framework";
+pub(crate) const ORBEL: &str = "orbel/";
 
 #[derive(Clone)]
 pub(crate) struct Project {
@@ -65,8 +66,12 @@ impl Project {
             .ok_or_else(not_installed)
     }
 
+    pub(crate) fn versions_in_the_lock(&self) -> Result<BTreeMap<String, String>, Failure> {
+        versions_in(&self.root.join("composer.lock"))
+    }
+
     fn version_in_the_lock(&self) -> Result<String, Failure> {
-        versions_in(&self.root.join("composer.lock"))?
+        self.versions_in_the_lock()?
             .remove(KERNEL)
             .ok_or_else(not_installed)
     }
@@ -148,10 +153,11 @@ fn versions_in(list: &Path) -> Result<BTreeMap<String, String>, Failure> {
     }
 
     let list = read(list)?;
-    let packages = list.get("packages").and_then(Value::as_array);
+    let packages = ["packages", "packages-dev"]
+        .into_iter()
+        .filter_map(|name| list.get(name).and_then(Value::as_array));
 
     Ok(packages
-        .into_iter()
         .flatten()
         .filter_map(|package| {
             let name = string_field(package, "name")?;

@@ -54,11 +54,14 @@ fn refusals(messages: &[&str]) -> String {
 #[test]
 fn the_approved_version_is_compatible_with_itself() {
     let project = project(&json!([address("GET", "/v1/orders", &json!({}))]));
-    assert_eq!(check(&project), "layers: OK\n");
+    assert_eq!(check(&project), "layers: OK\nknown vulnerabilities: none\n");
 
     approve(&project, &["--yes"]);
 
-    assert_eq!(check(&project), "layers: OK\ncompatibility: OK\n");
+    assert_eq!(
+        check(&project),
+        "layers: OK\nknown vulnerabilities: none\ncompatibility: OK\n"
+    );
 }
 
 #[test]

@@ -17,6 +17,11 @@ esac
 exec sh "$@"
 "#;
 
+/// A fake `composer`, which knows no vulnerability.
+const FAKE_COMPOSER: &str = r#"#!/bin/sh
+echo '{"advisories": []}'
+"#;
+
 pub(crate) struct Sandbox {
     pub(crate) root: PathBuf,
 }
@@ -38,6 +43,7 @@ impl Sandbox {
         sandbox.write("vendor/orbel/framework/bin/console.php", script);
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
         sandbox.write_program("vendor/bin/frankenphp", FAKE_FRANKENPHP);
+        sandbox.write_program("vendor/bin/composer", FAKE_COMPOSER);
 
         sandbox
     }

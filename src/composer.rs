@@ -1,11 +1,11 @@
 use std::io::{self, ErrorKind};
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use crate::failure::Failure;
 use crate::project::Project;
-use crate::watchdog;
+use crate::watchdog::{self, Program, answer};
 
 const TIME_TO_STOP: Duration = Duration::from_secs(10);
 
@@ -30,16 +30,33 @@ pub(crate) fn run(
     words: &[&str],
     is_interrupted: impl Fn() -> bool,
 ) -> Result<bool, Failure> {
-    let mut composer = Command::new("composer");
-    composer.args(words).current_dir(folder);
-    let composer = watchdog::Program {
-        command: composer,
-        time_to_stop: TIME_TO_STOP,
-        failure: start_failure,
-    };
-    let status = watchdog::run(composer, is_interrupted)?;
+    let status = watchdog::run(composer(folder, words), is_interrupted)?;
 
     Ok(status.is_some_and(|status| status.success()))
+}
+
+/// What Composer answers for this command. Its exit code says nothing here: the same one means
+/// that a package is vulnerable, and that Composer failed.
+pub(crate) fn answer(folder: &Path, words: &[&str]) -> Result<Option<String>, Failure> {
+    let mut composer = composer(folder, words);
+    composer.command.stderr(Stdio::null());
+
+    Ok(answer::read(composer, || false)?.map(|answer| answer.text))
+}
+
+fn composer(folder: &Path, words: &[&str]) -> Program {
+    let mut command = Command::new("composer");
+    command
+        .args(words)
+        .current_dir(folder)
+        // With it, Composer would leave the files of this folder for others.
+        .env_remove("COMPOSER");
+
+    Program {
+        command,
+        time_to_stop: TIME_TO_STOP,
+        failure: start_failure,
+    }
 }
 
 fn start_failure(error: &io::Error) -> Failure {
