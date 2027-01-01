@@ -62,19 +62,29 @@ fn says_where_to_find_composer() {
     );
 }
 
-#[test]
-fn leaves_a_composer_that_nobody_can_run() {
+fn updates_from(folder: &str, path: &str) {
     let project = Sandbox::with_program("4.0.0", "");
-    project.write("first/composer", "");
-    project.write_program("second/composer", "#!/bin/sh\necho 'the good one'\n");
+    project.write("src/first/composer", "");
+    project.write_program("src/second/composer", "#!/bin/sh\necho 'the good one'\n");
 
     let output = project
         .orbel(&["update"])
-        .env("PATH", "first:second:/usr/bin:/bin")
+        .current_dir(project.path(folder))
+        .env("PATH", path)
         .output()
         .unwrap();
 
     assert!(text(&output.stdout).contains("the good one"), "{output:?}");
+}
+
+#[test]
+fn leaves_a_composer_that_nobody_can_run() {
+    updates_from(".", "src/first:src/second:/usr/bin:/bin");
+}
+
+#[test]
+fn finds_composer_from_a_folder_inside_the_project() {
+    updates_from("src", "second:/usr/bin:/bin");
 }
 
 #[test]

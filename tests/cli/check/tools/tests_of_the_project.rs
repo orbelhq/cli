@@ -41,8 +41,9 @@ fn a_test_can_write_bytes_that_are_no_text() {
 }
 
 #[test]
-fn a_test_that_changes_the_terminal_goes_on() {
-    let output = check_with_tests("sh -c 'kill -TTOU $$; echo \"still here\"' &\nsleep 1");
+fn a_test_that_reads_or_changes_the_terminal_goes_on() {
+    let output =
+        check_with_tests("sh -c 'kill -TTOU $$; kill -TTIN $$; echo \"still here\"' &\nsleep 1");
 
     assert!(text(&output.stdout).contains("still here\n"));
 }
