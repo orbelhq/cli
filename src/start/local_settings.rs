@@ -12,6 +12,7 @@ use crate::settings::{Settings, parse_setting, value_of, with_setting};
 
 const KEYS: [&str; 3] = ["AUTH_KEY", "ENCRYPTION_KEY", "WEBHOOK_SENDING_KEY"];
 const ENVIRONMENT: &str = "ENVIRONMENT";
+const DOCUMENTATION: &str = "OPENAPI";
 
 pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Failure> {
     let file = project.root.join(".env");
@@ -45,7 +46,11 @@ pub(super) fn prepare(project: &Project, log: &StartLog) -> Result<Settings, Fai
 }
 
 fn new_env_file(example: &str, keys: &[(&str, String)]) -> String {
-    let text = with_setting(example, ENVIRONMENT, "local");
+    let mut text = with_setting(example, ENVIRONMENT, "local");
+
+    if value_of(&text, DOCUMENTATION).is_none_or(str::is_empty) {
+        text = with_setting(&text, DOCUMENTATION, "public");
+    }
 
     keys.iter()
         .fold(text, |text, (name, key)| with_setting(&text, name, key))
@@ -134,7 +139,7 @@ mod tests {
         assert_eq!(
             new_env_file(EXAMPLE, &keys("key")),
             "# Your machine.\nENVIRONMENT=local\nPORT=8000\nAUTH_KEY=key\n# REDIS_URL=\n\
-             ENCRYPTION_KEY=key\nWEBHOOK_SENDING_KEY=key\n"
+             OPENAPI=public\nENCRYPTION_KEY=key\nWEBHOOK_SENDING_KEY=key\n"
         );
     }
 
@@ -142,8 +147,21 @@ mod tests {
     fn a_project_without_example_gets_what_a_machine_needs() {
         assert_eq!(
             new_env_file("", &keys("key")),
-            "ENVIRONMENT=local\nAUTH_KEY=key\nENCRYPTION_KEY=key\nWEBHOOK_SENDING_KEY=key\n"
+            "ENVIRONMENT=local\nOPENAPI=public\nAUTH_KEY=key\nENCRYPTION_KEY=key\n\
+             WEBHOOK_SENDING_KEY=key\n"
         );
+    }
+
+    #[test]
+    fn the_documentation_stays_closed_when_the_example_closes_it() {
+        let text = new_env_file("OPENAPI=off\n", &keys("key"));
+
+        assert!(text.starts_with("OPENAPI=off\nENVIRONMENT=local\nAUTH_KEY"));
+    }
+
+    #[test]
+    fn an_empty_line_of_the_example_opens_the_documentation() {
+        assert!(new_env_file("OPENAPI=\n", &keys("key")).starts_with("OPENAPI=public\n"));
     }
 
     #[test]
