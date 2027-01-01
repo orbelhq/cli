@@ -6,7 +6,6 @@ mod log_line;
 mod next_step;
 mod ports;
 mod process_group;
-mod public_address;
 mod server_check;
 mod snapshot;
 mod start_log;
@@ -203,7 +202,10 @@ impl StartCommand<'_> {
     fn command(&self, name: &str) -> Result<Command, Failure> {
         let mut command = program::kernel_command(self.project, &[name.into()])?;
         command.envs(self.ports.iter().flat_map(Ports::environment_variables));
-        command.envs(public_address::missing(self.project, self.api_port())?);
+        command.envs(program::public_address::missing(
+            self.project,
+            self.api_port(),
+        )?);
 
         Ok(command)
     }

@@ -58,8 +58,9 @@ fn empty_address() -> Setting {
 
 pub(super) fn answer_about_the_address() -> String {
     format!(
-        "{ADDRESS} is in {EXAMPLE}, without a value: on your machine, orbel start gives it. On a \
-         server, write the address of your API, like https://api.example.com.\n"
+        "{ADDRESS} is in {EXAMPLE}, without a value: on your machine, orbel gives it. \
+         In the settings of your server, write the address of your API, like \
+         https://api.example.com.\n"
     )
 }
 

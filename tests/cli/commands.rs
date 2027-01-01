@@ -1,5 +1,6 @@
 use std::fs;
 
+use crate::add_mcp::install;
 use crate::sandbox::{Sandbox, text};
 
 const SHOWS_WHAT_IT_RECEIVES: &str =
@@ -22,6 +23,23 @@ fn the_program_receives_the_arguments_and_the_settings() {
     );
     assert_eq!(text(&output.stderr), "wrong\n");
     assert_eq!(output.status.code(), Some(3));
+}
+
+#[test]
+fn a_command_runs_before_the_person_writes_the_address_for_an_ai() {
+    let project = Sandbox::with_program("4.0.0", "echo \"$PUBLIC_URL\"");
+    install(&project, &["jwt", "mcp"]);
+    project.write(".env", "PUBLIC_URL=\n");
+
+    for (given, expected) in [
+        ("", "http://localhost:8000\n"),
+        ("https://tunnel.example.com", "https://tunnel.example.com\n"),
+    ] {
+        let mut jobs = project.orbel(&["jobs"]);
+        let output = jobs.env("PUBLIC_URL", given).output().unwrap();
+
+        assert_eq!(text(&output.stdout), expected);
+    }
 }
 
 #[test]

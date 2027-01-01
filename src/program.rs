@@ -1,3 +1,5 @@
+pub(crate) mod public_address;
+
 use std::ffi::OsString;
 use std::io::{self, ErrorKind};
 use std::os::unix::process::CommandExt;
@@ -8,6 +10,8 @@ use crate::failure::Failure;
 use crate::project::{KERNEL, Project};
 
 const FRANKENPHP: &str = "frankenphp";
+/// Only `orbel start` answers callers, and it gives the real one.
+const USUAL_PORT: u16 = 8000;
 /// `PHPUnit` gives an isolated test only the values that differ from `php.ini`, so this one is not
 /// the usual 1: without any option, `frankenphp` shows its help instead of running the test.
 const APCU_IN_A_TERMINAL: &str = "-dapc.enable_cli=2";
@@ -23,7 +27,8 @@ pub(crate) fn kernel_command(
     command
         .arg(format!("vendor/{KERNEL}/bin/console.php"))
         .args(arguments)
-        .envs(project.settings()?.missing_from_the_environment());
+        .envs(project.settings()?.missing_from_the_environment())
+        .envs(public_address::missing(project, USUAL_PORT)?);
 
     Ok(command)
 }
