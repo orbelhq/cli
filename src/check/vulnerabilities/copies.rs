@@ -4,6 +4,7 @@ use serde_json::json;
 
 use super::{Advisory, Found, audit};
 use crate::check::violation::{Diagnostic, Violation};
+use crate::composer;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
@@ -16,8 +17,9 @@ pub(super) fn search(project: &Project, copies: &[Copy]) -> Result<Found, Failur
     for (origin, copies) in by_origin(copies) {
         let folder = lock_file_of(project, origin)?;
         let Some(list) = audit(&project.root.join(&folder))? else {
-            found.command_without_a_list =
-                Some(format!("composer audit --locked --working-dir={folder}"));
+            found.command_without_a_list = Some(composer::command_line(&format!(
+                "audit --locked --working-dir={folder}"
+            )));
             continue;
         };
         found.ignored += list.ignored;

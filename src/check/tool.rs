@@ -1,6 +1,7 @@
 use std::process::Stdio;
 use std::time::Duration;
 
+use crate::composer;
 use crate::failure::Failure;
 use crate::program;
 use crate::project::Project;
@@ -49,7 +50,8 @@ impl Tool {
 
         if !project.root.join("vendor/bin").join(program).is_file() {
             return Err(Failure::refused(format!(
-                "{name} is missing in this project. Run: composer require --dev {packages}"
+                "{name} is missing in this project. Run: {}",
+                composer::command_line(&format!("require --dev {packages}"))
             )));
         }
         if !project.root.join(settings).is_file() {

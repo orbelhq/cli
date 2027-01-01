@@ -49,6 +49,19 @@ pub(crate) fn phpunit(project: &Project, arguments: &[OsString]) -> Command {
     command
 }
 
+/// Tests that write to the terminal, or change it, go on even when it belongs to another group.
+pub(crate) fn tests_in_a_group(project: &Project) -> Command {
+    let tests = phpunit(project, &[]);
+    let mut command = Command::new("sh");
+    command
+        .args(["-c", "trap '' TTOU TTIN; exec \"$@\"", "sh"])
+        .arg(tests.get_program())
+        .args(tests.get_args())
+        .current_dir(&project.root);
+
+    command
+}
+
 /// A tool that Composer installed for this project, with the same PHP as its server.
 pub(crate) fn tool(project: &Project, name: &str, words: &[&str]) -> Command {
     let mut command = php(project);
@@ -70,6 +83,19 @@ pub(crate) fn script(path: &Path) -> Command {
     command.arg(path);
 
     command
+}
+
+/// What the person types to run it.
+pub(crate) fn script_line(path: &Path) -> String {
+    let path = path.display().to_string();
+    let is_plain = |letter: char| letter.is_alphanumeric() || "/._-".contains(letter);
+    let path = if path.chars().all(is_plain) {
+        path
+    } else {
+        format!("'{}'", path.replace('\'', r"'\''"))
+    };
+
+    format!("{FRANKENPHP} php-cli {path}")
 }
 
 fn php_cli() -> Command {

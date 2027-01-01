@@ -41,6 +41,13 @@ fn a_test_can_write_bytes_that_are_no_text() {
 }
 
 #[test]
+fn a_test_that_changes_the_terminal_goes_on() {
+    let output = check_with_tests("sh -c 'kill -TTOU $$; echo \"still here\"' &\nsleep 1");
+
+    assert!(text(&output.stdout).contains("still here\n"));
+}
+
+#[test]
 fn the_tests_never_receive_the_settings_of_the_project() {
     let project = project();
     project.write(".env", "DATABASE_URL=sqlite:data/real.db\n");

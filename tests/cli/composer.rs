@@ -4,6 +4,7 @@ use crate::sandbox::{Sandbox, text};
 
 /// It notes what it runs, then gives it to the fake one.
 const FRANKENPHP: &str = "#!/bin/sh\necho \"$*\" >> log\nexec vendor/bin/fake \"$@\"\n";
+const ORDER: &str = "<?php namespace App\\Orders\\Domain; final class Order {}";
 
 fn programs_that_php_ran(composer: &str) -> String {
     let project = Sandbox::with_program("4.0.0", "");
@@ -14,10 +15,7 @@ fn programs_that_php_ran(composer: &str) -> String {
     .unwrap();
     project.write_program("vendor/bin/frankenphp", FRANKENPHP);
     project.write_program("vendor/bin/composer", composer);
-    project.write(
-        "src/Orders/Domain/Order.php",
-        "<?php namespace App\\Orders\\Domain; final class Order {}",
-    );
+    project.write("src/Orders/Domain/Order.php", ORDER);
 
     let output = project.orbel(&["check"]).output().unwrap();
 
@@ -61,5 +59,51 @@ fn says_where_to_find_composer() {
     assert_eq!(
         text(&output.stderr),
         "Composer is missing. Install it from https://getcomposer.org/download/, then try again.\n"
+    );
+}
+
+#[test]
+fn leaves_a_composer_that_nobody_can_run() {
+    let project = Sandbox::with_program("4.0.0", "");
+    project.write("first/composer", "");
+    project.write_program("second/composer", "#!/bin/sh\necho 'the good one'\n");
+
+    let output = project
+        .orbel(&["update"])
+        .env("PATH", "first:second:/usr/bin:/bin")
+        .output()
+        .unwrap();
+
+    assert!(text(&output.stdout).contains("the good one"), "{output:?}");
+}
+
+#[test]
+fn advises_a_composer_that_runs_with_the_php_of_the_server() {
+    let project = Sandbox::with_program("4.0.0", "");
+    project.write_program("docs/my tools/composer", "#!/usr/bin/env php\n");
+    project.write("src/Orders/Domain/Order.php", ORDER);
+    fs::remove_file(project.path("vendor/bin/phpunit")).unwrap();
+    let folder = project.path("docs/my tools");
+
+    let output = project
+        .orbel(&["check"])
+        .env(
+            "PATH",
+            format!(
+                "{}:{}:/usr/bin:/bin",
+                folder.display(),
+                project.path("vendor/bin").display()
+            ),
+        )
+        .output()
+        .unwrap();
+
+    assert_eq!(
+        text(&output.stderr),
+        format!(
+            "PHPUnit is missing in this project. Run: frankenphp php-cli '{}/composer' require \
+             --dev phpunit/phpunit\n",
+            folder.display()
+        )
     );
 }

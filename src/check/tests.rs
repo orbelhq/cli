@@ -20,7 +20,7 @@ pub(super) fn run(project: &Project) -> Result<(), Failure> {
     PHP_UNIT.require(project)?;
     let begin = Instant::now();
     let tests = Program {
-        command: program::phpunit(project, &[]),
+        command: program::tests_in_a_group(project),
         time_to_stop: Duration::ZERO,
         failure: program::start_failure,
     };
