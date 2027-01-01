@@ -8,14 +8,16 @@ use options::Options;
 use service::{Audience, Issuer};
 
 use super::auth;
+use super::mcp;
 use super::setting_files::{EXAMPLE, SettingFiles, added};
 use crate::composer;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::folder::prepared_files::PreparedFiles;
 use crate::project::{Project, domains};
+use crate::settings::Setting;
 
-const PACKAGE: &str = "orbel/jwt";
+pub(super) const PACKAGE: &str = "orbel/jwt";
 pub(crate) const FILE: &str = "EntryPoints/OutsideAccounts.php";
 /// The package gives a value to this name in the tests of a project.
 const ADDRESS: &str = "COMPANY_LOGIN_URL";
@@ -76,7 +78,7 @@ fn file_for(audience: &Audience) -> String {
     )
 }
 
-/// Answers what it did of the address, which can already be in the example.
+/// Answers what it did of the addresses, which can already be in the example.
 fn write(
     project: &Project,
     issuer: &Issuer,
@@ -86,18 +88,27 @@ fn write(
     settings.refuse_another_value(ADDRESS, issuer.as_str())?;
     let new: Vec<_> = files.keys().cloned().collect();
 
-    if settings.example_says(ADDRESS) {
+    let of_the_service =
+        (!settings.example_says(ADDRESS)).then(|| Setting::new(ADDRESS, issuer.as_str()));
+    let of_the_api = mcp::missing_address_for_jwt(project, &settings)?;
+
+    if of_the_service.is_none() && of_the_api.is_none() {
         PreparedFiles::write(&project.root, &files)?.move_to_new(&new)?;
 
         return Ok(String::new());
     }
     files.insert(
         EXAMPLE.to_owned(),
-        settings.example_with(ADDRESS, issuer.as_str()),
+        settings.example_with(of_the_service.iter().chain(&of_the_api)),
     );
     PreparedFiles::write(&project.root, &files)?.move_to(&new, &[EXAMPLE])?;
 
-    Ok(added(ADDRESS, issuer.as_str()))
+    let answers = [
+        of_the_service.as_ref().map(added),
+        of_the_api.as_ref().map(mcp::answer_about),
+    ];
+
+    Ok(answers.into_iter().flatten().collect())
 }
 
 /// A project accepts the accounts of one service, or has its own.

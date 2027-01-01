@@ -24,6 +24,15 @@ fn shows_what_limits_an_address() {
 }
 
 #[test]
+fn shows_what_an_ai_can_use() {
+    assert_limit(
+        &json!({"tool": "Places an order\n    for the person."}),
+        "an AI can use it: Places an order for the person.",
+    );
+    assert_eq!(lines_of_an_address(&json!({"tool": null})), "signed in");
+}
+
+#[test]
 fn an_address_with_another_answer_is_never_closed_by_its_feature() {
     let feature = "instant-refund";
 

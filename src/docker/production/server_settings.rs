@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use super::database::Database;
+use crate::add::mcp;
 use crate::docker::service::Service;
 use crate::failure::Failure;
 use crate::folder::Folder;
@@ -41,6 +42,7 @@ impl ServerSettings {
             Setting::new("TRUSTED_PROXIES", PRIVATE_NETWORKS),
         ]
         .into_iter()
+        .chain(public_address(&example))
         .chain(
             used.iter()
                 .filter_map(|service| service.setting_on_a_server()),
@@ -94,6 +96,13 @@ fn private_hosts(example: &str, database: Database) -> Setting {
         .collect();
 
     Setting::new(PRIVATE_HOSTS, hosts.join(","))
+}
+
+/// The one of a machine would send an AI to the wrong place, without an error.
+fn public_address(example: &str) -> Option<Setting> {
+    value_of(example, mcp::ADDRESS)
+        .filter(|address| address.starts_with("http://"))
+        .map(|_| Setting::new(mcp::ADDRESS, "https://api.example.com"))
 }
 
 fn new_password() -> Result<String, Failure> {

@@ -21,8 +21,13 @@ impl Groups {
 
     pub(super) fn add_addresses(&mut self, addresses: &[Address]) {
         for address in addresses {
+            let tool = address
+                .tool
+                .iter()
+                .map(|sentence| format!("  - an AI can use it: {}", on_one_line(sentence)));
+
             self.lines_of(address.domain.as_deref())
-                .extend(address.lines());
+                .extend(address.lines().into_iter().chain(tool));
         }
     }
 
@@ -90,11 +95,13 @@ fn describe(refusal: &Refusal) -> String {
     }
 
     match sentence {
-        Some(sentence) => {
-            let lines: Vec<&str> = sentence.lines().map(str::trim).collect();
-
-            format!("- refuses: {} ({code})", lines.join(" "))
-        }
+        Some(sentence) => format!("- refuses: {} ({code})", on_one_line(sentence)),
         None => format!("- refuses: {code}"),
     }
+}
+
+fn on_one_line(sentence: &str) -> String {
+    let lines: Vec<&str> = sentence.lines().map(str::trim).collect();
+
+    lines.join(" ")
 }

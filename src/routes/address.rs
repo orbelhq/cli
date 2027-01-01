@@ -16,6 +16,8 @@ pub(crate) struct Address {
     pub(crate) name: String,
     pub(crate) access: Fact,
     pub(crate) limits: Vec<Fact>,
+    /// No part of what a person approves: it gives no new right.
+    pub(super) tool: Option<String>,
     /// The full names behind the short ones.
     pub(crate) classes: BTreeSet<String>,
 }
@@ -45,6 +47,7 @@ pub(crate) fn addresses_of(api: &Api) -> Vec<Address> {
                 .map(Fact::without_class)
                 .chain(facts_of(route))
                 .collect(),
+            tool: route.tool.clone(),
             classes: route.classes().cloned().collect(),
         })
         .collect()

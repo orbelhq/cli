@@ -2,6 +2,7 @@ use super::setting_files::{EXAMPLE, SettingFiles, already_says};
 use crate::failure::Failure;
 use crate::project::Project;
 use crate::project::migrations::Migrations;
+use crate::settings::Setting;
 
 const PREFIX: &str = "API_KEY_PREFIX";
 const TABLES: [&str; 2] = ["api_keys", "signature_nonces"];
@@ -33,7 +34,7 @@ pub(super) fn turn_on(project: &Project) -> Result<String, Failure> {
     let mut answer = String::new();
 
     if !is_chosen {
-        answer += &files.add(PREFIX, &prefix)?;
+        answer += &files.add(&Setting::new(PREFIX, prefix))?;
     }
     for migration in &migrations.new {
         migration.write()?;

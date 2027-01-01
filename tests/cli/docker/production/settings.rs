@@ -67,6 +67,21 @@ fn the_settings_of_the_project_follow_without_those_of_a_machine() {
 }
 
 #[test]
+fn the_address_for_an_ai_is_never_the_one_of_a_machine() {
+    for (example, address) in [
+        ("http://localhost:8000", "https://api.example.com"),
+        ("https://api.shop.com", "https://api.shop.com"),
+    ] {
+        let project = project(&format!("PUBLIC_URL={example}\n"));
+
+        docker(&project, &INIT);
+
+        let settings = project.read("deploy/api.env");
+        assert_eq!(value(&settings, "PUBLIC_URL"), address);
+    }
+}
+
+#[test]
 fn the_private_machines_of_the_project_stay_allowed() {
     for (example, hosts) in [
         ("", "postgresql:5432"),
