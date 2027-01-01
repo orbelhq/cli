@@ -182,6 +182,12 @@ pub(crate) fn stop(mut start: Child) {
     assert!(start.wait().unwrap().success());
 }
 
+pub(crate) fn end_with(signal: &str, command: Child) -> Output {
+    run("kill", &[signal, &command.id().to_string()]);
+
+    command.wait_with_output().unwrap()
+}
+
 pub(crate) fn wait_until(what: &str, is_done: impl Fn() -> bool) {
     let end = Instant::now() + Duration::from_secs(10);
 

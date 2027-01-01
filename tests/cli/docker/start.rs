@@ -1,7 +1,7 @@
 use std::net::TcpListener;
 
 use super::{docker, project, project_that_uses_redis};
-use crate::sandbox::{Sandbox, run, stop, text, wait_until};
+use crate::sandbox::{Sandbox, end_with, run, stop, text, wait_until};
 
 /// A port that answers as Redis would, with the project that uses it.
 fn project_with_redis(health: &str) -> (Sandbox, TcpListener) {
@@ -88,8 +88,7 @@ fn says_how_to_stop_the_services_when_docker_did_not() {
     });
     project.write_program("vendor/bin/docker", "#!/bin/sh\nexit 1");
 
-    run("kill", &["-TERM", &start.id().to_string()]);
-    let output = start.wait_with_output().unwrap();
+    let output = end_with("-TERM", start);
 
     assert_eq!(output.status.code(), Some(1));
     assert!(text(&output.stderr).contains("run: docker compose stop redis"));

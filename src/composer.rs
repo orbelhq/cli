@@ -1,10 +1,13 @@
 use std::io::{self, ErrorKind};
 use std::path::Path;
 use std::process::Command;
+use std::time::Duration;
 
 use crate::failure::Failure;
 use crate::project::Project;
 use crate::watchdog;
+
+const TIME_TO_STOP: Duration = Duration::from_secs(10);
 
 pub(crate) fn require(project: &Project, package: &str) -> Result<(), Failure> {
     run(
@@ -29,7 +32,12 @@ pub(crate) fn run(
 ) -> Result<bool, Failure> {
     let mut composer = Command::new("composer");
     composer.args(words).current_dir(folder);
-    let status = watchdog::run(composer, is_interrupted, start_failure)?;
+    let composer = watchdog::Program {
+        command: composer,
+        time_to_stop: TIME_TO_STOP,
+        failure: start_failure,
+    };
+    let status = watchdog::run(composer, is_interrupted)?;
 
     Ok(status.is_some_and(|status| status.success()))
 }

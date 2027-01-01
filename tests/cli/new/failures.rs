@@ -2,7 +2,7 @@ use std::fs;
 use std::process::Stdio;
 
 use super::{COMPOSER, folder, new};
-use crate::sandbox::{run, text, wait_until};
+use crate::sandbox::{Sandbox, end_with, run, text, wait_until};
 
 #[test]
 fn a_failure_of_composer_leaves_no_folder() {
@@ -44,21 +44,43 @@ fn ctrl_c_leaves_no_folder_and_no_program() {
             "vendor/bin/composer",
             &COMPOSER.replace("case \"$1\" in", &wait),
         );
-        let command = folder
-            .orbel(&["new", "shop", "--language", "php"])
-            .stderr(Stdio::piped())
-            .spawn()
-            .unwrap();
-        wait_until("Composer starts", || {
-            !folder.read("vendor/bin/pid").is_empty()
-        });
 
-        run("kill", &["-INT", &command.id().to_string()]);
+        let answer = answer_to_ctrl_c(&folder);
 
-        let output = command.wait_with_output().unwrap();
-        assert_eq!(text(&output.stderr), "Stopped. shop was not created.\n");
+        assert_eq!(answer, "Stopped. shop was not created.\n");
         assert!(!folder.path("shop").exists());
         let pid = folder.read("vendor/bin/pid");
         assert!(!run("kill", &["-0", pid.trim()]).status.success());
     }
+}
+
+#[test]
+fn composer_can_delete_the_folder_before_orbel() {
+    let folder = folder();
+    folder.write_program(
+        "vendor/bin/composer",
+        "#!/bin/sh\ntrap 'rmdir shop; exit 1' TERM\necho $$ > \"${0%/*}/pid\"\n\
+         while :; do sleep 0.1; done\n",
+    );
+
+    let answer = answer_to_ctrl_c(&folder);
+
+    assert!(
+        answer.ends_with("Stopped. shop was not created.\n"),
+        "{answer}"
+    );
+    assert!(!folder.path("shop").exists());
+}
+
+fn answer_to_ctrl_c(folder: &Sandbox) -> String {
+    let command = folder
+        .orbel(&["new", "shop", "--language", "php"])
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    wait_until("Composer starts", || {
+        !folder.read("vendor/bin/pid").is_empty()
+    });
+
+    text(&end_with("-INT", command).stderr)
 }

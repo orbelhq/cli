@@ -1,6 +1,7 @@
 pub(crate) mod approval;
 pub(crate) mod copied_code;
 pub(crate) mod domains;
+pub(crate) mod kernel_tables;
 pub(crate) mod migration_folders;
 pub(crate) mod migrations;
 pub(crate) mod php_file;
@@ -26,46 +27,52 @@ pub(crate) struct Project {
 
 impl Project {
     pub(crate) fn find() -> Result<Self, Failure> {
-        let current_folder =
-            env::current_dir().map_err(Failure::during("Cannot read the current folder"))?;
-
-        for folder in current_folder.ancestors() {
-            if is_project(folder)? {
-                return Self::open(folder);
-            }
-        }
-
-        Err(Failure::refused(
-            "This folder is not in an Orbel project. Go to the folder of a project, then try \
-             again.",
-        ))
+        Self::open(&folder_of_the_project()?)
     }
 
     pub(crate) fn open(root: &Path) -> Result<Self, Failure> {
-        let kernel = root.join("vendor").join(KERNEL);
-        let version = versions_in(&root.join("composer.lock"))?
-            .remove(KERNEL)
-            .filter(|_| kernel.is_dir())
-            .ok_or_else(not_installed)?;
+        let project = Self::installed_in(root)?;
+        version::check(&project.version_in_the_lock()?)?;
 
-        version::check(&version)?;
+        Ok(project)
+    }
 
-        Ok(Self {
+    /// An older project opens too, since the update can change its version.
+    pub(crate) fn find_to_update() -> Result<Self, Failure> {
+        let project = Self::installed_in(&folder_of_the_project()?)?;
+        let version = project.version_in_the_lock()?;
+
+        if !version::is_older(&version) {
+            version::check(&version)?;
+        }
+
+        Ok(project)
+    }
+
+    pub(crate) fn refuse_an_unknown_version(&self) -> Result<(), Failure> {
+        version::check_after_update(&self.version_in_the_lock()?)
+    }
+
+    fn installed_in(root: &Path) -> Result<Self, Failure> {
+        let project = Self {
             root: root.to_owned(),
-        })
+        };
+
+        project
+            .kernel_folder()
+            .is_dir()
+            .then_some(project)
+            .ok_or_else(not_installed)
+    }
+
+    fn version_in_the_lock(&self) -> Result<String, Failure> {
+        versions_in(&self.root.join("composer.lock"))?
+            .remove(KERNEL)
+            .ok_or_else(not_installed)
     }
 
     pub(crate) fn kernel_folder(&self) -> PathBuf {
         self.package_folder(KERNEL)
-    }
-
-    /// The core keeps the text that creates each of its tables, and never runs it itself.
-    pub(crate) fn migration_stub(&self, table: &str) -> Result<String, Failure> {
-        self.stub(KERNEL, &migration_stub_of(table))
-    }
-
-    pub(crate) fn is_table_of_the_kernel(&self, table: &str) -> bool {
-        self.kernel_folder().join(migration_stub_of(table)).exists()
     }
 
     pub(crate) fn stub(&self, package: &str, file: &str) -> Result<String, Failure> {
@@ -104,8 +111,19 @@ impl Project {
     }
 }
 
-fn migration_stub_of(table: &str) -> String {
-    format!("src/Persistence/Migration/stubs/create_{table}.sql")
+fn folder_of_the_project() -> Result<PathBuf, Failure> {
+    let current_folder =
+        env::current_dir().map_err(Failure::during("Cannot read the current folder"))?;
+
+    for folder in current_folder.ancestors() {
+        if is_project(folder)? {
+            return Ok(folder.to_owned());
+        }
+    }
+
+    Err(Failure::refused(
+        "This folder is not in an Orbel project. Go to the folder of a project, then try again.",
+    ))
 }
 
 fn is_project(folder: &Path) -> Result<bool, Failure> {

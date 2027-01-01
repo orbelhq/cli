@@ -1,5 +1,4 @@
 use std::fs;
-use std::io::{self, ErrorKind};
 use std::path::Path;
 
 use jsonc_parser::ParseOptions;
@@ -38,22 +37,16 @@ const MANIFEST: &str = "composer.json";
 pub(super) fn remove_what_presents_orbel(root: &Path) -> Result<(), Failure> {
     let failure = || Failure::during(format!("Cannot prepare {}", root.display()));
 
-    accept_absence(file::delete_folder(&root.join(FOLDER_OF_THE_REPOSITORY))).map_err(failure())?;
+    file::accept_absence(file::delete_folder(&root.join(FOLDER_OF_THE_REPOSITORY)))
+        .map_err(failure())?;
     for name in FILES_OF_THE_REPOSITORY {
-        accept_absence(fs::remove_file(root.join(name))).map_err(failure())?;
+        file::accept_absence(fs::remove_file(root.join(name))).map_err(failure())?;
     }
 
     let folder = Folder::new(root);
     let manifest = folder.read(MANIFEST)?.unwrap_or_default();
 
     folder.write(MANIFEST, &without_the_package(&manifest)?)
-}
-
-fn accept_absence(deleted: io::Result<()>) -> io::Result<()> {
-    match deleted {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        deleted => deleted,
-    }
 }
 
 fn without_the_package(manifest: &str) -> Result<String, Failure> {

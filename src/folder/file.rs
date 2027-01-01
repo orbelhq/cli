@@ -127,6 +127,13 @@ pub(crate) fn delete_folder(folder: &Path) -> io::Result<()> {
     fs::remove_dir(folder)
 }
 
+pub(crate) fn accept_absence(deleted: io::Result<()>) -> io::Result<()> {
+    match deleted {
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
+        deleted => deleted,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
