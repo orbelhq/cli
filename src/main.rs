@@ -48,8 +48,9 @@ orbel routes     Show each address, and who can call it.
 orbel jobs       Show the background work: what waits, what is planned, what is set aside.
 orbel feature    Open or close an address that has a switch: orbel feature instant-refund on
 orbel test       Run the tests.
-orbel check      Check that each layer uses only what it can, that no package has a known
-                 vulnerability, and that nothing breaks the version that you approved.
+orbel check      Format the code, then check that each layer uses only what it can, that
+                 PHPStan finds no error, that no package has a known vulnerability, and that
+                 nothing breaks the version that you approved. In a CI, it changes no file.
 orbel approve    Check everything, show which addresses open, close or change, then write what
                  you approve in approved.json.
 orbel backup     Copy the database, even while it is used.
@@ -120,7 +121,6 @@ type Answer = fn() -> Result<String, Failure>;
 /// A command that is complete in one word.
 fn answer_named(command: &str) -> Option<Answer> {
     match command {
-        "check" => Some(|| check::check(&Project::find()?)),
         "routes" => Some(|| routes::show(&Project::find()?)),
         "self-update" => Some(self_update::update),
         "update" => Some(update::update),
@@ -130,11 +130,15 @@ fn answer_named(command: &str) -> Option<Answer> {
 
 type Change = fn(&Project, &[OsString]) -> Result<(), Failure>;
 
-/// A command that writes in the project, and reads its own options.
+/// A command that can write in the project.
 fn change_named(command: &str) -> Option<Change> {
     match command {
         "add" => Some(|project, rest| print(&add::add(project, rest)?)),
         "approve" => Some(approve::approve),
+        "check" => Some(|project, rest| {
+            refuse_arguments("check", rest)?;
+            check::check(project)
+        }),
         "docker" => Some(docker::run),
         "make" => Some(|project, rest| print(&make::make(project, rest)?)),
         _ => None,

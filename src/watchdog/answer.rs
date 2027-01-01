@@ -7,7 +7,6 @@ use std::time::{Duration, Instant};
 use super::Program;
 use crate::failure::Failure;
 
-const LONGEST_WAIT: Duration = Duration::from_secs(60);
 const UNREADABLE: &str = "Cannot read the answer of the program";
 
 /// What a program writes for this command, and not for the person.
@@ -16,21 +15,22 @@ pub(crate) struct Answer {
     pub(crate) text: String,
 }
 
-/// Nothing comes back from a program that somebody stopped, or that gave no answer after a minute.
+/// Nothing comes back from a program that somebody stopped, or that took too long.
 pub(crate) fn read(
     mut program: Program,
+    longest_wait: Duration,
     is_over: impl Fn() -> bool,
 ) -> Result<Option<Answer>, Failure> {
     let (reader, output) = io::pipe().map_err(Failure::during(UNREADABLE))?;
     program.command.stdout(output);
     let text = read_aside(reader);
     let begin = Instant::now();
-    let must_stop = || is_over() || begin.elapsed() > LONGEST_WAIT;
+    let must_stop = || is_over() || begin.elapsed() > longest_wait;
     let Some(status) = super::run(program, must_stop)? else {
         return Ok(None);
     };
     let text = text
-        .recv_timeout(LONGEST_WAIT)
+        .recv_timeout(longest_wait)
         .map_err(Failure::during(UNREADABLE))?
         .map_err(Failure::during(UNREADABLE))?;
 

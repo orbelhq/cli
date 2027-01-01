@@ -11,18 +11,10 @@ use crate::project::approval::fingerprint::Fingerprint;
 use crate::terminal;
 
 pub(crate) fn approve(project: &Project, rest: &[OsString]) -> Result<(), Failure> {
-    let is_agreed = match rest {
-        [] => false,
-        [option] if option == "--yes" => true,
-        _ => {
-            return Err(Failure::WrongUsage(
-                "Write: orbel approve, or orbel approve --yes".to_owned(),
-            ));
-        }
-    };
-
+    let is_agreed = says_yes(rest)?;
+    print(&check::format(project)?)?;
     let code = Fingerprint::of(&project.root)?;
-    print(&check::before_an_approval(project)?)?;
+    check::before_an_approval(project)?;
     let last = Approval::last(project)?;
     let now = Approval::of(project, &code)?;
 
@@ -48,6 +40,16 @@ pub(crate) fn approve(project: &Project, rest: &[OsString]) -> Result<(), Failur
 
     now.write(project)?;
     print("approved.json is written. Commit it with the code before you publish.\n")
+}
+
+fn says_yes(options: &[OsString]) -> Result<bool, Failure> {
+    match options {
+        [] => Ok(false),
+        [option] if option == "--yes" => Ok(true),
+        _ => Err(Failure::WrongUsage(
+            "Write: orbel approve, or orbel approve --yes".to_owned(),
+        )),
+    }
 }
 
 fn ask() -> Result<(), Failure> {

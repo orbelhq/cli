@@ -6,6 +6,10 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 use std::{env, fs};
 
+/// What `check` says of a correct project.
+pub(crate) const CORRECT: &str =
+    "formatting: OK\nlayers: OK\nPHPStan: OK\nknown vulnerabilities: none\n";
+
 static NEXT_NUMBER: AtomicU32 = AtomicU32::new(0);
 
 /// A fake `frankenphp`, which runs the PHP file with `sh`, and gives it the setting of `-d`.
@@ -21,6 +25,9 @@ exec sh "$@"
 const FAKE_COMPOSER: &str = r#"#!/bin/sh
 echo '{"advisories": []}'
 "#;
+
+/// A fake `php-cs-fixer`, which finds nothing to correct.
+const FAKE_PHP_CS_FIXER: &str = r#"echo '{"files": []}'"#;
 
 pub(crate) struct Sandbox {
     pub(crate) root: PathBuf,
@@ -44,6 +51,10 @@ impl Sandbox {
         sandbox.write("src/Orders/Domain/Order.php", "<?php");
         sandbox.write_program("vendor/bin/frankenphp", FAKE_FRANKENPHP);
         sandbox.write_program("vendor/bin/composer", FAKE_COMPOSER);
+        sandbox.write("vendor/bin/php-cs-fixer", FAKE_PHP_CS_FIXER);
+        sandbox.write(".php-cs-fixer.php", "<?php");
+        sandbox.write("vendor/bin/phpstan", "");
+        sandbox.write("phpstan.neon", "");
 
         sandbox
     }
@@ -176,6 +187,18 @@ impl Drop for Sandbox {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.root).unwrap();
     }
+}
+
+/// The refusal alone, or everything that `check` accepted.
+pub(crate) fn refusal_or_answer(check: &mut Command) -> (Option<i32>, String) {
+    let output = check.output().unwrap();
+    let answer = if output.status.success() {
+        output.stdout
+    } else {
+        output.stderr
+    };
+
+    (output.status.code(), text(&answer))
 }
 
 pub(crate) fn run(program: &str, arguments: &[&str]) -> Output {

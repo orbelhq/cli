@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 
 use crate::approve::{MIGRATION, approve, project};
 use crate::routes::{address, project_summary};
-use crate::sandbox::{Sandbox, text};
+use crate::sandbox::{CORRECT, Sandbox, refusal_or_answer};
 
 const ORDER_PLACED: &str = "App\\Orders\\Domain\\Events\\OrderPlaced";
 const HINT: &str = "Keep what was approved, and write the change in /v2/orders. (H12)";
@@ -23,9 +23,7 @@ fn check_after(before: &Value, now: &Value) -> String {
 }
 
 fn check(project: &Sandbox) -> String {
-    let output = project.orbel(&["check"]).output().unwrap();
-
-    text(&output.stdout) + &text(&output.stderr)
+    refusal_or_answer(&mut project.orbel(&["check"])).1
 }
 
 /// One address of the document and of the list.
@@ -54,14 +52,11 @@ fn refusals(messages: &[&str]) -> String {
 #[test]
 fn the_approved_version_is_compatible_with_itself() {
     let project = project(&json!([address("GET", "/v1/orders", &json!({}))]));
-    assert_eq!(check(&project), "layers: OK\nknown vulnerabilities: none\n");
+    assert_eq!(check(&project), CORRECT);
 
     approve(&project, &["--yes"]);
 
-    assert_eq!(
-        check(&project),
-        "layers: OK\nknown vulnerabilities: none\ncompatibility: OK\n"
-    );
+    assert_eq!(check(&project), format!("{CORRECT}compatibility: OK\n"));
 }
 
 #[test]

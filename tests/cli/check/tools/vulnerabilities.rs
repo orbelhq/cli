@@ -4,7 +4,8 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use crate::sandbox::{Sandbox, text};
+use super::{check_in_a_ci, check_on_a_machine};
+use crate::sandbox::{CORRECT, Sandbox, text};
 
 const AUDIT: &str = r#"#!/bin/sh
 echo "$*" >> "${0%/*}/../../audits"
@@ -45,28 +46,6 @@ fn project() -> Sandbox {
     project
 }
 
-fn check_in_a_ci(project: &Sandbox) -> (Option<i32>, String) {
-    let output = project
-        .orbel(&["check"])
-        .env("CI", "true")
-        .output()
-        .unwrap();
-
-    (
-        output.status.code(),
-        text(&output.stdout) + &text(&output.stderr),
-    )
-}
-
-fn check_on_a_machine(project: &Sandbox) -> (Option<i32>, String) {
-    let output = project.orbel(&["check"]).env_remove("CI").output().unwrap();
-
-    (
-        output.status.code(),
-        text(&output.stdout) + &text(&output.stderr),
-    )
-}
-
 #[test]
 fn accepts_packages_without_a_known_vulnerability() {
     let project = project();
@@ -74,7 +53,7 @@ fn accepts_packages_without_a_known_vulnerability() {
     let (code, answer) = check_on_a_machine(&project);
 
     assert_eq!(code, Some(0), "{answer}");
-    assert_eq!(answer, "layers: OK\nknown vulnerabilities: none\n");
+    assert_eq!(answer, CORRECT);
     assert_eq!(
         project.read("audits"),
         "audit --locked --abandoned=ignore --format=json --no-interaction\n"

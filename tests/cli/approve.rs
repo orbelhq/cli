@@ -5,7 +5,7 @@ mod refusals;
 use serde_json::{Value, json};
 
 use crate::routes::{address, project_summary};
-use crate::sandbox::{Sandbox, text};
+use crate::sandbox::{CORRECT, Sandbox, text};
 
 const GUARD: &str = "src/Users/Application/TeamOnly.php";
 pub(crate) const MIGRATION: &str = "migrations/20260101_000000_create_orders.sql";
@@ -50,6 +50,7 @@ fn set_routes(project: &Sandbox, routes: &Value) {
 pub(crate) fn approve(project: &Sandbox, options: &[&str]) -> Answer {
     let output = project
         .orbel(&[&["approve"], options].concat())
+        .env_remove("CI")
         .output()
         .unwrap();
 
@@ -73,10 +74,12 @@ fn writes_what_a_server_and_the_next_approval_read() {
     assert_eq!(answer.code, Some(0), "{}", answer.errors);
     assert_eq!(
         answer.output,
-        "layers: OK\nknown vulnerabilities: none\n\n\
+        format!(
+            "{CORRECT}\n\
          Nothing was approved before, so everything is new.\n\n\
          Opens\n- POST /v1/orders: signed in\n\
          approved.json is written. Commit it with the code before you publish.\n"
+        )
     );
     let approved: Value = serde_json::from_str(&project.read("approved.json")).unwrap();
     let names: Vec<&String> = approved.as_object().unwrap().keys().collect();
@@ -96,6 +99,20 @@ fn writes_what_a_server_and_the_next_approval_read() {
 }
 
 #[test]
+fn approves_the_code_as_the_formatting_left_it() {
+    let project = project(&orders());
+    project.write(
+        "vendor/bin/php-cs-fixer",
+        "echo '{\"files\": [{\"name\": \"a.php\"}]}'\ncase \"$*\" in *--dry-run*) exit 8;; esac\n\
+         echo '//' >> src/Orders/Domain/Order.php",
+    );
+
+    let answer = approve(&project, &["--yes"]);
+
+    assert_eq!(answer.code, Some(0), "{}", answer.errors);
+}
+
+#[test]
 fn a_second_time_there_is_nothing_to_approve() {
     let project = project(&orders());
     approve(&project, &["--yes"]);
@@ -105,7 +122,7 @@ fn a_second_time_there_is_nothing_to_approve() {
     assert_eq!(answer.code, Some(0));
     assert_eq!(
         answer.output,
-        "layers: OK\nknown vulnerabilities: none\nEverything is already approved.\n"
+        format!("{CORRECT}Everything is already approved.\n")
     );
 }
 

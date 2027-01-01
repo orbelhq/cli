@@ -48,6 +48,14 @@ pub(crate) fn phpunit(project: &Project, arguments: &[OsString]) -> Command {
     command
 }
 
+/// A tool that Composer installed for this project, with the same PHP as its server.
+pub(crate) fn tool(project: &Project, name: &str, words: &[&str]) -> Command {
+    let mut command = php(project);
+    command.arg(format!("vendor/bin/{name}")).args(words);
+
+    command
+}
+
 fn php(project: &Project) -> Command {
     let mut command = Command::new(FRANKENPHP);
     command.arg("php-cli").current_dir(&project.root);

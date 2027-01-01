@@ -2,6 +2,7 @@ use serde_json::{Value, json};
 
 use super::check_after;
 use crate::routes::address;
+use crate::sandbox::CORRECT;
 
 const GONE: &str = "GET /v1/orders: this address was approved, and nobody can call it anymore. \
                     Bring it back, announce its end with ->deprecated(since: …, until: …, \
@@ -56,8 +57,10 @@ fn reminds_of_an_address_that_ended() {
 
     assert_eq!(
         check_after(&before, &ending("2025-06-30")),
-        "layers: OK\nknown vulnerabilities: none\ncompatibility: OK\n\
+        format!(
+            "{CORRECT}compatibility: OK\n\
          GET /v1/orders: this address ended on 2025-06-30. Remove its route. (H15)\n"
+        )
     );
     assert!(check_after(&before, &ending("9999-06-30")).ends_with("compatibility: OK\n"));
 }

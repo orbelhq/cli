@@ -5,7 +5,7 @@ mod query;
 mod refusals;
 mod rule;
 
-use crate::sandbox::{Sandbox, text};
+use crate::sandbox::{CORRECT, Sandbox, text};
 
 const SESSIONS: &str = "migrations/20260101_000000_create_user_sessions.sql";
 
@@ -150,12 +150,7 @@ fn check_accepts_the_new_domain() {
 
     let output = project.orbel(&["check"]).output().unwrap();
 
-    assert_eq!(
-        text(&output.stdout),
-        "layers: OK\nknown vulnerabilities: none\n",
-        "{}",
-        text(&output.stderr)
-    );
+    assert_eq!(text(&output.stdout), CORRECT, "{}", text(&output.stderr));
 }
 
 #[test]
