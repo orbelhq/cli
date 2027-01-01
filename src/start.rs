@@ -204,7 +204,7 @@ impl StartCommand<'_> {
         command.envs(self.ports.iter().flat_map(Ports::environment_variables));
         command.envs(program::public_address::missing(
             self.project,
-            self.api_port(),
+            &self.api_port().to_string(),
         )?);
 
         Ok(command)
