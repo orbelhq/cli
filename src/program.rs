@@ -1,3 +1,5 @@
+pub(crate) mod public_address;
+
 use std::ffi::OsString;
 use std::io::{self, ErrorKind};
 use std::os::unix::process::CommandExt;
@@ -8,6 +10,7 @@ use crate::failure::Failure;
 use crate::project::{KERNEL, Project};
 
 const FRANKENPHP: &str = "frankenphp";
+const USUAL_PORT: &str = "8000";
 /// `PHPUnit` gives an isolated test only the values that differ from `php.ini`, so this one is not
 /// the usual 1: without any option, `frankenphp` shows its help instead of running the test.
 const APCU_IN_A_TERMINAL: &str = "-dapc.enable_cli=2";
@@ -19,11 +22,17 @@ pub(crate) fn kernel_command(
     project: &Project,
     arguments: &[OsString],
 ) -> Result<Command, Failure> {
+    let settings = project.settings()?;
+    let port = settings.value("PORT");
     let mut command = php(project);
     command
         .arg(format!("vendor/{KERNEL}/bin/console.php"))
         .args(arguments)
-        .envs(project.settings()?.missing_from_the_environment());
+        .envs(settings.missing_from_the_environment())
+        .envs(public_address::missing(
+            project,
+            port.as_deref().unwrap_or(USUAL_PORT),
+        )?);
 
     Ok(command)
 }

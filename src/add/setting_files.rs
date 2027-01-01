@@ -2,7 +2,7 @@ use crate::docker::service::Service;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::project::Project;
-use crate::settings::{value_of, with_setting};
+use crate::settings::{Setting, value_of, with_setting};
 
 pub(super) const EXAMPLE: &str = ".env.example";
 const LOCAL: &str = ".env";
@@ -35,6 +35,11 @@ impl<'project> SettingFiles<'project> {
         self.example_value(name).is_some()
     }
 
+    /// With a value or without.
+    pub(super) fn example_names(&self, name: &str) -> bool {
+        value_of(&self.example, name).is_some()
+    }
+
     pub(super) fn refuse_another_value(&self, name: &str, expected: &str) -> Result<(), Failure> {
         self.values(name)
             .find(|(_, value)| *value != expected)
@@ -53,14 +58,21 @@ impl<'project> SettingFiles<'project> {
         value_of(&self.example, name).filter(|value| !value.is_empty())
     }
 
-    pub(super) fn add(&self, name: &str, value: &str) -> Result<String, Failure> {
-        Folder::new(&self.project.root).write(EXAMPLE, &self.example_with(name, value))?;
+    pub(super) fn add(&self, setting: &Setting) -> Result<String, Failure> {
+        Folder::new(&self.project.root).write(EXAMPLE, &self.example_with([setting]))?;
 
-        Ok(added(name, value))
+        Ok(added(setting))
     }
 
-    pub(super) fn example_with(&self, name: &str, value: &str) -> String {
-        with_setting(&self.example, name, value)
+    pub(super) fn example_with<'setting>(
+        &self,
+        settings: impl IntoIterator<Item = &'setting Setting>,
+    ) -> String {
+        settings
+            .into_iter()
+            .fold(self.example.clone(), |example, setting| {
+                with_setting(&example, setting.name, &setting.value)
+            })
     }
 
     pub(super) fn advice_without_address(
@@ -84,7 +96,7 @@ impl<'project> SettingFiles<'project> {
     }
 }
 
-pub(super) fn added(name: &str, value: &str) -> String {
+pub(super) fn added(Setting { name, value }: &Setting) -> String {
     format!("{name}={value} is in {EXAMPLE}. orbel start copies it to {LOCAL}.\n")
 }
 

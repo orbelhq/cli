@@ -2,6 +2,7 @@ mod api_keys;
 pub(crate) mod auth;
 mod domain_name;
 pub(crate) mod jwt;
+pub(crate) mod mcp;
 mod setting_files;
 mod store;
 
@@ -22,6 +23,7 @@ orbel add auth --with pin,mfa
 orbel add auth --with sms-otp --countries CI,FR
 orbel add auth --copy
 orbel add jwt --issuer https://login.example.com/staff --audience shop
+orbel add mcp
 orbel add jobs
 orbel add feature-flags
 orbel add files
@@ -45,6 +47,7 @@ pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, F
         "auth" => auth::add(project, options)?.ok_or_else(wrong_usage),
         "jwt" => jwt::add(project, options)?.ok_or_else(wrong_usage),
         _ if !options.is_empty() => Err(wrong_usage()),
+        "mcp" => mcp::install(project),
         "api-keys" => api_keys::turn_on(project),
         service if Service::parse(service).is_ok() => Err(Failure::WrongUsage(format!(
             "{service} is a Docker service. Run: orbel docker add {service}"

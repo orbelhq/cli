@@ -44,6 +44,21 @@ fn says_what_opens_and_what_closes() {
 }
 
 #[test]
+fn says_nothing_about_what_an_ai_can_use() {
+    let project = approved(&json!([address("GET", "/v1/orders", &json!({}))]));
+    let tool = json!({"tool": "Lists the orders."});
+    set_routes(
+        &project,
+        &json!([
+            address("GET", "/v1/orders", &tool),
+            address("GET", "/v1/prices", &tool)
+        ]),
+    );
+
+    assert_eq!(changes(&project), "Opens\n- GET /v1/prices: signed in\n");
+}
+
+#[test]
 fn says_what_changes_for_an_address() {
     let limits = |requests| json!([{"requests": requests, "seconds": 60, "per": ["caller"]}]);
     let before = json!({"guards": [TEAM], "limits": limits(5), "timeoutSeconds": 60});

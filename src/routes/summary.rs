@@ -52,6 +52,8 @@ pub(crate) struct Route {
     pub(super) recent_login: bool,
     pub(super) without_mfa: bool,
     pub(crate) feature: Option<String>,
+    /// The sentence that an AI reads to choose this address. The first betas do not have it.
+    pub(super) tool: Option<String>,
     /// The action that answers while the feature is off.
     #[serde(deserialize_with = "Option::deserialize")]
     pub(crate) otherwise: Option<String>,

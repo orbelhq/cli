@@ -3,6 +3,7 @@ use crate::docker::service::Service;
 use crate::failure::Failure;
 use crate::project::Project;
 use crate::project::migrations::{Migrations, NewMigration};
+use crate::settings::Setting;
 
 pub(super) const IDEMPOTENCY: StoredFeature = StoredFeature {
     setting: "IDEMPOTENCY_STORE",
@@ -74,7 +75,7 @@ impl StoredFeature {
         let mut answer = String::new();
 
         if !is_chosen {
-            answer += &files.add(self.setting, store.name())?;
+            answer += &files.add(&Setting::new(self.setting, store.name()))?;
         }
         if let Some(migration) = migration {
             migration.write()?;
