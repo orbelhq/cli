@@ -91,12 +91,12 @@ impl PhpFile {
             .flatten()
     }
 
-    /// `None` when the file has no `use` line to follow.
+    /// `None` when the file has no `use` line to follow. Before the same class with another name.
     fn with_import(&self, class: &str) -> Option<Self> {
         let imports = &self.declarations.imports;
         let next = imports
             .iter()
-            .find(|import| imports::rank(&import.name) > imports::rank(class));
+            .find(|import| imports::rank(&import.name) >= imports::rank(class));
         let line = format!("use {class};");
 
         match next {
@@ -109,7 +109,10 @@ impl PhpFile {
         let (start, end) = self
             .text
             .split_at_checked(self.class(class)?.closing_brace)?;
-        let start = start.trim_end();
+        let start = match start.strip_suffix('{') {
+            Some(declaration) => format!("{}\n{{", declaration.trim_end()),
+            None => start.trim_end().to_owned(),
+        };
         let space = if start.ends_with('{') { "\n" } else { "\n\n" };
 
         self.with_text(format!("{start}{space}{method}{end}"))
@@ -149,7 +152,8 @@ mod tests {
     #[test]
     fn adds_a_method_before_the_last_brace_of_the_class() {
         for (before, after) in [
-            ("<?php\nclass A {}\n", "<?php\nclass A {\nM}\n"),
+            ("<?php\nclass A {}\n", "<?php\nclass A\n{\nM}\n"),
+            ("<?php\nclass A\n{\n}\n", "<?php\nclass A\n{\nM}\n"),
             (
                 "<?php\nclass A\n{\n    // }\n}\nclass B {}\n",
                 "<?php\nclass A\n{\n    // }\n\nM}\nclass B {}\n",
@@ -176,6 +180,16 @@ mod tests {
             assert_eq!(changed.text, format!("<?php\n{after}"));
         }
         assert!(file("<?php\n").with_import("App\\A").is_none());
+    }
+
+    #[test]
+    fn adds_an_import_before_the_ones_that_only_start_like_its_folder() {
+        let file = file("<?php\nuse App\\OrderId;\n");
+
+        assert_eq!(
+            file.with_import("App\\Order\\Line").unwrap().text,
+            "<?php\nuse App\\Order\\Line;\nuse App\\OrderId;\n"
+        );
     }
 
     #[test]
