@@ -8,7 +8,7 @@ mod sign_in_methods_file;
 use crate::add_store::add;
 use crate::sandbox::Sandbox;
 
-const CORE_TABLES: [&str; 6] = [
+pub(crate) const CORE_TABLES: [&str; 6] = [
     "user_sessions",
     "session_revocations",
     "session_store",
@@ -27,7 +27,7 @@ echo '{"packages": [{"name": "orbel/auth", "version": "v4.0.1"}]}' > vendor/comp
 const USER: &str = "<?php\nnamespace App\\Users\\Domain;\nuse App\\Users\\Domain\\Role;\n";
 const SIGN_IN_METHODS: &str = "<?php\n\nuse Orbel\\SignIn\\SignInMethod;\n";
 const USER_TEST: &str = "<?php\nnamespace App\\Tests\\Users;\nuse App\\Users\\Domain\\User;\n";
-const FILES_OF_THE_PACKAGE: [(&str, &str); 13] = [
+pub(crate) const FILES_OF_THE_PACKAGE: [(&str, &str); 13] = [
     ("create_otps.sql", "CREATE TABLE otps (id TEXT);\n"),
     (
         "project/migrations/create_users.sql",

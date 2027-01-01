@@ -125,5 +125,5 @@ fn orbel_alone_shows_the_commands_anywhere() {
     let output = project.orbel(&[]).output().unwrap();
 
     assert!(output.status.success());
-    assert!(text(&output.stdout).starts_with("orbel start "));
+    assert!(text(&output.stdout).starts_with("orbel new "));
 }

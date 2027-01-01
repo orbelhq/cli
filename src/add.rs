@@ -1,6 +1,5 @@
 mod api_keys;
 pub(crate) mod auth;
-mod composer;
 mod setting_files;
 mod store;
 

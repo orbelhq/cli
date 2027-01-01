@@ -131,6 +131,21 @@ impl Sandbox {
         text(&script.wait_with_output().unwrap().stdout)
     }
 
+    /// The exit code, then what the command says.
+    pub(crate) fn answer(&self, arguments: &[&str]) -> (i32, String) {
+        let output = self
+            .orbel(arguments)
+            .env_remove("REDIS_URL")
+            .env_remove("MEMCACHED_URL")
+            .output()
+            .unwrap();
+
+        (
+            output.status.code().unwrap(),
+            text(&output.stdout) + &text(&output.stderr),
+        )
+    }
+
     pub(crate) fn orbel(&self, arguments: &[&str]) -> Command {
         self.in_the_project(env!("CARGO_BIN_EXE_orbel"), arguments)
     }

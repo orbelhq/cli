@@ -4,6 +4,30 @@ use std::{env, fs, io};
 
 use crate::failure::Failure;
 
+pub(crate) struct Setting {
+    pub(crate) name: &'static str,
+    pub(crate) value: String,
+}
+
+impl Setting {
+    pub(crate) fn new(name: &'static str, value: impl Into<String>) -> Self {
+        Self {
+            name,
+            value: value.into(),
+        }
+    }
+}
+
+/// As a person writes them in `.env`.
+pub(crate) fn lines_of(settings: &[Setting]) -> String {
+    let lines: Vec<_> = settings
+        .iter()
+        .map(|Setting { name, value }| format!("{name}={value}"))
+        .collect();
+
+    lines.join("\n")
+}
+
 /// The lines of `.env`. What the machine gives wins.
 pub(crate) struct Settings {
     values: BTreeMap<String, String>,
