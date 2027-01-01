@@ -47,7 +47,7 @@ fn writes_the_service_and_its_address() {
     );
     assert_eq!(
         project.read("composer.log"),
-        "composer require --no-interaction orbel/jwt\n"
+        "composer require --no-interaction orbel/jwt:^4.0@beta\n"
     );
     assert!(answer.contains(&format!("{FILE} is written")), "{answer}");
 }

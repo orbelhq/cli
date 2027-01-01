@@ -87,20 +87,21 @@ impl NewProject {
     }
 
     fn copy_skeleton(&self) -> Result<(), Failure> {
-        let Skeleton { package, version } = Skeleton::of(self.options.language);
+        let Skeleton { package, versions } = Skeleton::of(self.options.language);
         let options = ["--no-interaction", "--no-install", "--remove-vcs"];
         let words = [
             &["create-project"],
             &options[..],
-            &[package, self.options.name.as_str(), version],
+            &[package, self.options.name.as_str(), versions],
         ];
 
         self.run_composer(&self.parent, &words.concat())
     }
 
     fn install_packages(&self) -> Result<(), Failure> {
+        let users = composer::package_of_orbel(USERS);
         let words: &[_] = if self.options.has_users {
-            &["require", "--no-interaction", USERS]
+            &["require", "--no-interaction", &users]
         } else {
             &["install", "--no-interaction"]
         };
