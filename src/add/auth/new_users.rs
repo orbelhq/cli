@@ -1,9 +1,9 @@
 use std::collections::BTreeMap;
 
-use super::domain_name::{DomainName, USERS};
 use super::requested_methods::RequestedMethods;
 use super::sign_in_methods_file::{self, SignInMethodsFile};
 use super::{PACKAGE, package_tables};
+use crate::add::domain_name::{DomainName, USERS};
 use crate::failure::Failure;
 use crate::folder::file;
 use crate::folder::prepared_files::PreparedFiles;

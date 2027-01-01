@@ -1,5 +1,6 @@
 pub(crate) mod approval;
 pub(crate) mod copied_code;
+pub(crate) mod domains;
 pub(crate) mod migration_folders;
 pub(crate) mod migrations;
 pub(crate) mod php_file;

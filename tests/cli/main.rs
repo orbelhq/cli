@@ -3,6 +3,7 @@
 mod add;
 mod add_api_keys;
 mod add_auth;
+mod add_jwt;
 mod add_store;
 mod ai;
 mod approve;

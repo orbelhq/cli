@@ -1,5 +1,7 @@
 mod api_keys;
 pub(crate) mod auth;
+mod domain_name;
+pub(crate) mod jwt;
 mod setting_files;
 mod store;
 
@@ -19,6 +21,7 @@ orbel add auth --domain Members
 orbel add auth --with pin,mfa
 orbel add auth --with sms-otp --countries CI,FR
 orbel add auth --copy
+orbel add jwt --issuer https://login.example.com/staff --audience shop
 orbel add jobs
 orbel add feature-flags
 orbel add files
@@ -40,6 +43,7 @@ pub(crate) fn add(project: &Project, arguments: &[OsString]) -> Result<String, F
         "idempotency" => turn_on(project, &IDEMPOTENCY, options),
         "cache" => turn_on(project, &CACHE, options),
         "auth" => auth::add(project, options)?.ok_or_else(wrong_usage),
+        "jwt" => jwt::add(project, options)?.ok_or_else(wrong_usage),
         _ if !options.is_empty() => Err(wrong_usage()),
         "api-keys" => api_keys::turn_on(project),
         service if Service::parse(service).is_ok() => Err(Failure::WrongUsage(format!(

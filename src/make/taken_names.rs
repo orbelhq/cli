@@ -4,10 +4,11 @@ use std::path::{Path, PathBuf};
 
 use super::names::Names;
 use crate::add::auth::package_tables;
+use crate::add::jwt;
 use crate::failure::Failure;
 use crate::folder::Folder;
-use crate::project::Project;
 use crate::project::migrations::Migrations;
+use crate::project::{Project, domains};
 
 /// The core creates the table `migrations` itself, and answers at `/v1/devices` and `/v1/sessions`.
 const OTHER_NAMES_OF_ORBEL: [&str; 3] = ["devices", "migrations", "sessions"];
@@ -24,7 +25,7 @@ pub(super) fn refuse(
     refuse_a_class(project, &names.fill("Create{Name}"))?;
     Migrations::new(project).refuse_existing(&names.table())?;
 
-    refuse_the_users(names)?;
+    refuse_a_name_of_auth(project, names)?;
     refuse_a_name_of_orbel(project, &names.table())
 }
 
@@ -84,7 +85,12 @@ fn find_at(entry: &DirEntry, name: &str) -> io::Result<Option<PathBuf>> {
     Ok(has_the_name.then(|| entry.path()))
 }
 
-fn refuse_the_users(names: &Names) -> Result<(), Failure> {
+/// `orbel add auth` is refused beside the accounts of another service, so its names are free.
+fn refuse_a_name_of_auth(project: &Project, names: &Names) -> Result<(), Failure> {
+    if domains::domain_that_has(project, jwt::FILE)?.is_some() {
+        return Ok(());
+    }
+
     if names.table() == "users" || names.aggregate().eq_ignore_ascii_case("User") {
         return Err(Failure::refused(
             "orbel add auth writes the domain of your users, with their sign in, so nothing was \
@@ -92,19 +98,23 @@ fn refuse_the_users(names: &Names) -> Result<(), Failure> {
         ));
     }
 
+    if package_tables::can_write(&names.table()) {
+        return Err(already_used(&names.table()));
+    }
+
     Ok(())
 }
 
 fn refuse_a_name_of_orbel(project: &Project, table: &str) -> Result<(), Failure> {
-    let is_taken = OTHER_NAMES_OF_ORBEL.contains(&table)
-        || project.is_table_of_the_kernel(table)
-        || package_tables::can_write(table);
-
-    if is_taken {
-        return Err(Failure::refused(format!(
-            "Orbel already uses the name {table}, so nothing was written. Give another name."
-        )));
+    if OTHER_NAMES_OF_ORBEL.contains(&table) || project.is_table_of_the_kernel(table) {
+        return Err(already_used(table));
     }
 
     Ok(())
+}
+
+fn already_used(table: &str) -> Failure {
+    Failure::refused(format!(
+        "Orbel already uses the name {table}, so nothing was written. Give another name."
+    ))
 }
