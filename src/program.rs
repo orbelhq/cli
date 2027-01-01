@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::io::{self, ErrorKind};
 use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::Command;
 
 use crate::failure::Failure;
@@ -57,8 +58,23 @@ pub(crate) fn tool(project: &Project, name: &str, words: &[&str]) -> Command {
 }
 
 fn php(project: &Project) -> Command {
+    let mut command = php_cli();
+    command.current_dir(&project.root);
+
+    command
+}
+
+/// A program in PHP that the person installed for all projects.
+pub(crate) fn script(path: &Path) -> Command {
+    let mut command = php_cli();
+    command.arg(path);
+
+    command
+}
+
+fn php_cli() -> Command {
     let mut command = Command::new(FRANKENPHP);
-    command.arg("php-cli").current_dir(&project.root);
+    command.arg("php-cli");
 
     command
 }
