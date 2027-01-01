@@ -23,7 +23,7 @@ fn an_approved_address_never_goes_away_unannounced() {
     let none = json!({"routes": []});
 
     assert_eq!(check_after(&orders(&json!({})), &none), GONE);
-    assert!(check_after(&ending("2025-06-30"), &none).ends_with("compatibility: OK\n"));
+    assert!(check_after(&ending("2025-06-30"), &none).ends_with("compatibility: OK\ncheck: OK\n"));
     assert_eq!(
         check_after(&ending("9999-06-30"), &none),
         "GET /v1/orders: this address is promised until 9999-06-30, and nobody can call it \
@@ -41,14 +41,18 @@ fn a_feature_never_hides_an_approved_address() {
         "GET /v1/orders: this address was approved, and a feature now hides it. Add otherwise to \
          ->feature(…), with the action that answers while the feature is off. (E13)\n"
     );
-    assert!(check_after(&orders(&json!({})), &answered).ends_with("compatibility: OK\n"));
+    assert!(
+        check_after(&orders(&json!({})), &answered).ends_with("compatibility: OK\ncheck: OK\n")
+    );
 }
 
 #[test]
 fn an_address_that_a_feature_hid_can_go_away() {
     let hidden = orders(&json!({"feature": "refunds"}));
 
-    assert!(check_after(&hidden, &json!({"routes": []})).ends_with("compatibility: OK\n"));
+    assert!(
+        check_after(&hidden, &json!({"routes": []})).ends_with("compatibility: OK\ncheck: OK\n")
+    );
 }
 
 #[test]
@@ -59,10 +63,12 @@ fn reminds_of_an_address_that_ended() {
         check_after(&before, &ending("2025-06-30")),
         format!(
             "{CORRECT}compatibility: OK\n\
-         GET /v1/orders: this address ended on 2025-06-30. Remove its route. (H15)\n"
+         GET /v1/orders: this address ended on 2025-06-30. Remove its route. (H15)\ncheck: OK\n"
         )
     );
-    assert!(check_after(&before, &ending("9999-06-30")).ends_with("compatibility: OK\n"));
+    assert!(
+        check_after(&before, &ending("9999-06-30")).ends_with("compatibility: OK\ncheck: OK\n")
+    );
 }
 
 #[test]
@@ -70,7 +76,7 @@ fn an_address_can_go_away_from_the_day_that_was_announced() {
     let day = |date: time::Date| check_after(&ending(&date.to_string()), &json!({"routes": []}));
     let today = time::OffsetDateTime::now_utc().date();
 
-    assert!(day(today).ends_with("compatibility: OK\n"));
+    assert!(day(today).ends_with("compatibility: OK\ncheck: OK\n"));
     assert!(day(today.next_day().unwrap()).ends_with("(H14)\n"));
 }
 
@@ -82,7 +88,7 @@ fn an_address_that_the_project_does_not_write_can_go_away() {
     });
 
     for before in [json!({"domain": null}), webhook] {
-        assert!(check_after(&orders(&before), &none).ends_with("compatibility: OK\n"));
+        assert!(check_after(&orders(&before), &none).ends_with("compatibility: OK\ncheck: OK\n"));
     }
 }
 

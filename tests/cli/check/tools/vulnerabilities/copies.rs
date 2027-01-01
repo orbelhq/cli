@@ -154,7 +154,7 @@ fn a_copy_without_its_list_gives_the_command_that_says_why() {
     let (in_a_ci, refusal) = check_in_a_ci(&project);
 
     assert_eq!((on_a_machine, in_a_ci), (Some(0), Some(1)));
-    assert!(warning.ends_with(to_see_why), "{warning}");
+    assert!(warning.contains(to_see_why), "{warning}");
     assert!(refusal.ends_with(to_see_why), "{refusal}");
 }
 
@@ -169,7 +169,7 @@ fn a_vulnerability_that_composer_ignores_in_a_copy_is_counted() {
     let (_, answer) = check_on_a_machine(&project);
 
     assert!(
-        answer.ends_with(": 1 ignored by the settings of Composer\n"),
+        answer.ends_with(": 1 ignored by the settings of Composer\ncheck: OK\n"),
         "{answer}"
     );
 }

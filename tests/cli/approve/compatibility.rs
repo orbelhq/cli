@@ -52,11 +52,14 @@ fn refusals(messages: &[&str]) -> String {
 #[test]
 fn the_approved_version_is_compatible_with_itself() {
     let project = project(&json!([address("GET", "/v1/orders", &json!({}))]));
-    assert_eq!(check(&project), CORRECT);
+    assert_eq!(check(&project), format!("{CORRECT}check: OK\n"));
 
     approve(&project, &["--yes"]);
 
-    assert_eq!(check(&project), format!("{CORRECT}compatibility: OK\n"));
+    assert_eq!(
+        check(&project),
+        format!("{CORRECT}compatibility: OK\ncheck: OK\n")
+    );
 }
 
 #[test]
@@ -64,7 +67,7 @@ fn an_approved_migration_never_changes() {
     let project = project(&json!([]));
     approve(&project, &["--yes"]);
     project.write("migrations/20260102_000000_new.sql", "SELECT 1;");
-    assert!(check(&project).ends_with("compatibility: OK\n"));
+    assert!(check(&project).ends_with("compatibility: OK\ncheck: OK\n"));
 
     project.write(MIGRATION, "CREATE TABLE orders (id INTEGER);");
 
@@ -123,7 +126,7 @@ fn an_approved_event_only_gains_fields() {
     ]);
     let hint = "Keep what was approved, and create an event with another name for the change. (V7)";
 
-    assert!(check_after(&before, &more).ends_with("compatibility: OK\n"));
+    assert!(check_after(&before, &more).ends_with("compatibility: OK\ncheck: OK\n"));
     assert_eq!(
         check_after(&before, &other),
         format!(

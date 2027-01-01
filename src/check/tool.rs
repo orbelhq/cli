@@ -39,7 +39,7 @@ impl Tool {
     }
 
     /// Without its settings, a tool takes its own, or checks nothing.
-    fn require(&self, project: &Project) -> Result<(), Failure> {
+    pub(super) fn require(&self, project: &Project) -> Result<(), Failure> {
         let Self {
             name,
             program,
