@@ -18,6 +18,7 @@ mod self_update;
 mod settings;
 mod start;
 mod terminal;
+mod update;
 mod watchdog;
 
 use std::borrow::Cow;
@@ -56,6 +57,8 @@ orbel restore    Bring a copy back, where there is no database yet.
 orbel add        Turn on a part of Orbel: orbel add auth, jwt, jobs, feature-flags,
                  files, webhooks, push, api-keys, idempotency or cache
 orbel docker     Run your database, Redis or Memcached in Docker: orbel docker init --with redis
+orbel update     Update Orbel in this project, and write the migrations and the files for AI
+                 tools that it needs.
 orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 
 orbel self-update    Bring this command itself up to date.
@@ -76,10 +79,10 @@ fn main() -> ExitCode {
 fn run(arguments: &[OsString]) -> Result<(), Failure> {
     let (command, rest) = split_command(arguments);
 
-    if let Some(report) = report_named(&command) {
+    if let Some(answer) = answer_named(&command) {
         refuse_arguments(&command, rest)?;
 
-        return print(&report(&Project::find()?)?);
+        return print(&answer()?);
     }
 
     if let Some(change) = change_named(&command) {
@@ -92,9 +95,6 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
         "new" => print(&new::create(rest)?),
         "ai" => write_ai_files(rest),
-        "self-update" => {
-            refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
-        }
         "test" => Err(program::replace_process(program::phpunit(
             &Project::find()?,
             rest,
@@ -115,13 +115,15 @@ fn split_command(arguments: &[OsString]) -> (Cow<'_, str>, &[OsString]) {
         })
 }
 
-type Report = fn(&Project) -> Result<String, Failure>;
+type Answer = fn() -> Result<String, Failure>;
 
-/// A command that only reads the project.
-fn report_named(command: &str) -> Option<Report> {
+/// A command that is complete in one word.
+fn answer_named(command: &str) -> Option<Answer> {
     match command {
-        "check" => Some(check::check),
-        "routes" => Some(routes::show),
+        "check" => Some(|| check::check(&Project::find()?)),
+        "routes" => Some(|| routes::show(&Project::find()?)),
+        "self-update" => Some(self_update::update),
+        "update" => Some(update::update),
         _ => None,
     }
 }

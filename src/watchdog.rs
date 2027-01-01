@@ -4,7 +4,7 @@ use std::io::{self, Write};
 use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::thread::sleep;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::failure::Failure;
 
@@ -15,12 +15,23 @@ const SCRIPT: &str =
 
 const POLL_INTERVAL: Duration = Duration::from_millis(100);
 
+pub(crate) struct Program {
+    pub(crate) command: Command,
+    /// It can finish what it writes before it is killed.
+    pub(crate) time_to_stop: Duration,
+    pub(crate) failure: fn(&io::Error) -> Failure,
+}
+
 /// Runs a program until its end, or until somebody must stop it: then nothing comes back.
 pub(crate) fn run(
-    mut command: Command,
+    program: Program,
     is_over: impl Fn() -> bool,
-    failure: fn(&io::Error) -> Failure,
 ) -> Result<Option<ExitStatus>, Failure> {
+    let Program {
+        mut command,
+        time_to_stop,
+        failure,
+    } = program;
     let mut watchdog = Watchdog::start()?;
     let mut program = command
         .process_group(watchdog.group_id()?)
@@ -29,6 +40,13 @@ pub(crate) fn run(
     let status = program
         .as_mut()
         .map_or(Ok(None), |program| follow(program, is_over));
+
+    if let (Ok(program), Ok(None)) = (&mut program, &status) {
+        watchdog.stop_group()?;
+        let end = Instant::now() + time_to_stop;
+        follow(program, || Instant::now() >= end).map_err(|error| failure(&error))?;
+    }
+
     let stopped = watchdog.kill_group().and(watchdog.wait());
     program
         .and_then(|mut program| program.wait())

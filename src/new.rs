@@ -58,8 +58,9 @@ impl NewProject {
         })
     }
 
+    /// Composer can delete the folder itself when it stops.
     fn delete(&self) -> Result<(), Failure> {
-        file::delete_folder(&self.root).map_err(Failure::during(format!(
+        file::accept_absence(file::delete_folder(&self.root)).map_err(Failure::during(format!(
             "Cannot delete {}, which is not complete",
             self.options.name
         )))

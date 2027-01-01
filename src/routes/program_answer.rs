@@ -34,7 +34,12 @@ fn answer_of(mut command: Command, is_over: impl Fn() -> bool) -> Result<String,
     let answer = read_aside(reader);
     let begin = Instant::now();
     let must_stop = || is_over() || begin.elapsed() > LONGEST_WAIT;
-    let status = watchdog::run(command, must_stop, program::start_failure)?;
+    let program = watchdog::Program {
+        command,
+        time_to_stop: Duration::ZERO,
+        failure: program::start_failure,
+    };
+    let status = watchdog::run(program, must_stop)?;
 
     match status {
         Some(status) if status.success() => answer

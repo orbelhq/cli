@@ -4,6 +4,23 @@ const SUPPORTED_MAJOR: u32 = 4;
 /// The newest one that the tests cover.
 const LATEST_SUPPORTED_MINOR: u32 = 0;
 
+/// The package tool can bring an older project to a version that this command knows.
+pub(crate) fn check_after_update(version: &str) -> Result<(), Failure> {
+    if is_older(version) {
+        return Err(Failure::refused(format!(
+            "This project still uses Orbel {version}. Write ^{SUPPORTED_MAJOR}.0 for \
+             orbel/framework in composer.json."
+        )));
+    }
+
+    check(version)
+}
+
+pub(crate) fn is_older(version: &str) -> bool {
+    !is_in_development(version)
+        && major_and_minor(version).is_some_and(|(major, _)| major < SUPPORTED_MAJOR)
+}
+
 pub(crate) fn check(version: &str) -> Result<(), Failure> {
     if is_in_development(version) {
         return Ok(());
@@ -16,7 +33,7 @@ pub(crate) fn check(version: &str) -> Result<(), Failure> {
         )));
     };
 
-    if major < SUPPORTED_MAJOR {
+    if is_older(version) {
         return Err(Failure::refused(format!(
             "This project uses Orbel {version}, older than {SUPPORTED_MAJOR}.0. Run: orbel update"
         )));
