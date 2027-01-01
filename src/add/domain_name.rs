@@ -14,10 +14,14 @@ impl DomainName {
         Self(USERS.to_owned())
     }
 
-    pub(super) fn parse(name: &str) -> Result<Self, Failure> {
+    pub(super) fn parse_option(name: Option<&str>, command: &str) -> Result<Option<Self>, Failure> {
+        name.map(|name| Self::parse(name, command)).transpose()
+    }
+
+    fn parse(name: &str, command: &str) -> Result<Self, Failure> {
         if name == shared_folder::NAME {
             return Err(Failure::WrongUsage(format!(
-                "{} Give another name, like: orbel add auth --domain Members",
+                "{} Give another name, like: {command} --domain Members",
                 shared_folder::WHAT_IT_HOLDS
             )));
         }
@@ -49,7 +53,12 @@ mod tests {
     #[test]
     fn accepts_the_name_of_a_folder_of_the_project() {
         for name in ["Iam", "BlogAuthors", "Users2"] {
-            assert_eq!(DomainName::parse(name).unwrap().to_string(), name);
+            assert_eq!(
+                DomainName::parse(name, "orbel add auth")
+                    .unwrap()
+                    .to_string(),
+                name
+            );
         }
     }
 
@@ -64,7 +73,7 @@ mod tests {
             "A/B",
             "\u{c9}quipe",
         ] {
-            assert!(DomainName::parse(name).is_err(), "{name}");
+            assert!(DomainName::parse(name, "orbel add auth").is_err(), "{name}");
         }
     }
 }

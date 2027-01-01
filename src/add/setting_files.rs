@@ -54,12 +54,13 @@ impl<'project> SettingFiles<'project> {
     }
 
     pub(super) fn add(&self, name: &str, value: &str) -> Result<String, Failure> {
-        let text = with_setting(&self.example, name, value);
-        Folder::new(&self.project.root).write(EXAMPLE, &text)?;
+        Folder::new(&self.project.root).write(EXAMPLE, &self.example_with(name, value))?;
 
-        Ok(format!(
-            "{name}={value} is in {EXAMPLE}. orbel start copies it to {LOCAL}.\n"
-        ))
+        Ok(added(name, value))
+    }
+
+    pub(super) fn example_with(&self, name: &str, value: &str) -> String {
+        with_setting(&self.example, name, value)
     }
 
     pub(super) fn advice_without_address(
@@ -81,6 +82,10 @@ impl<'project> SettingFiles<'project> {
             service.name()
         ))
     }
+}
+
+pub(super) fn added(name: &str, value: &str) -> String {
+    format!("{name}={value} is in {EXAMPLE}. orbel start copies it to {LOCAL}.\n")
 }
 
 pub(super) fn already_says(file: &str, name: &str, value: &str) -> Failure {

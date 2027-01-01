@@ -53,8 +53,8 @@ orbel approve    Check everything, show which addresses open, close or change, t
                  you approve in approved.json.
 orbel backup     Copy the database, even while it is used.
 orbel restore    Bring a copy back, where there is no database yet.
-orbel add        Turn on a part of Orbel: orbel add auth, jobs, feature-flags, files,
-                 webhooks, push, api-keys, idempotency or cache
+orbel add        Turn on a part of Orbel: orbel add auth, jwt, jobs, feature-flags,
+                 files, webhooks, push, api-keys, idempotency or cache
 orbel docker     Run your database, Redis or Memcached in Docker: orbel docker init --with redis
 orbel ai sync    Write the files for AI tools, repair them, or bring them up to date.
 

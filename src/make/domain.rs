@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 
 use super::names::Names;
 use super::taken_names;
+use crate::add::jwt;
 use crate::failure::Failure;
 use crate::folder::prepared_files::PreparedFiles;
-use crate::project::Project;
 use crate::project::migrations::{Migrations, NewMigration};
+use crate::project::{Project, domains};
 
 const FILES: [(&str, &str); 12] = [
     (
@@ -70,7 +71,7 @@ pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> 
     let migrations = Migrations::new(project);
     let migration = migrations.prepare_with(&names.table(), names.fill(MIGRATION))?;
     let answer = answer(names, &folders, &migration)
-        + sign_in_that_is_missing(&migrations)?.unwrap_or_default();
+        + sign_in_that_is_missing(project, &migrations)?.unwrap_or_default();
 
     let mut files: BTreeMap<String, String> = FILES
         .iter()
@@ -98,10 +99,14 @@ fn answer(names: &Names, folders: &[String; 2], migration: &NewMigration<'_>) ->
     )
 }
 
-fn sign_in_that_is_missing(migrations: &Migrations<'_>) -> Result<Option<&'static str>, Failure> {
+fn sign_in_that_is_missing(
+    project: &Project,
+    migrations: &Migrations<'_>,
+) -> Result<Option<&'static str>, Failure> {
     let sessions = migrations.file_that_creates(TABLE_OF_THE_SESSIONS)?;
+    let outside_accounts = domains::domain_that_has(project, jwt::FILE)?;
 
-    Ok(sessions.is_none().then_some(
+    Ok(sessions.or(outside_accounts).is_none().then_some(
         "Its addresses are for signed in users, and nobody can sign in yet. Run: orbel add auth\n",
     ))
 }

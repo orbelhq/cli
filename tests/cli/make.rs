@@ -196,6 +196,28 @@ fn a_second_domain_leaves_the_first_one_as_it_is() {
 }
 
 #[test]
+fn says_nothing_of_the_sign_in_when_another_service_has_the_accounts() {
+    let project = Sandbox::with_program("4.0.0", "");
+    project.write("src/Users/EntryPoints/OutsideAccounts.php", "<?php");
+
+    let (code, answer) = make_domain(&project, &["Invoice"]);
+
+    assert_eq!(code, 0);
+    assert!(!answer.contains("orbel add auth"), "{answer}");
+}
+
+#[test]
+fn makes_the_domain_of_the_users_when_another_service_has_their_accounts() {
+    let project = Sandbox::with_program("4.0.0", "");
+    project.write("src/Orders/EntryPoints/OutsideAccounts.php", "<?php");
+
+    let (code, answer) = make_domain(&project, &["User"]);
+
+    assert_eq!(code, 0, "{answer}");
+    assert!(project.path("src/Users/Domain/User.php").exists());
+}
+
+#[test]
 fn says_how_to_sign_in_only_when_nobody_can() {
     let project = project();
     let (_, answer) = make_domain(&project, &["Invoice"]);

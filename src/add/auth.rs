@@ -1,5 +1,4 @@
 mod countries;
-mod domain_name;
 mod new_methods;
 mod new_users;
 mod options;
@@ -13,7 +12,6 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::ErrorKind;
 
-use domain_name::DomainName;
 use new_methods::NewMethods;
 use new_users::NewUsers;
 use options::Options;
@@ -22,11 +20,13 @@ use requested_methods::RequestedMethods;
 use sign_in_method::SignInMethod;
 use sign_in_methods_file::SignInMethodsFile;
 
+use crate::add::domain_name::DomainName;
+use crate::add::jwt;
 use crate::failure::Failure;
 use crate::folder::Folder;
-use crate::project::Project;
 use crate::project::copied_code::CopiedCode;
 use crate::project::migrations::{Migrations, MissingTables};
+use crate::project::{Project, domains};
 
 const PACKAGE: &str = "orbel/auth";
 const TABLES_OF_THE_CORE: [&str; 6] = [
@@ -145,6 +145,7 @@ fn prepare_the_tables_of_the_core<'project>(
     domain: &DomainName,
 ) -> Result<MissingTables<'project>, Failure> {
     domain_of_the_users(project)?.map_or(Ok(()), |existing| Err(already_in(&existing)))?;
+    refuse_outside_accounts(project)?;
     refuse_existing_folders(project, domain)?;
     CopiedCode::read(&project.root)?;
     let migrations = Migrations::new(project);
@@ -153,28 +154,24 @@ fn prepare_the_tables_of_the_core<'project>(
     migrations.prepare_missing(&TABLES_OF_THE_CORE, |table| project.migration_stub(table))
 }
 
+fn refuse_outside_accounts(project: &Project) -> Result<(), Failure> {
+    domains::domain_that_has(project, jwt::FILE)?.map_or(Ok(()), |domain| {
+        Err(Failure::refused(format!(
+            "This project accepts the accounts of another service, in src/{domain}/{}, so it \
+             cannot have its own users. Nothing was written.",
+            jwt::FILE
+        )))
+    })
+}
+
 fn already_in(domain: &str) -> Failure {
     Failure::refused(format!(
         "The users of this project are already in src/{domain}, so nothing was written."
     ))
 }
 
-fn domain_of_the_users(project: &Project) -> Result<Option<String>, Failure> {
-    let failure = || Failure::during("Cannot read src");
-    let domains = match fs::read_dir(project.root.join("src")) {
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        domains => domains.map_err(failure())?,
-    };
-
-    for domain in domains {
-        let domain = domain.map_err(failure())?;
-
-        if domain.path().join(sign_in_methods_file::FILE).exists() {
-            return Ok(Some(domain.file_name().to_string_lossy().into_owned()));
-        }
-    }
-
-    Ok(None)
+pub(super) fn domain_of_the_users(project: &Project) -> Result<Option<String>, Failure> {
+    domains::domain_that_has(project, sign_in_methods_file::FILE)
 }
 
 fn refuse_existing_folders(project: &Project, domain: &DomainName) -> Result<(), Failure> {

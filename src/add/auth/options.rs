@@ -1,8 +1,8 @@
 use std::ffi::OsString;
 
-use super::domain_name::DomainName;
 use super::package::PackageCode;
 use super::requested_methods::RequestedMethods;
+use crate::add::domain_name::DomainName;
 use crate::failure::Failure;
 
 /// What follows `orbel add auth`.
@@ -39,7 +39,7 @@ impl Options {
             }
         }
 
-        let domain = domain.as_deref().map(DomainName::parse).transpose()?;
+        let domain = DomainName::parse_option(domain.as_deref(), "orbel add auth")?;
         let methods = RequestedMethods::parse(methods.as_deref(), countries.as_deref())?;
 
         Ok(Some(Self {
