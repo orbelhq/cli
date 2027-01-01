@@ -3,6 +3,7 @@ mod class_index;
 mod clock;
 mod events;
 mod formatting;
+mod functions;
 mod input_output;
 mod literals;
 pub(crate) mod name_scope;
@@ -100,12 +101,24 @@ fn layers(project: &Project) -> Result<&'static str, Failure> {
 
     diagnostics.extend(events::check(&files));
     diagnostics.extend(tables::check(&project.root, &files, &classes)?);
+    diagnostics.extend(tests(&project.root)?);
 
     if diagnostics.is_empty() {
         return Ok("layers: OK\n");
     }
 
     Err(Failure::refused(report(diagnostics)))
+}
+
+fn tests(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
+    let mut diagnostics = Vec::new();
+
+    for path in source_tree::php_files(&root.join("tests"))? {
+        let path = path.strip_prefix(root).unwrap_or(&path).to_string_lossy();
+        diagnostics.extend(rules::check_test(&path, &parse(root, &path)?));
+    }
+
+    Ok(diagnostics)
 }
 
 fn parse_each(root: &Path, files: Vec<SourceFile>) -> Result<Vec<(SourceFile, PhpCode)>, Failure> {

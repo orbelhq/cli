@@ -48,9 +48,10 @@ orbel routes     Show each address, and who can call it.
 orbel jobs       Show the background work: what waits, what is planned, what is set aside.
 orbel feature    Open or close an address that has a switch: orbel feature instant-refund on
 orbel test       Run the tests.
-orbel check      Format the code, then check that each layer uses only what it can, that
-                 PHPStan finds no error, that no package has a known vulnerability, and that
-                 nothing breaks the version that you approved. In a CI, it changes no file.
+orbel check      Format the code, then check that each layer uses only what it can, that no
+                 function or file is too big, that PHPStan finds no error, that no package has
+                 a known vulnerability, and that nothing breaks the version that you approved.
+                 In a CI, it changes no file.
 orbel approve    Check everything, show which addresses open, close or change, then write what
                  you approve in approved.json.
 orbel backup     Copy the database, even while it is used.

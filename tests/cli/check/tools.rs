@@ -1,3 +1,5 @@
+mod silenced_tools;
+mod sizes;
 mod vulnerabilities;
 
 use std::fs;
