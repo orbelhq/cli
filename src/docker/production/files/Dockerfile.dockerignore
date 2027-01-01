@@ -1,0 +1,10 @@
+# Only these enter the image, so no setting and no copy of the database does.
+*
+!approved.json
+!composer.json
+!composer.lock
+!migrations
+!packages
+packages/*/vendor
+!public
+!src

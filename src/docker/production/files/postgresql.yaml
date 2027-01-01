@@ -1,0 +1,11 @@
+  postgresql:
+    <<: *service
+    image: postgres:18-trixie
+    env_file: [{path: postgresql.env, format: raw}]
+    volumes: ["postgresql:/var/lib/postgresql"]
+    configs: [{source: accounts, target: /docker-entrypoint-initdb.d/accounts.sh}]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
+      interval: 10s
+      start_period: 1m
+      start_interval: 1s

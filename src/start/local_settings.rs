@@ -7,10 +7,9 @@ use super::linked_env::{MissingLines, leaves_the_project};
 use super::start_log::StartLog;
 use crate::failure::Failure;
 use crate::project::Project;
-use crate::random::random_key;
+use crate::random::random_keys;
 use crate::settings::{Settings, parse_setting, value_of, with_setting};
 
-const KEYS: [&str; 3] = ["AUTH_KEY", "ENCRYPTION_KEY", "WEBHOOK_SENDING_KEY"];
 const ENVIRONMENT: &str = "ENVIRONMENT";
 const DOCUMENTATION: &str = "OPENAPI";
 
@@ -74,13 +73,6 @@ fn complete_env_file(current: &str, example: &str, keys: &[(&str, String)]) -> S
     text
 }
 
-fn random_keys() -> Result<Vec<(&'static str, String)>, Failure> {
-    KEYS.into_iter()
-        .map(|name| Ok((name, random_key()?)))
-        .collect::<io::Result<_>>()
-        .map_err(Failure::during("Cannot make a random key"))
-}
-
 fn read_if_present(path: &Path) -> Result<Option<String>, Failure> {
     match fs::read_to_string(path) {
         Ok(text) => Ok(Some(text)),
@@ -131,7 +123,7 @@ mod tests {
         "# Your machine.\nENVIRONMENT=production\nPORT=8000\nAUTH_KEY=\n# REDIS_URL=\n";
 
     fn keys(value: &str) -> [(&'static str, String); 3] {
-        KEYS.map(|name| (name, value.to_owned()))
+        crate::random::KEYS.map(|name| (name, value.to_owned()))
     }
 
     #[test]

@@ -1,0 +1,3 @@
+COPY --from=postgres:18-trixie /usr/lib/postgresql/18/bin/pg_dump \
+    /usr/lib/postgresql/18/bin/pg_restore /usr/local/bin/
+COPY --from=postgres:18-trixie /usr/lib/*-linux-gnu/libpq.so.5 /usr/local/lib/
