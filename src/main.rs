@@ -4,10 +4,12 @@ mod add;
 mod ai;
 mod approve;
 mod check;
+mod composer;
 mod docker;
 mod failure;
 mod folder;
 mod make;
+mod new;
 mod program;
 mod project;
 mod random;
@@ -18,8 +20,9 @@ mod start;
 mod terminal;
 mod watchdog;
 
+use std::borrow::Cow;
 use std::env;
-use std::ffi::{OsStr, OsString};
+use std::ffi::OsString;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
@@ -27,6 +30,10 @@ use failure::Failure;
 use project::Project;
 
 const HELP: &str = "\
+orbel new        Create a project: orbel new shop --language php
+                 Choose its database, and what it starts with:
+                 orbel new shop --language php --database postgresql --with redis,auth
+                 Add --docker to run its database, Redis or Memcached in Docker.
 orbel start      Start everything on your machine, and follow each change. Ctrl+C stops it.
                  It is for your machine only: a server runs the program of the project.
 orbel make       Write new code, with every file in its place: orbel make domain Invoice,
@@ -67,13 +74,7 @@ fn main() -> ExitCode {
 }
 
 fn run(arguments: &[OsString]) -> Result<(), Failure> {
-    let (command, rest) = arguments
-        .split_first()
-        .map_or((OsStr::new(""), arguments), |(command, rest)| {
-            (command, rest)
-        });
-
-    let command = command.to_string_lossy();
+    let (command, rest) = split_command(arguments);
 
     if let Some(report) = report_named(&command) {
         refuse_arguments(&command, rest)?;
@@ -89,6 +90,7 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
         "" | "--help" | "-h" => print(HELP),
         "--version" | "-V" => print(concat!("orbel ", env!("CARGO_PKG_VERSION"), "\n")),
         "start" => refuse_arguments("start", rest).and_then(|()| start::start(&Project::find()?)),
+        "new" => print(&new::create(rest)?),
         "ai" => write_ai_files(rest),
         "self-update" => {
             refuse_arguments("self-update", rest).and_then(|()| print(&self_update::update()?))
@@ -103,6 +105,14 @@ fn run(arguments: &[OsString]) -> Result<(), Failure> {
             arguments,
         )?)),
     }
+}
+
+fn split_command(arguments: &[OsString]) -> (Cow<'_, str>, &[OsString]) {
+    arguments
+        .split_first()
+        .map_or((Cow::Borrowed(""), arguments), |(command, rest)| {
+            (command.to_string_lossy(), rest)
+        })
 }
 
 type Report = fn(&Project) -> Result<String, Failure>;

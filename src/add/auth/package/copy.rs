@@ -5,7 +5,7 @@ use super::files_before::FilesBefore;
 use super::phpunit_file;
 use super::vendor_before::VendorBefore;
 use crate::add::auth::PACKAGE;
-use crate::add::composer;
+use crate::composer;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::folder::prepared_files::PreparedFiles;
@@ -118,7 +118,7 @@ impl<'project> PackageCopy<'project> {
             .chain(new_packages)
             .collect();
 
-        if composer::run(self.project, &words, || interruption.is_received())? {
+        if composer::run(&self.project.root, &words, || interruption.is_received())? {
             return Ok(());
         }
 

@@ -12,6 +12,7 @@ mod docker;
 mod env_link;
 mod install;
 mod make;
+mod new;
 mod routes;
 mod sandbox;
 mod start;

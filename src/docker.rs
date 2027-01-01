@@ -17,7 +17,7 @@ use service::Service;
 use crate::failure::Failure;
 use crate::print;
 use crate::project::Project;
-use crate::settings::Settings;
+use crate::settings::{Setting, Settings, lines_of};
 
 /// What Docker says, too long for the terminal.
 pub(crate) const LOG_FILE: &str = ".orbel/docker.log";
@@ -96,18 +96,7 @@ fn add(root: &Path, service: Service) -> Result<String, Failure> {
 fn add_all(root: &Path, mut file: ComposeFile, services: &[Service]) -> Result<String, Failure> {
     refuse_two_databases(&[&file.services(), services].concat())?;
 
-    let mut lines = Vec::new();
-
-    for service in services {
-        let port = free_port(&file)?;
-        file.add(*service, port);
-        lines.push(format!(
-            "{}={}",
-            service.setting_name(),
-            service.address(port)
-        ));
-    }
-
+    let addresses = add_with_free_ports(&mut file, services)?;
     write_checked(root, &file)?;
 
     let data = if services.iter().any(|service| service.is_database()) {
@@ -119,8 +108,35 @@ fn add_all(root: &Path, mut file: ComposeFile, services: &[Service]) -> Result<S
     Ok(format!(
         "{COMPOSE_FILE} is ready. orbel start starts its services, and stops them.\nTo use them, \
          write in .env:\n\n{}\n\n{data}",
-        lines.join("\n")
+        lines_of(&addresses)
     ))
+}
+
+/// Gives the addresses of the services. Nothing is there to break, so Docker is not needed yet.
+pub(crate) fn write_for_a_new_project(
+    root: &Path,
+    services: &[Service],
+) -> Result<Vec<Setting>, Failure> {
+    let mut file = ComposeFile::new(&unique_name(root)?);
+    let addresses = add_with_free_ports(&mut file, services)?;
+    file.write(root)?;
+
+    Ok(addresses)
+}
+
+fn add_with_free_ports(
+    file: &mut ComposeFile,
+    services: &[Service],
+) -> Result<Vec<Setting>, Failure> {
+    services
+        .iter()
+        .map(|service| {
+            let port = free_port(file)?;
+            file.add(*service, port);
+
+            Ok(service.setting(port))
+        })
+        .collect()
 }
 
 /// Docker reads the file first, so a mistake never replaces the one of the project.

@@ -1,4 +1,5 @@
 use crate::failure::Failure;
+use crate::settings::Setting;
 
 const PASSWORD: &str = "local";
 
@@ -49,7 +50,7 @@ impl Service {
         }
     }
 
-    pub(super) fn is_database(self) -> bool {
+    pub(crate) fn is_database(self) -> bool {
         matches!(self, Self::Postgresql | Self::Mysql)
     }
 
@@ -69,13 +70,27 @@ impl Service {
         }
     }
 
-    pub(super) fn address(self, port: u16) -> String {
-        match self {
+    pub(super) fn setting(self, port: u16) -> Setting {
+        let address = match self {
             Self::Postgresql => format!("postgresql://app:{PASSWORD}@127.0.0.1:{port}/app"),
             Self::Mysql => format!("mysql://app:{PASSWORD}@127.0.0.1:{port}/app"),
             Self::Redis => format!("redis://127.0.0.1:{port}"),
             Self::Memcached => format!("memcached://127.0.0.1:{port}"),
-        }
+        };
+
+        Setting::new(self.setting_name(), address)
+    }
+
+    /// The service that the person installed, where it usually answers.
+    pub(crate) fn usual_setting(self, database: &str) -> Setting {
+        let address = match self {
+            Self::Postgresql => format!("postgresql://user@localhost/{database}"),
+            Self::Mysql => format!("mysql://user@localhost/{database}"),
+            Self::Redis => "redis://localhost:6379".to_owned(),
+            Self::Memcached => "memcached://localhost:11211".to_owned(),
+        };
+
+        Setting::new(self.setting_name(), address)
     }
 
     pub(super) fn client_command(self) -> String {

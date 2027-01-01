@@ -40,7 +40,7 @@ impl Project {
         ))
     }
 
-    fn open(root: &Path) -> Result<Self, Failure> {
+    pub(crate) fn open(root: &Path) -> Result<Self, Failure> {
         let kernel = root.join("vendor").join(KERNEL);
         let version = versions_in(&root.join("composer.lock"))?
             .remove(KERNEL)

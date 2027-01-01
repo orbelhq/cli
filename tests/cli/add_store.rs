@@ -3,7 +3,7 @@ mod server;
 use std::os::unix::fs::symlink;
 use std::process::Command;
 
-use crate::sandbox::{Sandbox, text};
+use crate::sandbox::Sandbox;
 
 pub(crate) const EXAMPLE: &str = "# Your settings.\nPORT=8000\n";
 
@@ -23,17 +23,7 @@ pub(crate) fn project() -> Sandbox {
 
 /// The exit code, then what the command says.
 pub(crate) fn add(project: &Sandbox, words: &[&str]) -> (i32, String) {
-    let output = project
-        .orbel(&[&["add"], words].concat())
-        .env_remove("REDIS_URL")
-        .env_remove("MEMCACHED_URL")
-        .output()
-        .unwrap();
-
-    (
-        output.status.code().unwrap(),
-        text(&output.stdout) + &text(&output.stderr),
-    )
+    project.answer(&[&["add"], words].concat())
 }
 
 #[test]
