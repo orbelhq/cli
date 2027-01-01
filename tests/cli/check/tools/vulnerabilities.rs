@@ -53,7 +53,7 @@ fn accepts_packages_without_a_known_vulnerability() {
     let (code, answer) = check_on_a_machine(&project);
 
     assert_eq!(code, Some(0), "{answer}");
-    assert_eq!(answer, CORRECT);
+    assert_eq!(answer, format!("{CORRECT}check: OK\n"));
     assert_eq!(
         project.read("audits"),
         "audit --locked --abandoned=ignore --format=json --no-interaction\n"
@@ -143,7 +143,8 @@ fn says_how_many_vulnerabilities_the_project_ignores() {
 
     assert_eq!(code, Some(0));
     assert!(
-        answer.ends_with("known vulnerabilities: 2 ignored by the settings of Composer\n"),
+        answer
+            .ends_with("known vulnerabilities: 2 ignored by the settings of Composer\ncheck: OK\n"),
         "{answer}"
     );
 }

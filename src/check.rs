@@ -19,6 +19,7 @@ pub(crate) mod rules;
 pub(crate) mod source_file;
 pub(crate) mod source_tree;
 mod tables;
+mod tests;
 mod tool;
 mod violation;
 mod vulnerabilities;
@@ -43,21 +44,23 @@ pub(crate) fn check(project: &Project) -> Result<(), Failure> {
     print(&format(project)?)?;
     print(layers(project)?)?;
     print(php_stan::check(project)?)?;
+    tests::run(project)?;
     print(&vulnerabilities::check(project)?)?;
 
-    let Some(last) = Approval::last(project)? else {
-        return Ok(());
-    };
-    let now = Approval::of(project, &Fingerprint::of(&project.root)?)?;
-    let reminders = published(project, &last, &now)?;
+    if let Some(last) = Approval::last(project)? {
+        let now = Approval::of(project, &Fingerprint::of(&project.root)?)?;
+        let reminders = published(project, &last, &now)?;
+        print(&format!("compatibility: OK\n{reminders}"))?;
+    }
 
-    print(&format!("compatibility: OK\n{reminders}"))
+    print("check: OK\n")
 }
 
 /// An approval cannot rest on a list that Composer did not give.
 pub(crate) fn before_an_approval(project: &Project) -> Result<(), Failure> {
     print(layers(project)?)?;
     print(php_stan::check(project)?)?;
+    tests::run(project)?;
     print(&vulnerabilities::require_none(project)?)
 }
 
@@ -101,7 +104,7 @@ fn layers(project: &Project) -> Result<&'static str, Failure> {
 
     diagnostics.extend(events::check(&files));
     diagnostics.extend(tables::check(&project.root, &files, &classes)?);
-    diagnostics.extend(tests(&project.root)?);
+    diagnostics.extend(rules_of_the_tests(&project.root)?);
 
     if diagnostics.is_empty() {
         return Ok("layers: OK\n");
@@ -110,7 +113,7 @@ fn layers(project: &Project) -> Result<&'static str, Failure> {
     Err(Failure::refused(report(diagnostics)))
 }
 
-fn tests(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
+fn rules_of_the_tests(root: &Path) -> Result<Vec<Diagnostic>, Failure> {
     let mut diagnostics = Vec::new();
 
     for path in source_tree::php_files(&root.join("tests"))? {

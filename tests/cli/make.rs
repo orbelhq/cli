@@ -150,7 +150,12 @@ fn check_accepts_the_new_domain() {
 
     let output = project.orbel(&["check"]).output().unwrap();
 
-    assert_eq!(text(&output.stdout), CORRECT, "{}", text(&output.stderr));
+    assert_eq!(
+        text(&output.stdout),
+        format!("{CORRECT}check: OK\n"),
+        "{}",
+        text(&output.stderr)
+    );
 }
 
 #[test]

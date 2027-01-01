@@ -113,7 +113,7 @@ pub(crate) fn assert_accepted(project: &Sandbox) {
     let output = project.orbel(&["check"]).output().unwrap();
 
     assert_eq!(text(&output.stderr), "");
-    assert_eq!(text(&output.stdout), CORRECT);
+    assert_eq!(text(&output.stdout), format!("{CORRECT}check: OK\n"));
 }
 
 pub(crate) fn assert_accepts(file: &str, content: &str) {

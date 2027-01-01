@@ -40,7 +40,8 @@ fn an_answer_can_gain_a_field_and_lose_a_null() {
     );
 
     assert!(
-        check_after(&read("200", &before), &read("200", &now)).ends_with("compatibility: OK\n")
+        check_after(&read("200", &before), &read("200", &now))
+            .ends_with("compatibility: OK\ncheck: OK\n")
     );
 }
 
@@ -64,8 +65,8 @@ fn a_success_can_lose_one_of_its_answers_but_never_gains_one() {
     let mut documented = one.clone();
     documented["openapi"]["paths"]["/v1/orders"]["post"]["responses"]["429"] = refused;
 
-    assert!(check_after(&two, &one).ends_with("compatibility: OK\n"));
-    assert!(check_after(&one, &documented).ends_with("compatibility: OK\n"));
+    assert!(check_after(&two, &one).ends_with("compatibility: OK\ncheck: OK\n"));
+    assert!(check_after(&one, &documented).ends_with("compatibility: OK\ncheck: OK\n"));
     assert_eq!(
         check_after(&one, &two),
         refusals(&["it can now answer 204"])
@@ -79,7 +80,8 @@ fn a_field_stays_in_each_form_of_an_answer() {
     let either = json!({"anyOf": [session, step]});
 
     assert!(
-        check_after(&read("200", &either), &read("200", &session)).ends_with("compatibility: OK\n")
+        check_after(&read("200", &either), &read("200", &session))
+            .ends_with("compatibility: OK\ncheck: OK\n")
     );
     assert_eq!(
         check_after(&read("200", &session), &read("200", &either)),

@@ -39,7 +39,7 @@ fn a_client_never_has_to_send_more() {
         &["note", "place"],
     );
 
-    assert!(sent_after(&before, &optional).ends_with("compatibility: OK\n"));
+    assert!(sent_after(&before, &optional).ends_with("compatibility: OK\ncheck: OK\n"));
     assert_eq!(
         sent_after(&before, &required),
         refusals(&["it now requires note", "it now requires place"])
@@ -92,7 +92,7 @@ fn a_form_that_holds_itself_is_read_once() {
         &["parts"],
     );
 
-    assert!(check_after(&project, &project).ends_with("compatibility: OK\n"));
+    assert!(check_after(&project, &project).ends_with("compatibility: OK\ncheck: OK\n"));
 }
 
 #[test]
@@ -101,8 +101,8 @@ fn a_limit_on_a_number_changes_no_type() {
     let free = quantity(json!({"type": "integer", "format": "int64"}));
     let limited = quantity(json!({"type": "integer", "minimum": 1}));
 
-    assert!(sent_after(&free, &limited).ends_with("compatibility: OK\n"));
-    assert!(sent_after(&limited, &free).ends_with("compatibility: OK\n"));
+    assert!(sent_after(&free, &limited).ends_with("compatibility: OK\ncheck: OK\n"));
+    assert!(sent_after(&limited, &free).ends_with("compatibility: OK\ncheck: OK\n"));
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn a_text_can_become_free_but_not_the_reverse() {
     let free = id(json!({"type": "string"}));
     let uuid = id(json!({"type": "string", "format": "uuid"}));
 
-    assert!(sent_after(&uuid, &free).ends_with("compatibility: OK\n"));
+    assert!(sent_after(&uuid, &free).ends_with("compatibility: OK\ncheck: OK\n"));
     assert_eq!(
         sent_after(&free, &uuid),
         refusals(&["in its request, id was string, and is now string (uuid)"])
@@ -130,7 +130,7 @@ fn a_body_can_appear_when_nobody_has_to_send_it() {
         }))
     };
 
-    assert!(check_after(&none, &body(false)).ends_with("compatibility: OK\n"));
+    assert!(check_after(&none, &body(false)).ends_with("compatibility: OK\ncheck: OK\n"));
     assert_eq!(
         check_after(&none, &body(true)),
         refusals(&["it now requires a body"])

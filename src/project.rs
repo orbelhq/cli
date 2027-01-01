@@ -15,6 +15,7 @@ use std::{env, fs};
 
 use serde_json::Value;
 
+use crate::composer;
 use crate::failure::Failure;
 use crate::settings::Settings;
 
@@ -144,7 +145,10 @@ fn requires(manifest: &Path, package: &str) -> Result<bool, Failure> {
 }
 
 fn not_installed() -> Failure {
-    Failure::refused("The packages of this project are not installed. Run: composer install")
+    Failure::refused(format!(
+        "The packages of this project are not installed. Run: {}",
+        composer::command_line("install")
+    ))
 }
 
 fn versions_in(list: &Path) -> Result<BTreeMap<String, String>, Failure> {

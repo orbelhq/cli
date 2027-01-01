@@ -63,7 +63,7 @@ fn search(project: &Project) -> Result<Found, Failure> {
     let copies = copied_code.copies()?;
     let Some(list) = audit(&project.root)? else {
         return Ok(Found {
-            command_without_a_list: Some("composer audit --locked".to_owned()),
+            command_without_a_list: Some(composer::command_line("audit --locked")),
             ..Found::default()
         });
     };
@@ -102,7 +102,7 @@ fn vulnerable_package(advisory: &Advisory, version: &str) -> Diagnostic {
     let advice = if package.starts_with(ORBEL) {
         "orbel update".to_owned()
     } else {
-        format!("composer update {package} --with-all-dependencies")
+        composer::command_line(&format!("update {package} --with-all-dependencies"))
     };
 
     Violation::new(

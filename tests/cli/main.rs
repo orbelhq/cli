@@ -9,6 +9,7 @@ mod ai;
 mod approve;
 mod check;
 mod commands;
+mod composer;
 mod docker;
 mod env_link;
 mod install;

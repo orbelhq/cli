@@ -8,7 +8,7 @@ use std::{env, fs};
 
 /// What `check` says of a correct project.
 pub(crate) const CORRECT: &str =
-    "formatting: OK\nlayers: OK\nPHPStan: OK\nknown vulnerabilities: none\n";
+    "formatting: OK\nlayers: OK\nPHPStan: OK\ntests: OK\nknown vulnerabilities: none\n";
 
 static NEXT_NUMBER: AtomicU32 = AtomicU32::new(0);
 
@@ -55,6 +55,8 @@ impl Sandbox {
         sandbox.write(".php-cs-fixer.php", "<?php");
         sandbox.write("vendor/bin/phpstan", "");
         sandbox.write("phpstan.neon", "");
+        sandbox.write("vendor/bin/phpunit", "");
+        sandbox.write("phpunit.xml", "");
 
         sandbox
     }

@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
+use crate::composer;
 use crate::failure::Failure;
 use crate::folder::file;
 
@@ -19,9 +20,9 @@ impl KernelFiles {
 
         if !folder.is_dir() {
             return Err(Failure::refused(format!(
-                "The Orbel of this project brings no files for AI tools: {} is missing. Run: \
-                 composer install",
-                folder.display()
+                "The Orbel of this project brings no files for AI tools: {} is missing. Run: {}",
+                folder.display(),
+                composer::command_line("install")
             )));
         }
 

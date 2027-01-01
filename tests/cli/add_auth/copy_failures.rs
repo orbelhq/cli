@@ -135,12 +135,14 @@ fn gives_everything_back_after_an_interruption() {
 }
 
 #[test]
-fn stops_its_watchdog_when_composer_is_missing() {
+fn stops_its_watchdog_when_the_php_of_composer_is_missing() {
     let project = project_where_an_update("true");
     project.write_program(
         "programs/sh",
         "#!/bin/sh\necho $$ > watchdog\nexec /bin/sh \"$@\"\n",
     );
+
+    project.write_program("programs/composer", "#!/usr/bin/env php\n");
 
     let answer = project
         .orbel(&["add", "auth"])
@@ -148,7 +150,7 @@ fn stops_its_watchdog_when_composer_is_missing() {
         .output()
         .unwrap();
 
-    assert!(text(&answer.stderr).starts_with("Composer is missing."));
+    assert!(text(&answer.stderr).starts_with("FrankenPHP is missing."));
     let watchdog = project.read("watchdog");
     assert!(!run("kill", &["-0", watchdog.trim()]).status.success());
 }
