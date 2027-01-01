@@ -40,12 +40,19 @@ fn a_test_can_write_bytes_that_are_no_text() {
     assert_eq!(output.status.code(), Some(0));
 }
 
+/// The signals of the system stop a program that touches the terminal of another group.
+const TOUCHES_THE_TERMINAL: &str = "sh -c 'kill -TTOU $$; kill -TTIN $$; : > went-on' &
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    [ -f went-on ] && exit 0
+    sleep 1
+done
+exit 1";
+
 #[test]
 fn a_test_that_reads_or_changes_the_terminal_goes_on() {
-    let output =
-        check_with_tests("sh -c 'kill -TTOU $$; kill -TTIN $$; echo \"still here\"' &\nsleep 1");
+    let output = check_with_tests(TOUCHES_THE_TERMINAL);
 
-    assert!(text(&output.stdout).contains("still here\n"));
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
 }
 
 #[test]
