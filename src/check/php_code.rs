@@ -1,9 +1,19 @@
+#[derive(Debug)]
+pub(crate) struct Comment {
+    pub(crate) line: u32,
+    pub(crate) text: String,
+}
+
 /// What the rules need to know of a PHP file.
 #[derive(Debug, Default)]
 pub(crate) struct PhpCode {
     pub(crate) classes: Vec<Class>,
     pub(crate) references: Vec<Reference>,
     pub(crate) syntax_errors: Vec<SyntaxError>,
+    pub(crate) comments: Vec<Comment>,
+    pub(crate) functions: Vec<Function>,
+    /// Without the blank ones nor the comments.
+    pub(crate) lines: usize,
 }
 
 impl PhpCode {
@@ -48,6 +58,38 @@ impl PhpCode {
                 named.name == class && matches!(&named.role, Role::Field(name) if name == field)
             })
     }
+}
+
+#[derive(Debug)]
+pub(crate) struct Function {
+    pub(crate) line: u32,
+    /// A closure has none.
+    pub(crate) name: Option<String>,
+    pub(crate) parameters: usize,
+    pub(crate) role: FunctionRole,
+    pub(crate) body: Option<Body>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum FunctionRole {
+    CarriesData,
+    CreatesObject,
+    Other,
+}
+
+#[derive(Debug)]
+pub(crate) struct Body {
+    /// Without the blank ones nor the comments.
+    pub(crate) lines: usize,
+    pub(crate) complexity: Complexity,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Complexity {
+    pub(crate) levels: u32,
+    /// It starts at 1, which is also the path of a `default`.
+    pub(crate) paths: u32,
+    pub(crate) cognitive: u32,
 }
 
 #[derive(Debug)]

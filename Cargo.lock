@@ -132,6 +132,7 @@ dependencies = [
  "base64",
  "jsonc-parser",
  "php-ast",
+ "php-lexer",
  "php-rs-parser",
  "roxmltree",
  "semver",

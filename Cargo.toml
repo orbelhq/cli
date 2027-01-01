@@ -16,6 +16,7 @@ path = "src/main.rs"
 base64 = "0.23.1"
 jsonc-parser = { version = "0.34.2", features = ["cst"] }
 php-ast = "0.30.1"
+php-lexer = "0.30.1"
 php-rs-parser = "0.30.1"
 roxmltree = { version = "0.21.3", default-features = false, features = ["positions", "std"] }
 semver = "1.0.28"
