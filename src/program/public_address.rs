@@ -5,11 +5,9 @@ use crate::project::Project;
 /// The address of this machine, until the person writes another one.
 pub(crate) fn missing(
     project: &Project,
-    port: u16,
+    port: &str,
 ) -> Result<Option<(&'static str, String)>, Failure> {
-    let given = project.settings()?.value(mcp::ADDRESS);
-
-    if given.is_some_and(|address| !address.is_empty()) || !mcp::uses_address(project)? {
+    if project.settings()?.value(mcp::ADDRESS).is_some() || !mcp::uses_address(project)? {
         return Ok(None);
     }
 
