@@ -45,6 +45,27 @@ fn follows_the_names_of_the_project() {
 }
 
 #[test]
+fn imports_an_identifier_of_another_folder_in_order() {
+    let project = project_with_invoices();
+    let id = "src/Invoices/Domain/InvoiceId.php";
+    let text = project.read(id);
+    fs::remove_file(project.path(id)).unwrap();
+    let text = text.replace("Invoices\\Domain;", "Invoices\\Domain\\Invoice;");
+    project.write("src/Invoices/Domain/Invoice/InvoiceId.php", &text);
+    let repository = "src/Invoices/Domain/InvoiceRepository.php";
+    let import = "use App\\Invoices\\Domain\\Invoice\\InvoiceId;";
+    let namespace = "namespace App\\Invoices\\Domain;\n";
+    let with_import = format!("{namespace}\n{import}\n");
+    change(&project, repository, [namespace, &with_import]);
+
+    let (code, answer) = make_action(&project, "CancelInvoice");
+
+    assert_eq!(code, 0, "{answer}");
+    let next = "use App\\Invoices\\Domain\\InvoiceRepository;";
+    assert!(project.read(ACTION).contains(&format!("{import}\n{next}")));
+}
+
+#[test]
 fn imports_only_the_view_of_another_folder() {
     let project = project_with_invoices();
     let view = "src/Invoices/Application/InvoiceView.php";

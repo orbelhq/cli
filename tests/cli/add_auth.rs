@@ -1,5 +1,6 @@
 mod copy;
 mod copy_failures;
+mod domain;
 mod failures;
 mod methods;
 mod refusals;
@@ -115,23 +116,6 @@ fn installs_the_package_and_writes_the_users() {
     assert!(!names.any(|name| name.to_string_lossy().starts_with(".orbel")));
     assert!(answer.starts_with("Installing.\nsrc/Users and tests/Users are written:"));
     assert!(answer.ends_with("orbel run CreateUser email=you@example.com role=admin\n"));
-}
-
-#[test]
-fn gives_the_domain_the_name_that_the_person_chose() {
-    let project = project();
-
-    assert_eq!(add(&project, &["auth", "--domain", "Iam"]).0, 0);
-
-    assert_eq!(
-        project.read("src/Iam/Domain/User.php"),
-        USER.replace("Users", "Iam")
-    );
-    assert_eq!(
-        project.read("tests/Iam/UserTest.php"),
-        USER_TEST.replace("Users", "Iam")
-    );
-    assert!(!project.path("src/Users").exists());
 }
 
 #[test]

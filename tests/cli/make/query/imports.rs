@@ -89,7 +89,10 @@ fn adds_an_import_beside_the_same_class_with_another_name() {
     let (code, answer) = make_query(&project, "getInvoiceHistory");
 
     assert_eq!(code, 0, "{answer}");
-    let contract = project.read(CONTRACT);
-    assert!(contract.contains(import));
-    assert!(contract.contains("use App\\Invoices\\Domain\\InvoiceId;"));
+    let without_another_name = "use App\\Invoices\\Domain\\InvoiceId;";
+    assert!(
+        project
+            .read(CONTRACT)
+            .contains(&format!("{without_another_name}\n{import}"))
+    );
 }
