@@ -6,6 +6,7 @@ mod log_line;
 mod next_step;
 mod ports;
 mod process_group;
+mod public_address;
 mod server_check;
 mod snapshot;
 mod start_log;
@@ -202,8 +203,13 @@ impl StartCommand<'_> {
     fn command(&self, name: &str) -> Result<Command, Failure> {
         let mut command = program::kernel_command(self.project, &[name.into()])?;
         command.envs(self.ports.iter().flat_map(Ports::environment_variables));
+        command.envs(public_address::missing(self.project, self.api_port())?);
 
         Ok(command)
+    }
+
+    fn api_port(&self) -> u16 {
+        self.ports.as_ref().map_or(0, Ports::api_port)
     }
 
     fn stop_reason(&self) -> Option<StopReason> {
@@ -215,7 +221,7 @@ impl StartCommand<'_> {
     }
 
     fn show_address(&self) -> Result<bool, Failure> {
-        let port = self.ports.as_ref().map_or(0, Ports::api_port);
+        let port = self.api_port();
         let is_open = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).is_ok();
 
         if is_open {

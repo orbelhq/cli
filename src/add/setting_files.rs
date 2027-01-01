@@ -35,6 +35,11 @@ impl<'project> SettingFiles<'project> {
         self.example_value(name).is_some()
     }
 
+    /// With a value or without.
+    pub(super) fn example_names(&self, name: &str) -> bool {
+        value_of(&self.example, name).is_some()
+    }
+
     pub(super) fn refuse_another_value(&self, name: &str, expected: &str) -> Result<(), Failure> {
         self.values(name)
             .find(|(_, value)| *value != expected)
@@ -49,7 +54,7 @@ impl<'project> SettingFiles<'project> {
         example.into_iter().chain(local)
     }
 
-    pub(super) fn example_value(&self, name: &str) -> Option<&str> {
+    fn example_value(&self, name: &str) -> Option<&str> {
         value_of(&self.example, name).filter(|value| !value.is_empty())
     }
 

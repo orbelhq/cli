@@ -105,7 +105,7 @@ fn write(
 
     let answers = [
         of_the_service.as_ref().map(added),
-        of_the_api.as_ref().map(mcp::answer_about),
+        of_the_api.map(|_| mcp::answer_about_the_address()),
     ];
 
     Ok(answers.into_iter().flatten().collect())

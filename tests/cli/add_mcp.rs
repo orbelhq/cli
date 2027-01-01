@@ -6,7 +6,7 @@ use crate::add_store::{EXAMPLE, add};
 use crate::sandbox::Sandbox;
 
 const COMPOSER: &str = "#!/bin/sh\necho \"composer $*\" >> composer.log\n";
-const PUBLIC_URL: &str = "PUBLIC_URL=http://localhost:8000\n";
+const PUBLIC_URL: &str = "PUBLIC_URL=\n";
 const JWT: [&str; 5] = [
     "jwt",
     "--issuer",
@@ -17,19 +17,24 @@ const JWT: [&str; 5] = [
 
 fn project_with(packages: &[&str]) -> Sandbox {
     let project = Sandbox::with_program("4.0.0", "");
+    install(&project, packages);
+    project.write(".env.example", EXAMPLE);
+    project.write_program("vendor/bin/composer", COMPOSER);
+
+    project
+}
+
+pub(crate) fn install(project: &Sandbox, packages: &[&str]) {
     let required: BTreeMap<_, _> = packages
         .iter()
         .chain(&["framework"])
         .map(|package| (format!("orbel/{package}"), "^4.0"))
         .collect();
     project.write("composer.json", &json!({"require": required}).to_string());
+
     for package in packages {
         project.write(&format!("vendor/orbel/{package}/composer.json"), "{}");
     }
-    project.write(".env.example", EXAMPLE);
-    project.write_program("vendor/bin/composer", COMPOSER);
-
-    project
 }
 
 #[test]
@@ -59,19 +64,9 @@ fn writes_the_address_of_the_api_beside_the_accounts_of_a_service() {
         project.read(".env.example"),
         format!("{EXAMPLE}{PUBLIC_URL}")
     );
-    assert!(answer.contains("On a server, PUBLIC_URL is"), "{answer}");
-}
-
-#[test]
-fn the_address_has_the_port_of_the_project() {
-    let project = project_with(&["jwt"]);
-    project.write(".env.example", "PORT=3000\n");
-
-    add(&project, &["mcp"]);
-
-    assert_eq!(
-        project.read(".env.example"),
-        "PORT=3000\nPUBLIC_URL=http://localhost:3000\n"
+    assert!(
+        answer.contains("PUBLIC_URL is in .env.example, without a value"),
+        "{answer}"
     );
 }
 
@@ -86,7 +81,10 @@ fn the_accounts_of_a_service_that_come_later_bring_the_address() {
         project.read(".env.example"),
         format!("{EXAMPLE}COMPANY_LOGIN_URL={}\n{PUBLIC_URL}", JWT[2])
     );
-    assert!(answer.contains("On a server, PUBLIC_URL is"), "{answer}");
+    assert!(
+        answer.contains("PUBLIC_URL is in .env.example, without a value"),
+        "{answer}"
+    );
 }
 
 #[test]
