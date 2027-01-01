@@ -77,6 +77,7 @@ fn leaves_the_files_of_tools_and_packages_alone() {
         "docs/example.php",
         "deploy/deploy.php",
         "observability/alloy.config",
+        "backups/app-20270105-090000.db",
         "data/files/a.php",
         "node_modules/flatted/flatted.php",
         "build/report.php",

@@ -12,7 +12,7 @@ use crate::failure::Failure;
 use crate::project::copied_code::PACKAGES;
 
 /// The folders of a PHP project, then those that Git ignores.
-const KNOWN_FOLDERS: [&str; 13] = [
+const KNOWN_FOLDERS: [&str; 14] = [
     "src",
     "public",
     "tests",
@@ -22,6 +22,7 @@ const KNOWN_FOLDERS: [&str; 13] = [
     "observability",
     PACKAGES,
     "data",
+    "backups",
     "vendor",
     "node_modules",
     "build",
