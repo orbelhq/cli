@@ -1,7 +1,7 @@
 [package]
 name = "orbel-cli"
 description = "The orbel command: works with the Orbel project that you are in."
-version = "1.0.0-beta.1"
+version = "1.0.0-beta.2"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
