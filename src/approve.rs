@@ -22,7 +22,7 @@ pub(crate) fn approve(project: &Project, rest: &[OsString]) -> Result<(), Failur
     };
 
     let code = Fingerprint::of(&project.root)?;
-    print(check::layers(project)?)?;
+    print(&check::before_an_approval(project)?)?;
     let last = Approval::last(project)?;
     let now = Approval::of(project, &code)?;
 

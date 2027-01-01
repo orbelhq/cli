@@ -56,7 +56,7 @@ fn reminds_of_an_address_that_ended() {
 
     assert_eq!(
         check_after(&before, &ending("2025-06-30")),
-        "layers: OK\ncompatibility: OK\n\
+        "layers: OK\nknown vulnerabilities: none\ncompatibility: OK\n\
          GET /v1/orders: this address ended on 2025-06-30. Remove its route. (H15)\n"
     );
     assert!(check_after(&before, &ending("9999-06-30")).ends_with("compatibility: OK\n"));

@@ -2,12 +2,10 @@ use std::collections::BTreeMap;
 
 use crate::failure::Failure;
 use crate::folder::Folder;
-use crate::project::Project;
 use crate::project::migrations::Migrations;
+use crate::project::{ORBEL, Project};
 use crate::watchdog::interruption::Interruption;
 use crate::{ai, composer};
-
-const VENDOR: &str = "orbel/";
 
 /// Each step can run again, so a command that was cut finishes its work the next time.
 pub(crate) fn update() -> Result<String, Failure> {
@@ -63,7 +61,7 @@ fn update_packages(project: &Project) -> Result<(), Failure> {
 fn compare(before: &BTreeMap<String, String>, after: &BTreeMap<String, String>) -> String {
     after
         .iter()
-        .filter(|(package, _)| package.starts_with(VENDOR))
+        .filter(|(package, _)| package.starts_with(ORBEL))
         .map(|(package, version)| match before.get(package) {
             Some(previous) if previous != version => {
                 format!("{package} goes from {previous} to {version}.\n")

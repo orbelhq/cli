@@ -152,7 +152,7 @@ fn check_accepts_the_new_domain() {
 
     assert_eq!(
         text(&output.stdout),
-        "layers: OK\n",
+        "layers: OK\nknown vulnerabilities: none\n",
         "{}",
         text(&output.stderr)
     );

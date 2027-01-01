@@ -57,7 +57,7 @@ impl ComposerManifest {
 
     /// Composer takes the first repository that has the package.
     fn prefer(&self, folder: &str, origin: &Origin) -> Option<()> {
-        let versions = object([(origin.package, origin.version.as_str().into())]);
+        let versions = object([(&origin.package, origin.version.as_str().into())]);
         let options = object([("symlink", true.into()), ("versions", versions)]);
         let repository = object([
             ("type", "path".into()),
@@ -180,7 +180,7 @@ mod tests {
 
     fn with_a_copy(project: &str) -> Result<String, Failure> {
         let origin = Origin {
-            package: "orbel/auth",
+            package: "orbel/auth".to_owned(),
             version: "4.0.1".to_owned(),
         };
         let package = ComposerManifest::parse(PACKAGE)?;

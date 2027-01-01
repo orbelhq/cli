@@ -14,3 +14,4 @@ mod sessions;
 mod shop;
 mod tables;
 mod views;
+mod vulnerabilities;

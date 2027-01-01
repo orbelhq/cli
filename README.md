@@ -34,7 +34,7 @@ orbel start
 | `orbel make` | Writes a new domain, action, query, event or rule, with every file in its place |
 | `orbel routes` | Shows each address of your API, who can call it, and what it refuses |
 | `orbel test` | Runs your tests |
-| `orbel check` | Checks that each layer of your code uses only what it can, and that nothing breaks the version that you approved |
+| `orbel check` | Checks that each layer of your code uses only what it can, that no package has a known vulnerability, and that nothing breaks the version that you approved |
 | `orbel approve` | Checks everything, shows which addresses open, close or change, then records what you approve |
 | `orbel add` | Turns on a part of Orbel, such as the background work or the cache, with the table that it needs |
 | `orbel docker` | Runs PostgreSQL, MySQL, Redis or Memcached in Docker, on your computer |

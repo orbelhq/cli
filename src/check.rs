@@ -17,6 +17,7 @@ pub(crate) mod source_file;
 pub(crate) mod source_tree;
 mod tables;
 mod violation;
+mod vulnerabilities;
 
 use std::fs;
 use std::path::Path;
@@ -33,14 +34,24 @@ use crate::project::approval::Approval;
 use crate::project::approval::fingerprint::Fingerprint;
 
 pub(crate) fn check(project: &Project) -> Result<String, Failure> {
-    let layers = layers(project)?;
+    let without_approval = format!("{}{}", layers(project)?, vulnerabilities::check(project)?);
     let Some(last) = Approval::last(project)? else {
-        return Ok(layers.to_owned());
+        return Ok(without_approval);
     };
     let now = Approval::of(project, &Fingerprint::of(&project.root)?)?;
     let reminders = published(project, &last, &now)?;
 
-    Ok(format!("{layers}compatibility: OK\n{reminders}"))
+    Ok(format!("{without_approval}compatibility: OK\n{reminders}"))
+}
+
+/// An approval cannot rest on a list that Composer did not give.
+pub(crate) fn before_an_approval(project: &Project) -> Result<String, Failure> {
+    let layers = layers(project)?;
+
+    Ok(format!(
+        "{layers}{}",
+        vulnerabilities::require_none(project)?
+    ))
 }
 
 /// Refuses what breaks a version that was approved, and gives what a person can remove.
@@ -61,7 +72,7 @@ pub(crate) fn published(
     Ok(report(compatibility.reminders) + "\n")
 }
 
-pub(crate) fn layers(project: &Project) -> Result<&'static str, Failure> {
+fn layers(project: &Project) -> Result<&'static str, Failure> {
     let tree = SourceTree::read(&project.root)?;
     let mut diagnostics = tree.diagnostics;
     let files = parse_each(&project.root, tree.files)?;

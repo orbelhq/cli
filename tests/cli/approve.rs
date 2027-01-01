@@ -73,7 +73,8 @@ fn writes_what_a_server_and_the_next_approval_read() {
     assert_eq!(answer.code, Some(0), "{}", answer.errors);
     assert_eq!(
         answer.output,
-        "layers: OK\n\nNothing was approved before, so everything is new.\n\n\
+        "layers: OK\nknown vulnerabilities: none\n\n\
+         Nothing was approved before, so everything is new.\n\n\
          Opens\n- POST /v1/orders: signed in\n\
          approved.json is written. Commit it with the code before you publish.\n"
     );
@@ -104,7 +105,7 @@ fn a_second_time_there_is_nothing_to_approve() {
     assert_eq!(answer.code, Some(0));
     assert_eq!(
         answer.output,
-        "layers: OK\nEverything is already approved.\n"
+        "layers: OK\nknown vulnerabilities: none\nEverything is already approved.\n"
     );
 }
 
