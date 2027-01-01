@@ -2,12 +2,14 @@ mod calls;
 mod class_index;
 mod clock;
 mod events;
+mod formatting;
 mod input_output;
 mod literals;
 pub(crate) mod name_scope;
 mod origin;
 pub(crate) mod parser;
 pub(crate) mod php_code;
+mod php_stan;
 mod published;
 mod randomness;
 mod reference_collector;
@@ -16,11 +18,12 @@ pub(crate) mod rules;
 pub(crate) mod source_file;
 pub(crate) mod source_tree;
 mod tables;
+mod tool;
 mod violation;
 mod vulnerabilities;
 
-use std::fs;
 use std::path::Path;
+use std::{env, fs};
 
 use class_index::ClassIndex;
 use php_code::PhpCode;
@@ -29,29 +32,42 @@ use source_tree::SourceTree;
 use violation::Diagnostic;
 
 use crate::failure::Failure;
+use crate::print;
 use crate::project::Project;
 use crate::project::approval::Approval;
 use crate::project::approval::fingerprint::Fingerprint;
 
-pub(crate) fn check(project: &Project) -> Result<String, Failure> {
-    let without_approval = format!("{}{}", layers(project)?, vulnerabilities::check(project)?);
+/// The person reads each answer as soon as it is known.
+pub(crate) fn check(project: &Project) -> Result<(), Failure> {
+    print(&format(project)?)?;
+    print(layers(project)?)?;
+    print(php_stan::check(project)?)?;
+    print(&vulnerabilities::check(project)?)?;
+
     let Some(last) = Approval::last(project)? else {
-        return Ok(without_approval);
+        return Ok(());
     };
     let now = Approval::of(project, &Fingerprint::of(&project.root)?)?;
     let reminders = published(project, &last, &now)?;
 
-    Ok(format!("{without_approval}compatibility: OK\n{reminders}"))
+    print(&format!("compatibility: OK\n{reminders}"))
 }
 
 /// An approval cannot rest on a list that Composer did not give.
-pub(crate) fn before_an_approval(project: &Project) -> Result<String, Failure> {
-    let layers = layers(project)?;
+pub(crate) fn before_an_approval(project: &Project) -> Result<(), Failure> {
+    print(layers(project)?)?;
+    print(php_stan::check(project)?)?;
+    print(&vulnerabilities::require_none(project)?)
+}
 
-    Ok(format!(
-        "{layers}{}",
-        vulnerabilities::require_none(project)?
-    ))
+/// It can change the files, so it comes before everything that reads them.
+pub(crate) fn format(project: &Project) -> Result<String, Failure> {
+    formatting::check(project)
+}
+
+/// GitHub and GitLab give this variable.
+fn is_in_a_ci() -> bool {
+    env::var_os("CI").is_some_and(|value| !value.is_empty() && value != "false")
 }
 
 /// Refuses what breaks a version that was approved, and gives what a person can remove.
@@ -95,14 +111,14 @@ fn layers(project: &Project) -> Result<&'static str, Failure> {
 fn parse_each(root: &Path, files: Vec<SourceFile>) -> Result<Vec<(SourceFile, PhpCode)>, Failure> {
     files
         .into_iter()
-        .map(|file| parse(root, &file).map(|code| (file, code)))
+        .map(|file| parse(root, &file.path).map(|code| (file, code)))
         .collect()
 }
 
 /// PHP runs a file in another encoding than UTF-8, so it is read too.
-fn parse(root: &Path, file: &SourceFile) -> Result<PhpCode, Failure> {
-    let source = fs::read(root.join(&file.path))
-        .map_err(Failure::during(format!("Cannot read {}", file.path)))?;
+fn parse(root: &Path, path: &str) -> Result<PhpCode, Failure> {
+    let source =
+        fs::read(root.join(path)).map_err(Failure::during(format!("Cannot read {path}")))?;
 
     Ok(parser::parse(&String::from_utf8_lossy(&source)))
 }

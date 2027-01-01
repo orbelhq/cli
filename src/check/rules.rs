@@ -16,7 +16,7 @@ pub(crate) fn check(
     classes: &ClassIndex<'_>,
 ) -> Vec<Diagnostic> {
     if !code.syntax_errors.is_empty() {
-        return syntax_errors(file, code);
+        return syntax_errors(&file.path, code);
     }
 
     let declarations = code
@@ -40,9 +40,9 @@ pub(crate) fn check(
     diagnostics
 }
 
-fn syntax_errors(file: &SourceFile, code: &PhpCode) -> Vec<Diagnostic> {
+pub(crate) fn syntax_errors(path: &str, code: &PhpCode) -> Vec<Diagnostic> {
     code.syntax_errors
         .iter()
-        .map(|error| Violation::syntax_error(&error.message).at(&file.path, Some(error.line)))
+        .map(|error| Violation::syntax_error(&error.message).at(path, Some(error.line)))
         .collect()
 }

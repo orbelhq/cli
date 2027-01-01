@@ -8,6 +8,7 @@ use crate::project::Project;
 use crate::watchdog::{self, Program, answer};
 
 const TIME_TO_STOP: Duration = Duration::from_secs(10);
+const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
 pub(crate) fn require(project: &Project, package: &str) -> Result<(), Failure> {
     run(
@@ -41,7 +42,7 @@ pub(crate) fn answer(folder: &Path, words: &[&str]) -> Result<Option<String>, Fa
     let mut composer = composer(folder, words);
     composer.command.stderr(Stdio::null());
 
-    Ok(answer::read(composer, || false)?.map(|answer| answer.text))
+    Ok(answer::read(composer, LONGEST_WAIT, || false)?.map(|answer| answer.text))
 }
 
 fn composer(folder: &Path, words: &[&str]) -> Program {

@@ -1,7 +1,7 @@
 use serde_json::{Value, json};
 
 use super::{GUARD, address, approve, project, set_routes, write_guard};
-use crate::sandbox::Sandbox;
+use crate::sandbox::{CORRECT, Sandbox};
 
 const TEAM: &str = "App\\Users\\Application\\TeamOnly";
 
@@ -16,7 +16,8 @@ fn changes(project: &Sandbox) -> String {
     let output = approve(project, &[]).output;
 
     output
-        .trim_start_matches("layers: OK\nknown vulnerabilities: none\n\n")
+        .trim_start_matches(CORRECT)
+        .trim_start_matches('\n')
         .to_owned()
 }
 

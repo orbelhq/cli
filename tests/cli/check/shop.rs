@@ -1,4 +1,4 @@
-use crate::sandbox::{Sandbox, text};
+use crate::sandbox::{CORRECT, Sandbox, text};
 
 pub(crate) const ACTION: &str = "src/Orders/Application/CancelOrder.php";
 pub(crate) const ENTITY: &str = "src/Orders/Domain/Order.php";
@@ -81,7 +81,7 @@ pub(crate) fn routes(import: &str) -> String {
 
 pub(crate) fn check(project: &Sandbox) -> String {
     let output = project.orbel(&["check"]).output().unwrap();
-    assert_eq!(text(&output.stdout), "");
+    assert_eq!(text(&output.stdout), "formatting: OK\n");
     assert_eq!(output.status.code(), Some(1));
 
     text(&output.stderr)
@@ -113,10 +113,7 @@ pub(crate) fn assert_accepted(project: &Sandbox) {
     let output = project.orbel(&["check"]).output().unwrap();
 
     assert_eq!(text(&output.stderr), "");
-    assert_eq!(
-        text(&output.stdout),
-        "layers: OK\nknown vulnerabilities: none\n"
-    );
+    assert_eq!(text(&output.stdout), CORRECT);
 }
 
 pub(crate) fn assert_accepts(file: &str, content: &str) {

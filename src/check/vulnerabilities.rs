@@ -1,13 +1,12 @@
 mod advisory;
 mod copies;
 
-use std::env;
 use std::path::Path;
 
 use advisory::{Advisory, KnownList};
 
-use super::report;
 use super::violation::{Diagnostic, Violation};
+use super::{is_in_a_ci, report};
 use crate::composer;
 use crate::failure::Failure;
 use crate::project::copied_code::CopiedCode;
@@ -49,11 +48,6 @@ fn refuse(found: Found) -> Result<String, Failure> {
             format!("known vulnerabilities: {ignored} ignored by the settings of Composer\n")
         }
     })
-}
-
-/// GitHub and GitLab give this variable.
-fn is_in_a_ci() -> bool {
-    env::var_os("CI").is_some_and(|value| !value.is_empty() && value != "false")
 }
 
 #[derive(Default)]

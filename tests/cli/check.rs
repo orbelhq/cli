@@ -13,5 +13,5 @@ mod routes;
 mod sessions;
 mod shop;
 mod tables;
+mod tools;
 mod views;
-mod vulnerabilities;

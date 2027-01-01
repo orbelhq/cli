@@ -3,7 +3,8 @@ use std::os::unix::fs::symlink;
 
 use serde_json::json;
 
-use super::{check_in_a_ci, check_on_a_machine, lock_file, project};
+use super::{lock_file, project};
+use crate::check::tools::{check_in_a_ci, check_on_a_machine};
 use crate::sandbox::Sandbox;
 
 fn copied_code(project: &Sandbox, folder: &str, corrected: &[&str]) {
