@@ -33,7 +33,9 @@ fn never_creates_the_missing_file_of_a_link() {
     let answer = project.failed_start();
 
     assert!(!elsewhere.path("shared.env").exists());
-    assert!(answer.contains("AUTH_KEY, ENCRYPTION_KEY, ENVIRONMENT, WEBHOOK_SENDING_KEY."));
+    assert!(
+        answer.contains("AUTH_KEY, ENCRYPTION_KEY, ENVIRONMENT, OPENAPI, WEBHOOK_SENDING_KEY.")
+    );
 }
 
 #[test]
