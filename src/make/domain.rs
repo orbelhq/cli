@@ -6,6 +6,7 @@ use crate::add::jwt;
 use crate::failure::Failure;
 use crate::folder::prepared_files::PreparedFiles;
 use crate::project::migrations::{Migrations, NewMigration};
+use crate::project::php_file::imports;
 use crate::project::{Project, domains};
 
 const FILES: [(&str, &str); 12] = [
@@ -75,7 +76,7 @@ pub(super) fn make(project: &Project, names: &Names) -> Result<String, Failure> 
 
     let mut files: BTreeMap<String, String> = FILES
         .iter()
-        .map(|(place, text)| (names.fill(place), names.fill(text)))
+        .map(|(place, text)| (names.fill(place), imports::in_order(&names.fill(text))))
         .collect();
     let mut places = vec![migration.move_into(&mut files)];
     places.extend(folders);

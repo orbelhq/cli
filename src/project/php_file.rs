@@ -1,5 +1,6 @@
 mod declarations;
 pub(crate) mod end_of_file;
+pub(crate) mod imports;
 
 use declarations::Declarations;
 pub(crate) use declarations::DeclaredClass;
@@ -93,7 +94,9 @@ impl PhpFile {
     /// `None` when the file has no `use` line to follow.
     fn with_import(&self, class: &str) -> Option<Self> {
         let imports = &self.declarations.imports;
-        let next = imports.iter().find(|import| import.name.as_str() > class);
+        let next = imports
+            .iter()
+            .find(|import| imports::rank(&import.name) > imports::rank(class));
         let line = format!("use {class};");
 
         match next {

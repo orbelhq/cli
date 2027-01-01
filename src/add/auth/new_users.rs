@@ -10,6 +10,7 @@ use crate::folder::prepared_files::PreparedFiles;
 use crate::project::Project;
 use crate::project::copied_code::{CopiedCode, FILE, Origin};
 use crate::project::migrations::{Migrations, MissingTables};
+use crate::project::php_file::imports;
 
 /// What the package delivers, once it belongs to the project.
 pub(super) struct NewUsers<'project> {
@@ -111,9 +112,12 @@ fn with_methods(
 }
 
 fn in_the_namespace_of(domain: &DomainName, text: &str) -> String {
-    text.replace(&format!("App\\{USERS}"), &format!("App\\{domain}"))
+    let text = text
+        .replace(&format!("App\\{USERS}"), &format!("App\\{domain}"))
         .replace(
             &format!("App\\Tests\\{USERS}"),
             &format!("App\\Tests\\{domain}"),
-        )
+        );
+
+    imports::in_order(&text)
 }

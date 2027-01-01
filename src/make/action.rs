@@ -14,7 +14,7 @@ use super::words;
 use crate::check::php_code::short_name;
 use crate::failure::Failure;
 use crate::project::Project;
-use crate::project::php_file::PhpFile;
+use crate::project::php_file::{PhpFile, imports};
 
 const CALLER: &str = "Orbel\\Application\\Caller";
 
@@ -77,7 +77,9 @@ impl NewAction<'_> {
         ];
 
         Ok(Changes {
-            new: new.map(|(place, text)| (place, self.fill(text))).into(),
+            new: new
+                .map(|(place, text)| (place, imports::in_order(&self.fill(text))))
+                .into(),
             changed: vec![self.changed_aggregate()?, self.route.write()?],
         })
     }
