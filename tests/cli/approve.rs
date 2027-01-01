@@ -50,6 +50,7 @@ fn set_routes(project: &Sandbox, routes: &Value) {
 pub(crate) fn approve(project: &Sandbox, options: &[&str]) -> Answer {
     let output = project
         .orbel(&[&["approve"], options].concat())
+        .env_remove("CI")
         .output()
         .unwrap();
 
