@@ -103,7 +103,7 @@ fn installs_the_package_and_writes_the_users() {
     assert_eq!(code, 0, "{answer}");
     assert_eq!(
         project.read("composer.log"),
-        "composer require --no-interaction orbel/auth\n"
+        "composer require --no-interaction orbel/auth:^4.0@beta\n"
     );
     assert_eq!(project.read("src/Users/Domain/User.php"), USER);
     assert_eq!(project.read("tests/Users/UserTest.php"), USER_TEST);

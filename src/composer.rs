@@ -12,10 +12,18 @@ use crate::watchdog::{self, Program, answer};
 const TIME_TO_STOP: Duration = Duration::from_secs(10);
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
+/// The versions of Orbel that this command knows, betas included.
+pub(crate) const VERSIONS_OF_ORBEL: &str = "^4.0@beta";
+
+/// A package of Orbel, as Composer reads it in `composer require`.
+pub(crate) fn package_of_orbel(name: &str) -> String {
+    format!("{name}:{VERSIONS_OF_ORBEL}")
+}
+
 pub(crate) fn require(project: &Project, package: &str) -> Result<(), Failure> {
     run(
         &project.root,
-        &["require", "--no-interaction", package],
+        &["require", "--no-interaction", &package_of_orbel(package)],
         || false,
     )?
     .then_some(())

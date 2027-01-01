@@ -5,6 +5,7 @@ use jsonc_parser::ParseOptions;
 use jsonc_parser::cst::CstRootNode;
 
 use super::choice::Language;
+use crate::composer::VERSIONS_OF_ORBEL;
 use crate::failure::Failure;
 use crate::folder::Folder;
 use crate::folder::file;
@@ -12,7 +13,7 @@ use crate::folder::file;
 /// The repository that holds the first files of a project.
 pub(super) struct Skeleton {
     pub(super) package: &'static str,
-    pub(super) version: &'static str,
+    pub(super) versions: &'static str,
 }
 
 impl Skeleton {
@@ -20,8 +21,7 @@ impl Skeleton {
         match language {
             Language::Php => Self {
                 package: "orbel/php",
-                // The branch, until the version 4.0.0 is published.
-                version: "4.x-dev",
+                versions: VERSIONS_OF_ORBEL,
             },
         }
     }

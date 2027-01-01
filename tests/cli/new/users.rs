@@ -29,6 +29,6 @@ fn auth_writes_the_users_of_the_project() {
     assert!(
         folder
             .read("composer.log")
-            .ends_with("\ncomposer require --no-interaction orbel/auth\n")
+            .ends_with("\ncomposer require --no-interaction orbel/auth:^4.0@beta\n")
     );
 }

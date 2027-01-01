@@ -30,7 +30,7 @@ const MANIFEST: &str = r#"{
     "homepage": "https://orbelhq.com",
     "license": "MIT",
     "require": {
-        "orbel/framework": "4.0.x-dev"
+        "orbel/framework": "^4.0@beta"
     }
 }
 "#;
@@ -95,7 +95,7 @@ fn creates_a_project_that_says_nothing_of_the_repository_of_orbel() {
     assert_eq!(
         folder.read("composer.log"),
         "composer create-project --no-interaction --no-install --remove-vcs \
-         orbel/php shop 4.x-dev\n\
+         orbel/php shop ^4.0@beta\n\
          composer install --no-interaction\n"
     );
     for absent in [".github", "LICENSE", "README.md", "compose.yaml", ".env"] {
@@ -103,7 +103,7 @@ fn creates_a_project_that_says_nothing_of_the_repository_of_orbel() {
     }
     assert_eq!(
         serde_json::from_str::<Value>(&folder.read("shop/composer.json")).unwrap(),
-        json!({"type": "project", "require": {"orbel/framework": "4.0.x-dev"}})
+        json!({"type": "project", "require": {"orbel/framework": "^4.0@beta"}})
     );
     for (file, content) in &SKELETON[5..] {
         assert_eq!(folder.read(&format!("shop/{file}")), *content);
