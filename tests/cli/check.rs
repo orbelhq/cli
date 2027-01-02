@@ -5,6 +5,7 @@ mod clock;
 mod domains;
 mod folders;
 mod input_output;
+mod instructions;
 mod invoices;
 mod layers;
 mod notifications;
