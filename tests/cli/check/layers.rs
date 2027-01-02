@@ -1,3 +1,5 @@
+mod instructions;
+
 use crate::check::shop::{
     ACTION, ENTITY, QUERIES, ROUTES, action, assert_accepted, assert_refused, entity, queries,
     refusals, routes, shop,
