@@ -99,11 +99,13 @@ fn refuses_a_file_without_a_class_outside_the_entry_points() {
 }
 
 #[test]
-fn lets_only_the_channels_of_notifications_have_no_class() {
+fn refuses_channels_and_bindings_that_are_not_at_their_place() {
     for file in [
         "src/Notifications/Infrastructure/OrangeSms.php",
         "src/Notifications/Domain/Channels.php",
         "src/Orders/Infrastructure/Channels.php",
+        "src/Orders/Application/Bindings.php",
+        "src/Orders/Infrastructure/Payments/Bindings.php",
     ] {
         assert_refused(file, "<?php", &["no class", "(N1)"]);
     }

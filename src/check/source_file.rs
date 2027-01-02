@@ -90,11 +90,12 @@ impl SourceFile {
         format!("App\\{}", name.replace('/', "\\"))
     }
 
-    /// Routes, listeners, schedules and channels are instructions, without a class.
+    /// Routes, listeners, schedules, channels and bindings are instructions, without a class.
     pub(crate) fn holds_instructions(&self) -> bool {
         self.layer == Layer::EntryPoints
             || self.path.starts_with("src/Notifications/Infrastructure/")
                 && self.path.ends_with("/Channels.php")
+            || self.path == format!("src/{}/Infrastructure/Bindings.php", self.domain)
     }
 
     pub(crate) fn is_among_the_errors(&self) -> bool {

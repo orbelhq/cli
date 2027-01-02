@@ -1,3 +1,5 @@
+mod instructions;
+
 use crate::check::shop::{
     ACTION, ENTITY, QUERIES, ROUTES, action, assert_accepted, assert_refused, entity, queries,
     refusals, routes, shop,
@@ -184,21 +186,4 @@ fn keeps_the_entry_points_out_of_the_infrastructure() {
         &content,
         &["App\\Orders\\EntryPoints\\OrderRoutes", "(S3)"],
     );
-}
-
-#[test]
-fn lets_the_channels_name_their_providers() {
-    let shop = shop();
-    shop.write(
-        "src/Notifications/Infrastructure/OrangeSms.php",
-        "<?php namespace App\\Notifications\\Infrastructure; final class OrangeSms implements \
-         \\Orbel\\Notifications\\SmsProvider {}",
-    );
-    shop.write(
-        "src/Notifications/Infrastructure/Channels.php",
-        "<?php use App\\Notifications\\Infrastructure\\OrangeSms; \
-         Orbel\\Notifications\\Channel::sms(OrangeSms::class);",
-    );
-
-    assert_accepted(&shop);
 }
