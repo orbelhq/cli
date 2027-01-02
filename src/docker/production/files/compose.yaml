@@ -30,7 +30,7 @@ services:
     command: serve
     env_file: [{path: api.env, format: raw}]
     volumes: ["files:/app/data"]
-    stop_grace_period: 40s
+    stop_grace_period: 65s
     healthcheck:
       test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health/ready"]
       interval: 10s
@@ -76,7 +76,7 @@ configs:
     content: |
       {$$API_ADDRESS} {
         reverse_proxy api:8000 {
-          lb_try_duration 45s
+          lb_try_duration 70s
         }
       }
 

@@ -137,3 +137,31 @@ fn a_project_without_its_lock_file_gets_nothing() {
     assert!(answer.contains("Run: composer install"), "{answer}");
     assert!(!project.path("deploy").exists());
 }
+
+#[test]
+fn the_api_has_more_time_to_stop_than_the_worker() {
+    let project = project("");
+
+    docker(&project, &INIT);
+
+    let compose = project.read("deploy/compose.yaml");
+    let times: Vec<_> = compose
+        .lines()
+        .filter(|line| line.contains("stop_grace_period"))
+        .collect();
+    assert_eq!(
+        times,
+        ["    stop_grace_period: 65s", "    stop_grace_period: 40s"]
+    );
+}
+
+#[test]
+fn a_caller_waits_longer_than_the_api_takes_to_stop() {
+    let project = project("");
+
+    docker(&project, &INIT);
+
+    let compose = project.read("deploy/compose.yaml");
+    assert!(compose.contains("stop_grace_period: 65s"), "{compose}");
+    assert!(compose.contains("lb_try_duration 70s"), "{compose}");
+}
